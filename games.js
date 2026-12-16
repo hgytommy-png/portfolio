@@ -14,4 +14,5 @@
 window.GAMES = [
   { title: "GY 戰機", tags: ["飛行", "物理"], path: "作品/gy-warplane/", note: "物理引擎版的戰機空戰。" },
   { title: "1946 戰略前線", tags: ["戰棋", "策略"], path: "作品/1946-frontline/", note: "國共內戰戰棋，執紅軍對戰 AI。" },
+  { title: "Turbo Drift", tags: ["賽車", "甩尾"], path: "作品/turbo-drift/", note: "選賽道的甩尾賽車，手煞甩尾、漂移計分。" },
 ];
