@@ -1,0 +1,238 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>作品集 · 程式遊戲</title>
+<style>
+  :root{
+    color-scheme: light dark;
+    --bg:#0b0d10;
+    --panel:#14171c;
+    --line:#242a32;
+    --text:#e9eef5;
+    --muted:#98a2ae;
+    --accent:#7cc4ff;
+    --shadow:0 12px 32px rgba(0,0,0,.38);
+    --radius:18px;
+  }
+  @media (prefers-color-scheme: light){
+    :root{
+      --bg:#f6f7f9; --panel:#fff; --line:#e3e7ed; --text:#11161c;
+      --muted:#5b6672; --accent:#0b66c3; --shadow:0 10px 26px rgba(18,28,45,.09);
+    }
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0; background:var(--bg); color:var(--text);
+    font:16px/1.55 -apple-system,BlinkMacSystemFont,"SF Pro TC","PingFang TC","Noto Sans TC",system-ui,sans-serif;
+    -webkit-font-smoothing:antialiased;
+  }
+  .wrap{max-width:1080px; margin:0 auto; padding:clamp(20px,4vw,44px) clamp(18px,4vw,32px) 72px}
+  header{margin-bottom:8px}
+  .eyebrow{font-size:12px; letter-spacing:.16em; text-transform:uppercase; color:var(--muted); margin:0 0 10px}
+  h1{margin:0; font-size:clamp(30px,7vw,46px); line-height:1.08; letter-spacing:-.02em}
+  .lede{margin:10px 0 0; color:var(--muted); font-size:15px}
+
+  .controls{display:flex; flex-direction:column; gap:12px; margin:26px 0 22px}
+  #q{
+    width:100%; appearance:none; border:1px solid var(--line); background:var(--panel);
+    color:var(--text); border-radius:12px; padding:12px 14px; font:inherit; font-size:15px;
+  }
+  #q:focus{outline:2px solid var(--accent); outline-offset:1px}
+  .tags{display:flex; flex-wrap:wrap; gap:8px}
+  .chip{
+    border:1px solid var(--line); background:transparent; color:var(--muted);
+    border-radius:999px; padding:6px 13px; font:inherit; font-size:13px; cursor:pointer;
+  }
+  .chip:hover{color:var(--text); border-color:var(--muted)}
+  .chip[aria-pressed="true"]{background:var(--text); border-color:var(--text); color:var(--bg)}
+
+  .grid{display:grid; grid-template-columns:repeat(auto-fill,minmax(232px,1fr)); gap:16px}
+  .card{
+    display:flex; flex-direction:column; text-decoration:none; color:inherit;
+    background:var(--panel); border:1px solid var(--line); border-radius:var(--radius);
+    overflow:hidden; transition:transform .18s ease, box-shadow .18s ease, border-color .18s ease;
+  }
+  .card:hover{transform:translateY(-3px); box-shadow:var(--shadow); border-color:color-mix(in srgb, var(--accent) 45%, var(--line))}
+  .card:focus-visible{outline:2px solid var(--accent); outline-offset:3px}
+  .cover{aspect-ratio:16/10; display:block; width:100%; object-fit:cover; background:var(--line)}
+  .cover-fallback{
+    aspect-ratio:16/10; display:grid; place-items:center;
+    font-size:44px; font-weight:700; color:#fff; line-height:1;
+  }
+  .body{padding:14px 15px 16px; display:flex; flex-direction:column; gap:7px; flex:1}
+  .title{font-size:17px; font-weight:650; letter-spacing:-.01em; line-height:1.3}
+  .note{margin:0; font-size:13.5px; color:var(--muted); flex:1}
+  .meta{display:flex; flex-wrap:wrap; gap:6px; font-size:12px; color:var(--muted); order:-1}
+  .badge{border:1px solid var(--line); border-radius:999px; padding:2px 9px}
+  .empty{border:1px dashed var(--line); border-radius:var(--radius); padding:28px 22px; color:var(--muted); grid-column:1/-1}
+  .empty h2{margin:0 0 6px; font-size:16px; color:var(--text)}
+  .empty p{margin:0}
+  .empty ol{margin:10px 0 0; padding-left:20px}
+  .empty code{font-size:13px; background:var(--line); border-radius:5px; padding:1px 5px}
+  footer{margin-top:40px; border-top:1px solid var(--line); padding-top:16px; font-size:13px; color:var(--muted)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <p class="eyebrow">Portfolio</p>
+    <h1>作品集</h1>
+    <p class="lede" id="lede">程式遊戲</p>
+  </header>
+
+  <div class="controls" id="controls" hidden>
+    <input id="q" type="search" placeholder="搜尋名稱、類型…" autocomplete="off" aria-label="搜尋作品">
+    <div class="tags" id="tags"></div>
+  </div>
+
+  <main class="grid" id="grid"></main>
+
+  <footer>程式遊戲作品集 · 用 GitHub Pages 發佈</footer>
+</div>
+
+<script src="games.js"></script>
+<script>
+(() => {
+  const games = Array.isArray(window.GAMES) ? window.GAMES.filter(g => g && (g.url || g.path)) : [];
+  const grid = document.getElementById('grid');
+  const lede = document.getElementById('lede');
+  const controls = document.getElementById('controls');
+  const q = document.getElementById('q');
+  const tagBox = document.getElementById('tags');
+
+  games.sort((a, b) => (b.year || 0) - (a.year || 0) || String(a.title).localeCompare(String(b.title), 'zh-Hant'));
+  lede.textContent = games.length ? `${games.length} 款程式遊戲` : '程式遊戲';
+
+  if (!games.length) {
+    const empty = document.createElement('div');
+    empty.className = 'empty';
+    empty.innerHTML = '<h2>還沒有作品</h2>' +
+      '<p>把遊戲放進 <code>作品/&lt;代號&gt;/</code>，再在 <code>games.js</code> 登記一行，卡片就會出現在這裡。</p>' +
+      '<ol><li>遊戲檔案放進 <code>作品/</code> 底下的資料夾，入口是 <code>index.html</code>。</li>' +
+      '<li>在 <code>games.js</code> 寫上名稱、年份、類型與路徑。</li>' +
+      '<li>commit、push，GitHub Pages 幾十秒後更新。</li></ol>';
+    grid.append(empty);
+    return;
+  }
+
+  controls.hidden = false;
+
+  let activeTag = null;
+  let query = '';
+
+  const hueFor = (text) => {
+    let h = 0;
+    for (const ch of String(text)) h = (h * 31 + ch.codePointAt(0)) % 360;
+    return h;
+  };
+
+  const fallbackCover = (g) => {
+    const h = hueFor(g.title || 'game');
+    const d = document.createElement('div');
+    d.className = 'cover-fallback';
+    d.style.background = `linear-gradient(140deg, hsl(${h} 52% 44%), hsl(${(h + 42) % 360} 48% 26%))`;
+    d.textContent = String(g.title || '?').trim().charAt(0);
+    return d;
+  };
+
+  const makeCard = (g) => {
+    const a = document.createElement('a');
+    a.className = 'card';
+    a.href = g.url || g.path;
+    a.target = '_blank';
+    a.rel = 'noopener';
+
+    if (g.cover) {
+      const img = document.createElement('img');
+      img.className = 'cover';
+      img.src = g.cover;
+      img.alt = '';
+      img.loading = 'lazy';
+      img.addEventListener('error', () => img.replaceWith(fallbackCover(g)), { once: true });
+      a.append(img);
+    } else {
+      a.append(fallbackCover(g));
+    }
+
+    const body = document.createElement('div');
+    body.className = 'body';
+
+    const meta = document.createElement('div');
+    meta.className = 'meta';
+    if (g.year) {
+      const y = document.createElement('span');
+      y.className = 'badge';
+      y.textContent = String(g.year);
+      meta.append(y);
+    }
+    (g.tags || []).forEach(t => {
+      const s = document.createElement('span');
+      s.className = 'badge';
+      s.textContent = t;
+      meta.append(s);
+    });
+
+    const title = document.createElement('div');
+    title.className = 'title';
+    title.textContent = g.title || '未命名';
+
+    const note = document.createElement('p');
+    note.className = 'note';
+    note.textContent = g.note || '';
+
+    body.append(meta, title, note);
+    a.append(body);
+    return a;
+  };
+
+  const makeChip = (label, value) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'chip';
+    b.textContent = label;
+    b.setAttribute('aria-pressed', String(value === activeTag));
+    b.addEventListener('click', () => {
+      activeTag = value;
+      tagBox.querySelectorAll('.chip').forEach(c => c.setAttribute('aria-pressed', String(c === b)));
+      render();
+    });
+    return b;
+  };
+
+  const tags = [...new Set(games.flatMap(g => g.tags || []))]
+    .sort((a, b) => String(a).localeCompare(String(b), 'zh-Hant'));
+  tagBox.append(makeChip('全部', null));
+  tags.forEach(t => tagBox.append(makeChip(t, t)));
+
+  q.addEventListener('input', () => {
+    query = q.value.trim().toLowerCase();
+    render();
+  });
+
+  const matches = (g) => {
+    if (activeTag && !(g.tags || []).includes(activeTag)) return false;
+    if (!query) return true;
+    return [g.title, g.note, ...(g.tags || [])]
+      .filter(Boolean).join(' ').toLowerCase().includes(query);
+  };
+
+  function render() {
+    const shown = games.filter(matches);
+    grid.replaceChildren();
+    if (!shown.length) {
+      const p = document.createElement('div');
+      p.className = 'empty';
+      p.textContent = '沒有符合的作品。';
+      grid.append(p);
+      return;
+    }
+    shown.forEach(g => grid.append(makeCard(g)));
+  }
+
+  render();
+})();
+</script>
+</body>
+</html>

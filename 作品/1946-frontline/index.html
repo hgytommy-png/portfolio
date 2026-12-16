@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>1946 戰略前線 V5.0</title>
+<style>
+:root{--cs:min(calc((100dvh - 250px)/20),calc(96vw/19));box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+*{box-sizing:border-box;touch-action:manipulation}
+html,body{height:100%}
+body{margin:0;background:#1a1a1a;color:#e8dcc8;font-family:sans-serif;display:flex;flex-direction:column;overflow:hidden}
+#status{padding:8px;background:#2c2520;border-bottom:2px solid #c9a84c;text-align:center;font-weight:bold;color:#ffeb3b;font-size:14px}
+#bar{display:flex;gap:8px;justify-content:center;padding:6px;background:#222}
+#bar button{padding:7px 18px;font-size:14px}
+#main{flex:1;display:flex;justify-content:center;align-items:center;background:#222;position:relative;min-height:0}
+#board{display:grid;grid-template-columns:repeat(19,var(--cs));grid-template-rows:repeat(20,var(--cs));background:#d2b48c;border:3px solid #5d4037}
+.cell{border:.5px solid rgba(0,0,0,.1);position:relative}
+.mtn{background:#3e2723!important}.riv{background:#01579b!important}.bri{background:#8d6e63!important;border:2px double #3e2723!important}
+.hint::after{content:'';position:absolute;inset:32%;border-radius:50%;background:rgba(255,235,59,.85);z-index:6;pointer-events:none}
+.hint.cap::after{inset:4%;background:none;border:3px solid #ffeb3b}
+.p{width:92%;height:92%;border-radius:4px;position:absolute;top:4%;left:4%;display:flex;justify-content:center;align-items:center;font-weight:bold;font-size:calc(var(--cs)*.5);border:1.5px solid #000;color:#fff;z-index:5;cursor:pointer;transition:transform .2s}
+.red{background:#b71c1c}.blue{background:#0d47a1}
+.ship{border-radius:50% 50% 10% 10%/80% 80% 20% 20%!important}
+.ship.red{background:#5d0011!important;border:2px solid #ff5252!important}
+.ship.blue{background:#002171!important;border:2px solid #4fc3f7!important}
+.commando{clip-path:polygon(50% 0%,100% 25%,100% 75%,50% 100%,0% 75%,0% 25%);border:2px solid #0f0!important}
+.fort{background:#455a64!important}
+.rook{border:2px solid #fff!important;border-radius:2px!important}
+.grounded{filter:grayscale(1) brightness(.5);opacity:.7;pointer-events:none}
+.sel{outline:3px solid #ffeb3b;transform:scale(1.15);z-index:10}
+#check-alert{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%) scale(.5);font-size:min(15vw,10vh);font-weight:900;color:#ff1744;text-shadow:0 0 20px #000;z-index:2000;opacity:0;pointer-events:none;transition:all .3s;display:none;-webkit-text-stroke:2px #fff}
+#check-alert.show{opacity:1;transform:translate(-50%,-50%) scale(1)}
+#log{height:90px;background:#000;border-top:2px solid #c9a84c;overflow-y:auto;padding:6px 10px;font-size:12px;color:#00e676;font-family:monospace}
+#mask{position:fixed;inset:0;background:rgba(0,0,0,.95);z-index:999;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;padding:20px}
+button{background:#c9a84c;border:none;padding:15px 40px;font-weight:bold;border-radius:6px;cursor:pointer;font-size:1.1rem;color:#000}
+button:disabled{opacity:.4}
+</style>
+</head>
+<body>
+<div id="mask"><h2 style="color:gold">1946 戰略前線 V5.0</h2>
+<p style="color:#bbb;line-height:1.7">模擬國共內戰｜你執紅軍先手<br>AI 升級：迭代加深搜索＋吃子延伸＋溺水風險評估<br>新增：悔棋、走法提示、新局</p>
+<button onclick="unlock()">進入戰區</button></div>
+<div id="status">系統初始化...</div>
+<div id="bar"><button id="undoBtn" onclick="undo()">↩ 悔棋</button><button onclick="newGame()">⟳ 新局</button></div>
+<div id="main"><div id="board"></div><div id="check-alert">將軍！</div></div>
+<div id="log"></div>
+<script>
+const AE={ctx:null,init(){try{if(!this.ctx)this.ctx=new(window.AudioContext||window.webkitAudioContext)()}catch(e){}},
+play(f,ty,d,v){if(!this.ctx)return;const o=this.ctx.createOscillator(),g=this.ctx.createGain(),n=this.ctx.currentTime;o.type=ty;o.frequency.setValueAtTime(f,n);g.gain.setValueAtTime(v,n);g.gain.exponentialRampToValueAtTime(.01,n+d);o.connect(g);g.connect(this.ctx.destination);o.start();o.stop(n+d)},
+move(){this.play(400,'triangle',.1,.2)},kill(){this.play(60,'sawtooth',.5,.4)},water(){this.play(120,'sine',.6,.3)},
+alert(){this.play(600,'square',.1,.4);setTimeout(()=>this.play(900,'square',.2,.5),120)}};
+function unlock(){AE.init();document.getElementById('mask').style.display='none';addLog('V5.0：AI 看 3~4 步並計入溺水風險；可無限悔棋（回到你上一手之前）','#ffeb3b')}
+
+const ZH={K:'蔣',M:'毛',C:'城',P:'砲',H:'馬',T:'突',B:'兵',S:'卒',J:'艦',R:'車'};
+const V={S:300,B:300,H:800,P:1500,R:2000,T:2500,C:1200,J:3500,M:0,K:0};
+const W=n=>(n==='K'||n==='M')?30000:V[n];
+const ROWS=20,COLS=19;
+let b,t,bridges=[],sel=null,turn='ccp',combo=false,gameOver=false,aiBusy=false,aiTimer=null,stack=[];
+let deadline=0,timeUp=false,N=0;
+
+function addLog(m,c='#00e676'){const l=document.getElementById('log');const d=document.createElement('div');d.innerText='> '+m;d.style.color=c;l.appendChild(d);l.scrollTop=l.scrollHeight}
+function st(m){document.getElementById('status').innerText=m}
+
+function init(){
+ bridges=[];b=Array.from({length:ROWS},()=>Array(COLS).fill(null));t=Array.from({length:ROWS},()=>Array(COLS).fill(0));
+ for(let r=9;r<=11;r++)for(let c=0;c<COLS;c++)t[r][c]=2;
+ while(bridges.length<2){const bc=Math.floor(Math.random()*11)+4;if(!bridges.some(x=>Math.abs(x-bc)<6)){[9,10,11].forEach(r=>t[r][bc]=3);bridges.push(bc)}}
+ let m=0;while(m<30){const r=[7,8,12,13][Math.floor(Math.random()*4)],c=Math.floor(Math.random()*COLS);if(t[r][c]===0&&!bridges.includes(c)){t[r][c]=1;m++}}
+ const mk=(s,n,h)=>({s,n,h:h||0,g:0,hist:[]});
+ const side=(s,K,R0,R1,R2,R3,pn)=>{b[R0][9]=mk(s,K);b[R0][8]=mk(s,'C',8);b[R0][10]=mk(s,'C',8);b[R0][0]=mk(s,'R');b[R0][18]=mk(s,'R');
+  b[R1][2]=mk(s,'P');b[R1][16]=mk(s,'P');b[R1][6]=mk(s,'H');b[R1][12]=mk(s,'H');
+  [1,5,9,13,17].forEach(c=>b[R2][c]=mk(s,pn));b[R3][2]=mk(s,'T');b[R3][16]=mk(s,'T')};
+ side('ccp','M',19,18,17,16,'B');side('kmt','K',0,1,2,3,'S');
+ const spawn=(s,av)=>{let r,c,d,a=0;do{r=9+Math.floor(Math.random()*3);c=Math.floor(Math.random()*COLS);d=av?Math.abs(r-av.r)+Math.abs(c-av.c):99;a++}while((t[r][c]!==2||b[r][c]||d<8)&&a<100);b[r][c]=mk(s,'J');return{r,c}};
+ spawn('kmt',spawn('ccp'));
+ stack=[];snap();draw();st('紅軍回合（你）')
+}
+function newGame(){clearTimeout(aiTimer);gameOver=false;turn='ccp';combo=false;sel=null;aiBusy=false;document.getElementById('log').innerHTML='';init();addLog('新局開始','#ffeb3b')}
+
+function snap(){stack.push(structuredClone(b));if(stack.length>40)stack.shift()}
+function undo(){
+ if(aiBusy)return addLog('AI 思考中，請稍候再悔棋','#bdbdbd');
+ const fresh=turn==='ccp'&&!combo&&!gameOver;
+ if(fresh){if(stack.length<2)return addLog('已無可悔的步數','#bdbdbd');stack.pop()}
+ b=structuredClone(stack[stack.length-1]);turn='ccp';combo=false;sel=null;gameOver=false;clearTimeout(aiTimer);
+ draw();st('紅軍回合（你）｜已悔棋');addLog('↩️ 已悔棋','#ffcc80')
+}
+
+function isCheck(side){
+ let lr=-1,lc=-1;
+ for(let r=0;r<ROWS&&lr<0;r++)for(let c=0;c<COLS;c++)if(b[r][c]&&b[r][c].s===side&&(b[r][c].n==='M'||b[r][c].n==='K')){lr=r;lc=c;break}
+ if(lr<0)return false;
+ const opp=side==='ccp'?'kmt':'ccp';
+ for(let r=0;r<ROWS;r++)for(let c=0;c<COLS;c++){const p=b[r][c];if(p&&p.s===opp&&p.g===0&&canMove(r,c,lr,lc,true))return true}
+ return false
+}
+function triggerCheckAlert(){const el=document.getElementById('check-alert');el.style.display='block';setTimeout(()=>el.classList.add('show'),10);setTimeout(()=>{el.classList.remove('show');setTimeout(()=>el.style.display='none',300)},1500)}
+
+function canMove(fr,fc,tr,tc,ign=false){
+ if(gameOver)return false;
+ const p=b[fr][fc],tar=b[tr][tc];
+ if(!p||(tar&&tar.s===p.s)||p.g>0)return false;
+ if(!ign&&p.s!==turn&&!combo)return false;
+ const dr=Math.abs(tr-fr),dc=Math.abs(tc-fc);
+ if(p.n==='J'){if(tar)return dr<=1&&dc<=1;return t[tr][tc]===2&&Math.max(dr,dc)<=2&&(dr===0||dc===0||dr===dc)}
+ if(p.n==='T')return Math.max(dr,dc)<=2&&Math.max(dr,dc)>0;
+ if(p.n==='C')return !tar&&dr+dc===1;
+ if(p.n==='M'||p.n==='K')return dr+dc===1;
+ if(t[tr][tc]===1)return false;
+ if(p.n==='P'){
+  if(fr!==tr&&fc!==tc)return false;
+  let cnt=0,rs=(tr-fr)/Math.max(dr,1),cs=(tc-fc)/Math.max(dc,1),cr=fr+rs,cc=fc+cs;
+  while(cr!==tr||cc!==tc){if(b[cr][cc]||t[cr][cc]===1)cnt++;cr+=rs;cc+=cs}
+  return tar?cnt===1:cnt===0}
+ if(p.n==='H'){
+  if(!((dr===2&&dc===1)||(dr===1&&dc===2)))return false;
+  return !b[fr+(dr===2?(tr>fr?1:-1):0)][fc+(dc===2?(tc>fc?1:-1):0)]}
+ if(p.n==='R'){
+  if(dr!==0&&dc!==0)return false;
+  let rs=(tr-fr)/Math.max(dr,1),cs=(tc-fc)/Math.max(dc,1),cr=fr+rs,cc=fc+cs;
+  while(cr!==tr||cc!==tc){if(b[cr][cc]||t[cr][cc]===1||t[cr][cc]===2)return false;cr+=rs;cc+=cs}
+  if((t[fr][fc]===2||t[tr][tc]===2)&&dr+dc>1)return false;
+  return true}
+ if(t[fr][fc]===2||t[tr][tc]===2)return dr+dc===1;
+ return dr+dc<=((p.s==='ccp'?fr>11:fr<9)?2:1)&&(dr===0||dc===0)
+}
+
+// 套用／還原一步（真實對局與搜索共用）。艦艇岸轟與要塞掉血時棋子原地不動。
+function apply(m){
+ const{p,tar,fr,fc,tr,tc}=m,rec={m,h:tar?tar.h:0,g:p.g,moved:false,dead:false,king:false};
+ if(tar&&p.n==='J'){if(tar.n==='C'){tar.h--;if(tar.h<=0){b[tr][tc]=null;rec.dead=true}}else{b[tr][tc]=null;rec.dead=true}p.g=3}
+ else if(tar&&tar.n==='C'&&tar.h>1){tar.h--}
+ else{b[tr][tc]=p;b[fr][fc]=null;rec.moved=true;rec.dead=!!tar}
+ rec.king=rec.dead&&(tar.n==='K'||tar.n==='M');
+ return rec
+}
+function unapply(rec){const{p,tar,fr,fc,tr,tc}=rec.m;b[fr][fc]=p;b[tr][tc]=tar||null;if(tar)tar.h=rec.h;p.g=rec.g}
+
+// 走法產生：只掃描每種棋子可能到達的格子，並按「吃大子優先」排序（讓剪枝更有效）
+function gen(side,cap){
+ const L=[];
+ for(let r=0;r<ROWS;r++)for(let c=0;c<COLS;c++){
+  const p=b[r][c];if(!p||p.s!==side||p.g>0)continue;
+  const n=p.n,R=(n==='C'||n==='M'||n==='K')?1:2;
+  const tryT=(tr,tc)=>{if(tr<0||tc<0||tr>=ROWS||tc>=COLS)return;const tar=b[tr][tc];if(cap&&!tar)return;if(!canMove(r,c,tr,tc,true))return;
+   L.push({p,tar,fr:r,fc:c,tr,tc,o:tar?W(tar.n)*10-W(n)*.1:(t[tr][tc]===3?5:0)})};
+  if(n==='P'||n==='R'){for(let k=0;k<COLS;k++)tryT(r,k);for(let k=0;k<ROWS;k++)tryT(k,c)}
+  else for(let dr=-R;dr<=R;dr++)for(let dc=-R;dc<=R;dc++)tryT(r+dr,c+dc)
+ }
+ return L.sort((x,y)=>y.o-x.o)
+}
+function legalMoves(side){return gen(side).filter(m=>{const rec=apply(m);const bad=isCheck(side);unapply(rec);return !bad})}
+
+function execute(fr,fc,tr,tc){
+ const p=b[fr][fc],tar=b[tr][tc],me=p.s==='ccp'?'紅軍':'藍軍',col=p.s==='ccp'?'#ff5252':'#4fc3f7';
+ tar?AE.kill():AE.move();
+ p.hist.push({r:fr,c:fc});if(p.hist.length>4)p.hist.shift();
+ const rec=apply({p,tar,fr,fc,tr,tc});
+ if(p.n==='J'&&tar)addLog(`⚓ ${me}旗艦岸轟 (${tr},${tc})`,col);
+ else if(tar&&!rec.dead)addLog(`💥 ${me}${ZH[p.n]}砲擊要塞，剩餘血量 ${tar.h}`,'#ffeb3b');
+ else if(tar)addLog(`⚔️ ${me}${ZH[p.n]} 擊毀 ${ZH[tar.n]}`,col);
+ else addLog(`🏃 ${me}${ZH[p.n]} → (${tr},${tc})`,col);
+ if(rec.king)return endGame(`🏆 ${me}獲勝！敵將陣亡`);
+ if(rec.moved&&p.n!=='T'&&p.n!=='J'&&(t[fr][fc]===2||t[tr][tc]===2)&&Math.random()<.15){
+  AE.water();b[tr][tc]=null;addLog(`🌊 ${me}${ZH[p.n]} 遭急流淹死！`,'#ff1744');
+  if(p.n==='M'||p.n==='K')return endGame(`🏆 ${p.s==='ccp'?'藍軍':'紅軍'}獲勝！主帥溺斃`);
+  return nextTurn()}
+ if(p.n==='T'&&rec.moved&&rec.dead){combo=true;sel={r:tr,c:tc};draw();st(turn==='ccp'?'突擊連動：再走一步，或點突擊隊本身結束':'藍軍連動中…');if(turn==='kmt')aiTimer=setTimeout(ai,700);return}
+ nextTurn()
+}
+function endGame(m){gameOver=true;aiBusy=false;draw();st(m+'（可按悔棋）');addLog(m,'#ffeb3b')}
+
+function nextTurn(){
+ if(gameOver)return;
+ combo=false;sel=null;turn=turn==='ccp'?'kmt':'ccp';
+ for(let r=0;r<ROWS;r++)for(let c=0;c<COLS;c++){const p=b[r][c];if(p&&p.s===turn&&p.g>0){p.g--;if(p.g===0)addLog(`⚙️ ${ZH[p.n]} 維修完畢`,'#81c784')}}
+ draw();st(turn==='ccp'?'紅軍回合（你）':'藍軍思考中…');
+ if(!legalMoves(turn).length){return isCheck(turn)?endGame(`🏆 ${turn==='ccp'?'藍軍':'紅軍'}獲勝！將死`):endGame('🏳️ 無路可走，和局')}
+ if(isCheck(turn)){AE.alert();triggerCheckAlert();addLog('⚠️ 主帥遭到「將軍」！','#ff1744')}
+ if(turn==='ccp'){aiBusy=false;snap()}else{aiBusy=true;aiTimer=setTimeout(ai,500)}
+}
+
+// ───── 評估（正分 = 藍軍/AI 有利） ─────
+function evalB(){
+ let s=0,mk=null,ek=null;
+ for(let r=0;r<ROWS;r++)for(let c=0;c<COLS;c++){const p=b[r][c];if(p){if(p.n==='K')mk={r,c};else if(p.n==='M')ek={r,c}}}
+ for(let r=0;r<ROWS;r++)for(let c=0;c<COLS;c++){
+  const p=b[r][c];if(!p)continue;
+  const n=p.n,sg=p.s==='kmt'?1:-1;
+  let v=n==='C'?V.C*p.h:V[n];
+  if(n!=='K'&&n!=='M'&&n!=='C'){
+   const foe=sg>0?ek:mk,own=sg>0?mk:ek;
+   if(foe)v+=(38-Math.abs(r-foe.r)-Math.abs(c-foe.c))*((n==='B'||n==='S')?10:6);
+   if(own&&Math.abs(r-own.r)+Math.abs(c-own.c)<=2)v+=120;
+   if(t[r][c]===3)v+=100;
+   if(t[r][c]===2&&n!=='J'&&n!=='T')v-=.15*V[n];
+   if(n==='B'&&r<=10)v+=150;if(n==='S'&&r>=9)v+=150
+  }
+  if(p.g>0)v-=200;
+  s+=sg*v
+ }
+ return s
+}
+const risk=m=>(m.p.n!=='T'&&m.p.n!=='J'&&(t[m.fr][m.fc]===2||t[m.tr][m.tc]===2))?.15*W(m.p.n):0;
+
+// ───── Alpha-Beta + 吃子延伸（d<=0 時只搜吃子，最多再 2 層） ─────
+function search(d,a,bt,mx){
+ if(timeUp||((++N&255)===0&&performance.now()>deadline)){timeUp=true;return 0}
+ const q=d<=0;let best;
+ if(q){best=evalB();if(d<-2)return best;
+  if(mx){if(best>=bt)return best;a=Math.max(a,best)}else{if(best<=a)return best;bt=Math.min(bt,best)}}
+ else best=mx?-1e9:1e9;
+ const ms=gen(mx?'kmt':'ccp',q);
+ if(!ms.length&&!q)return mx?-9e5:9e5;
+ for(const m of ms){
+  const rec=apply(m);
+  const s=rec.king?(mx?1e6+d:-1e6-d):search(d-1,a,bt,!mx)+(mx?-risk(m):risk(m));
+  unapply(rec);
+  if(timeUp)return 0;
+  if(mx){if(s>best)best=s;if(best>a)a=best}else{if(s<best)best=s;if(best<bt)bt=best}
+  if(a>=bt)break
+ }
+ return best
+}
+
+function think(){
+ let ms=legalMoves('kmt');if(combo)ms=ms.filter(m=>m.fr===sel.r&&m.fc===sel.c);
+ if(!ms.length)return null;
+ deadline=performance.now()+1500;timeUp=false;N=0;
+ ms.forEach(m=>m.b=(m.p.hist.some(h=>h.r===m.tr&&h.c===m.tc)?-150:0)+Math.random()*12);
+ let best=ms[0],bs=0,dep=0;
+ for(let d=1;d<=4;d++){
+  let cb=null,cs=-1e9,a=-1e9;
+  for(const m of ms){
+   const rec=apply(m);
+   const s=rec.king?1e6:search(d-1,a,1e9,false)-risk(m)+m.b;
+   unapply(rec);
+   if(timeUp)break;
+   m.s=s;if(s>cs){cs=s;cb=m}if(cs>a)a=cs
+  }
+  if(timeUp)break;
+  best=cb;bs=cs;dep=d;
+  ms.sort((x,y)=>((y===best)-(x===best))||(y.s-x.s));
+  if(cs>9e5)break
+ }
+ return{m:best,s:bs,d:dep}
+}
+
+function ai(){
+ if(gameOver||turn!=='kmt'){aiBusy=false;return}
+ const t0=performance.now(),r=think();
+ if(!r){return nextTurn()}
+ const m=r.m;
+ if(combo&&!m.tar){addLog('🧠 藍軍結束連動','#bcaaa4');return nextTurn()}
+ addLog(`🧠 ${ZH[m.p.n]} 搜索 ${r.d} 層／${N} 節點／${Math.round(performance.now()-t0)}ms／評估 ${Math.round(r.s)}`,'#bcaaa4');
+ execute(m.fr,m.fc,m.tr,m.tc)
+}
+
+function legalFor(fr,fc,tr,tc){
+ const rec=apply({p:b[fr][fc],tar:b[tr][tc],fr,fc,tr,tc});const bad=isCheck('ccp');unapply(rec);return !bad
+}
+function click(r,c){
+ if(gameOver||turn!=='ccp'||aiBusy)return;
+ const u=b[r][c];
+ if(combo){
+  if(sel.r===r&&sel.c===c){addLog('連動結束');return nextTurn()}
+  if(canMove(sel.r,sel.c,r,c)&&legalFor(sel.r,sel.c,r,c))execute(sel.r,sel.c,r,c);
+  return}
+ if(u&&u.s==='ccp'&&u.g===0){sel={r,c};draw();return}
+ if(sel&&canMove(sel.r,sel.c,r,c)){
+  if(!legalFor(sel.r,sel.c,r,c)){addLog('🚫 此步會讓主帥暴露！','#ff1744');AE.kill();sel=null;draw();return}
+  execute(sel.r,sel.c,r,c);return}
+ sel=null;draw()
+}
+
+function draw(){
+ const board=document.getElementById('board');board.innerHTML='';
+ const showHint=sel&&turn==='ccp'&&!gameOver&&b[sel.r][sel.c];
+ for(let r=0;r<ROWS;r++)for(let c=0;c<COLS;c++){
+  const d=document.createElement('div'),u=b[r][c];
+  let cls='cell '+(t[r][c]===1?'mtn':t[r][c]===2?'riv':t[r][c]===3?'bri':'');
+  if(showHint&&canMove(sel.r,sel.c,r,c))cls+=' hint'+(u?' cap':'');
+  d.className=cls;d.onclick=()=>click(r,c);
+  if(u){const p=document.createElement('div');
+   p.className=`p ${u.s==='ccp'?'red':'blue'} ${u.n==='T'?'commando':''} ${u.n==='C'?'fort':''} ${u.n==='J'?'ship':''} ${u.n==='R'?'rook':''} ${u.g>0?'grounded':''} ${sel&&sel.r===r&&sel.c===c?'sel':''}`;
+   p.innerText=ZH[u.n]+(u.n==='C'?`(${u.h})`:(u.g>0?'⚙️':''));d.appendChild(p)}
+  board.appendChild(d)
+ }
+}
+init();
+</script>
+</body>
+</html>
