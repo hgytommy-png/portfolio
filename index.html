@@ -92,9 +92,14 @@
   <footer>程式遊戲作品集 · 用 GitHub Pages 發佈</footer>
 </div>
 
-<script src="games.js"></script>
 <script>
-(() => {
+// 每次載入都抓最新的 games.js（GitHub Pages 會快取舊檔約 10 分鐘）
+const gamesTag = document.createElement('script');
+gamesTag.src = 'games.js?t=' + Date.now();
+gamesTag.onload = gamesTag.onerror = startGallery;
+document.head.append(gamesTag);
+
+function startGallery() {
   const games = Array.isArray(window.GAMES) ? window.GAMES.filter(g => g && (g.url || g.path)) : [];
   const grid = document.getElementById('grid');
   const lede = document.getElementById('lede');
@@ -232,7 +237,7 @@
   }
 
   render();
-})();
+}
 </script>
 </body>
 </html>
