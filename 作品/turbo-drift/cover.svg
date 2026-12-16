@@ -1,0 +1,125 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500" role="img" aria-label="Turbo Drift 封面">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="300" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#050214"/>
+      <stop offset=".55" stop-color="#24093f"/>
+      <stop offset="1" stop-color="#b5347e"/>
+    </linearGradient>
+    <linearGradient id="sun" x1="0" y1="150" x2="0" y2="332" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#fff36d"/>
+      <stop offset=".5" stop-color="#ff8a3c"/>
+      <stop offset="1" stop-color="#ff2f7a"/>
+    </linearGradient>
+    <mask id="sunMask">
+      <rect x="280" y="120" width="240" height="220" fill="#fff"/>
+      <g fill="#000">
+        <rect x="280" y="214" width="240" height="5"/>
+        <rect x="280" y="229" width="240" height="7"/>
+        <rect x="280" y="247" width="240" height="9"/>
+        <rect x="280" y="266" width="240" height="11"/>
+        <rect x="280" y="286" width="240" height="13"/>
+      </g>
+    </mask>
+    <linearGradient id="ground" x1="0" y1="300" x2="0" y2="500" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#1b0a33"/>
+      <stop offset="1" stop-color="#04040c"/>
+    </linearGradient>
+    <linearGradient id="roadGlow" x1="0" y1="300" x2="0" y2="500" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#ff4fa3" stop-opacity=".22"/>
+      <stop offset="1" stop-color="#ff4fa3" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="titleFill" x1="0" y1="40" x2="0" y2="104" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="1" stop-color="#8ef2ff"/>
+    </linearGradient>
+    <radialGradient id="vig" cx="50%" cy="46%" r="76%">
+      <stop offset=".6" stop-color="#000" stop-opacity="0"/>
+      <stop offset="1" stop-color="#000" stop-opacity=".55"/>
+    </radialGradient>
+  </defs>
+
+  <rect width="800" height="300" fill="url(#sky)"/>
+
+  <g fill="#ffffff" opacity=".8">
+    <circle cx="60" cy="40" r="1.6"/>
+    <circle cx="120" cy="86" r="1.2"/>
+    <circle cx="200" cy="36" r="1.4"/>
+    <circle cx="262" cy="96" r="1.2"/>
+    <circle cx="322" cy="52" r="1.6"/>
+    <circle cx="556" cy="44" r="1.4"/>
+    <circle cx="612" cy="92" r="1.2"/>
+    <circle cx="680" cy="36" r="1.6"/>
+    <circle cx="742" cy="82" r="1.2"/>
+    <circle cx="760" cy="142" r="1.4"/>
+    <circle cx="62" cy="142" r="1.2"/>
+    <circle cx="152" cy="160" r="1.2"/>
+    <circle cx="736" cy="180" r="1.2"/>
+    <circle cx="96" cy="108" r="1"/>
+  </g>
+
+  <circle cx="400" cy="236" r="96" fill="url(#sun)" mask="url(#sunMask)"/>
+
+  <g fill="#160a2e">
+    <path d="M0 300V262L68 226L126 268L186 218L256 300Z"/>
+    <path d="M800 300V244L728 208L668 262L604 206L536 300Z"/>
+  </g>
+
+  <rect y="300" width="800" height="200" fill="url(#ground)"/>
+
+  <g fill="none">
+    <path d="M0 300H800" stroke="#ff4fa3" stroke-opacity=".55" stroke-width="2"/>
+    <g stroke="#38e8ff" stroke-opacity=".22">
+      <path d="M0 308H800M0 318H800M0 330H800M0 346H800M0 368H800M0 398H800M0 436H800M0 486H800"/>
+    </g>
+    <g stroke="#ff4fa3" stroke-opacity=".22">
+      <path d="M400 300L-240 500M400 300L-40 500M400 300L160 500M400 300L320 500M400 300L480 500M400 300L640 500M400 300L840 500M400 300L1040 500"/>
+    </g>
+  </g>
+
+  <path d="M400 300L236 500H564Z" fill="#0a0a18"/>
+  <path d="M400 300L236 500H564Z" fill="url(#roadGlow)"/>
+  <g fill="none">
+    <path d="M400 300L236 500" stroke="#38e8ff" stroke-width="4"/>
+    <path d="M400 300L564 500" stroke="#ff4fa3" stroke-width="4"/>
+    <g stroke="#ffffff" stroke-opacity=".8" stroke-linecap="round">
+      <path d="M400 306V314" stroke-width="1.5"/>
+      <path d="M400 322V336" stroke-width="2"/>
+      <path d="M400 348V368" stroke-width="2.5"/>
+      <path d="M400 382V410" stroke-width="3"/>
+      <path d="M400 428V464" stroke-width="4"/>
+    </g>
+  </g>
+
+  <g transform="translate(400 440) rotate(-3)">
+    <g fill="none" stroke="#000000" stroke-opacity=".5" stroke-width="8" stroke-linecap="round">
+      <path d="M-170 44Q-260 60 -346 64"/>
+      <path d="M-160 54Q-250 72 -336 80"/>
+    </g>
+    <g fill="#ffffff">
+      <circle cx="-196" cy="18" r="26" opacity=".16"/>
+      <circle cx="-236" cy="34" r="36" opacity=".12"/>
+      <circle cx="-284" cy="20" r="46" opacity=".08"/>
+      <circle cx="-332" cy="40" r="54" opacity=".05"/>
+    </g>
+    <ellipse cx="-166" cy="-6" rx="18" ry="12" fill="#ff2d55" opacity=".25"/>
+    <path d="M-150 -40V-18M-130 -40V-18" stroke="#0a0a18" stroke-width="5"/>
+    <path d="M-170 -40H-116V-48H-170Z" fill="#0a0a18" stroke="#ff4fa3" stroke-width="1.5" opacity=".85"/>
+    <ellipse cx="150" cy="0" rx="16" ry="8" fill="#7ef0ff" opacity=".28"/>
+    <path d="M-162 12V-6L-150 -16L-92 -20L-72 -50L-16 -54L24 -26L96 -20L146 -10L160 4L158 18L132 26L-140 26L-160 22Z" fill="#0a0a18" stroke="#ff5ab0" stroke-width="2" stroke-linejoin="round"/>
+    <path d="M-58 -48L-26 -50L-8 -28L-48 -27Z" fill="#7ef0ff" opacity=".35"/>
+    <path d="M-12 -52L20 -26L2 -26L-26 -49Z" fill="#7ef0ff" opacity=".55"/>
+    <circle cx="-96" cy="22" r="30" fill="#04040c" stroke="#38e8ff" stroke-width="2" stroke-opacity=".7"/>
+    <circle cx="96" cy="22" r="30" fill="#04040c" stroke="#38e8ff" stroke-width="2" stroke-opacity=".7"/>
+    <circle cx="-96" cy="22" r="12" fill="none" stroke="#38e8ff" stroke-width="3" stroke-opacity=".8"/>
+    <circle cx="96" cy="22" r="12" fill="none" stroke="#38e8ff" stroke-width="3" stroke-opacity=".8"/>
+    <path d="M-148 2H140" stroke="#38e8ff" stroke-width="3" fill="none" opacity=".7"/>
+    <path d="M-140 14H130" stroke="#ff4fa3" stroke-width="2" fill="none" opacity=".5"/>
+    <rect x="-163" y="-12" width="9" height="12" rx="2" fill="#ff2d55"/>
+  </g>
+
+  <text x="406" y="103" text-anchor="middle" font-family="'Avenir Next','Helvetica Neue',Helvetica,Arial,sans-serif" font-style="italic" font-weight="800" font-size="78" letter-spacing="4" fill="#ff2f8e" opacity=".8">TURBO DRIFT</text>
+  <text x="400" y="98" text-anchor="middle" font-family="'Avenir Next','Helvetica Neue',Helvetica,Arial,sans-serif" font-style="italic" font-weight="800" font-size="78" letter-spacing="4" fill="url(#titleFill)">TURBO DRIFT</text>
+  <text x="400" y="140" text-anchor="middle" font-family="'PingFang TC','Noto Sans TC',sans-serif" font-size="22" letter-spacing="6" fill="#ff8ce0">3 賽道 · 4 車款 · 甩尾計分</text>
+
+  <rect width="800" height="500" fill="url(#vig)"/>
+</svg>

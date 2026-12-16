@@ -1,0 +1,84 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500" role="img" aria-label="GY 戰機 封面">
+  <defs>
+    <radialGradient id="bg" cx="58%" cy="46%" r="82%">
+      <stop offset="0" stop-color="#104162"/>
+      <stop offset=".5" stop-color="#062237"/>
+      <stop offset="1" stop-color="#020a12"/>
+    </radialGradient>
+    <pattern id="scan" width="10" height="4" patternUnits="userSpaceOnUse">
+      <rect width="10" height="1" fill="#8fe4ff" fill-opacity=".05"/>
+    </pattern>
+    <linearGradient id="titleFill" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="1" stop-color="#79d8ff"/>
+    </linearGradient>
+    <linearGradient id="flame" x1="0" y1="166" x2="0" y2="268" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#fff4c2"/>
+      <stop offset=".35" stop-color="#ffb037"/>
+      <stop offset="1" stop-color="#ff4a1c" stop-opacity="0"/>
+    </linearGradient>
+    <radialGradient id="engineGlow" cx="50%" cy="50%" r="50%">
+      <stop offset="0" stop-color="#ff9a2e" stop-opacity=".5"/>
+      <stop offset="1" stop-color="#ff9a2e" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="sweep" cx="400" cy="258" r="226" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#5ad2ff" stop-opacity=".17"/>
+      <stop offset="1" stop-color="#5ad2ff" stop-opacity=".03"/>
+    </radialGradient>
+    <radialGradient id="vig" cx="55%" cy="46%" r="76%">
+      <stop offset=".6" stop-color="#000" stop-opacity="0"/>
+      <stop offset="1" stop-color="#000" stop-opacity=".55"/>
+    </radialGradient>
+  </defs>
+
+  <rect width="800" height="500" fill="url(#bg)"/>
+  <rect width="800" height="500" fill="url(#scan)"/>
+
+  <g fill="none" stroke="#5ad2ff">
+    <g opacity=".18">
+      <circle cx="400" cy="258" r="96" stroke-width="1.5"/>
+      <circle cx="400" cy="258" r="160" stroke-width="1.2"/>
+      <circle cx="400" cy="258" r="224" stroke-width="1" opacity=".7"/>
+    </g>
+    <path d="M400 24V492M104 258H696" opacity=".12" stroke-width="1"/>
+    <path d="M400 258L400 34A224 224 0 0 1 594 140Z" fill="url(#sweep)" stroke="none"/>
+    <path d="M400 34V258" opacity=".3" stroke-width="1"/>
+  </g>
+
+  <g transform="translate(450 250) rotate(30) scale(1.12)">
+    <g fill="none" stroke="#7fd8ff" stroke-opacity=".22" stroke-width="2">
+      <path d="M-72 160V310"/>
+      <path d="M-122 130V270"/>
+      <path d="M84 156V292"/>
+      <path d="M130 100V220"/>
+    </g>
+    <ellipse cx="0" cy="196" rx="72" ry="92" fill="url(#engineGlow)"/>
+    <path d="M-15 160Q0 258 0 276Q0 258 15 160Z" fill="url(#flame)"/>
+    <path d="M-8 160Q0 228 0 240Q0 228 8 160Z" fill="#fffbe0" opacity=".9"/>
+    <path d="M0 168L-8 166L-22 150L-25 120L-61 128L-62 116L-25 96L-27 58L-34 46L-146 34L-146 20L-30 -58L-15 -92L-12 -128L-6 -158L0 -172L6 -158L12 -128L15 -92L30 -58L146 20L146 34L34 46L27 58L25 96L62 116L61 128L25 120L22 150L8 166Z" fill="#081b2c" stroke="#8fe6ff" stroke-width="2.5" stroke-linejoin="round"/>
+    <ellipse cx="0" cy="-104" rx="9" ry="27" fill="#9ce8ff" opacity=".88"/>
+    <path d="M0 -136V-72" stroke="#0a2233" stroke-width="2"/>
+    <path d="M62 14L132 48M-62 14L-132 48" stroke="#2f7ea3" stroke-width="2" fill="none" opacity=".7"/>
+  </g>
+
+  <text x="52" y="64" font-family="ui-monospace,'SF Mono',Menlo,monospace" font-size="15" letter-spacing="6" fill="#6cc6ee" opacity=".9">PHYSICS FLIGHT</text>
+
+  <text x="52" y="138" font-family="'PingFang TC','Noto Sans TC',sans-serif" font-size="80" font-weight="800" letter-spacing="2" fill="url(#titleFill)">GY 戰機</text>
+
+  <rect x="52" y="154" width="88" height="4" fill="#5ad2ff"/>
+  <text x="52" y="190" font-family="'PingFang TC','Noto Sans TC',sans-serif" font-size="22" letter-spacing="3" fill="#a8e2ff" opacity=".92">物理引擎版 · 空戰</text>
+
+  <g font-family="ui-monospace,'SF Mono',Menlo,monospace" font-size="16" fill="#79d6ff" opacity=".85">
+    <text x="54" y="420">SPD 780</text>
+    <text x="54" y="444">ALT 2400</text>
+    <text x="54" y="468">AOA 7.4</text>
+  </g>
+
+  <g transform="translate(676 118)" fill="none" stroke="#ffb347" stroke-width="2.5" stroke-linecap="round">
+    <path d="M-30 -12V-30H-12M12 -30H30V-12M30 12V30H12M-12 30H-30V12"/>
+    <circle r="4" fill="#ffb347" stroke="none"/>
+  </g>
+  <text x="676" y="170" text-anchor="middle" font-family="ui-monospace,'SF Mono',Menlo,monospace" font-size="13" letter-spacing="4" fill="#ffb347">LOCK</text>
+
+  <rect width="800" height="500" fill="url(#vig)"/>
+</svg>

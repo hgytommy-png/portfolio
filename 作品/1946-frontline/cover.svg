@@ -1,0 +1,114 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500" role="img" aria-label="1946 戰略前線 封面">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="34%" r="84%">
+      <stop offset="0" stop-color="#3c3420"/>
+      <stop offset=".55" stop-color="#1c1a10"/>
+      <stop offset="1" stop-color="#0a0a06"/>
+    </radialGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fbeab2"/>
+      <stop offset=".55" stop-color="#dcb65c"/>
+      <stop offset="1" stop-color="#94701f"/>
+    </linearGradient>
+    <linearGradient id="leftGlow" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#9b1d17" stop-opacity=".5"/>
+      <stop offset="1" stop-color="#9b1d17" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="rightGlow" x1="1" y1="0" x2="0" y2="0">
+      <stop offset="0" stop-color="#1a4a8e" stop-opacity=".55"/>
+      <stop offset="1" stop-color="#1a4a8e" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="tRed" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#a8231b"/>
+      <stop offset="1" stop-color="#5e110d"/>
+    </linearGradient>
+    <linearGradient id="tBlue" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#21519b"/>
+      <stop offset="1" stop-color="#102d5b"/>
+    </linearGradient>
+    <linearGradient id="river" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#0d2b3f"/>
+      <stop offset=".5" stop-color="#123c55"/>
+      <stop offset="1" stop-color="#0a2132"/>
+    </linearGradient>
+    <pattern id="grid" width="25" height="25" patternUnits="userSpaceOnUse">
+      <path d="M25 0H0V25" fill="none" stroke="#f3e5c2" stroke-opacity=".07" stroke-width="1"/>
+    </pattern>
+    <radialGradient id="vig" cx="50%" cy="44%" r="74%">
+      <stop offset=".58" stop-color="#000" stop-opacity="0"/>
+      <stop offset="1" stop-color="#000" stop-opacity=".6"/>
+    </radialGradient>
+  </defs>
+
+  <rect width="800" height="500" fill="url(#bg)"/>
+  <rect width="800" height="500" fill="url(#grid)"/>
+  <rect width="400" height="500" fill="url(#leftGlow)"/>
+  <rect x="400" width="400" height="500" fill="url(#rightGlow)"/>
+
+  <g transform="translate(128 158)" fill="#d9432f" opacity=".15">
+    <polygon points="0,-92 21,-30 86,-30 33,8 54,72 0,32 -54,72 -33,8 -86,-30 -21,-30"/>
+  </g>
+
+  <g transform="translate(672 158)" fill="#4d86e6" opacity=".15">
+    <circle r="42"/>
+    <path d="M0,-54L9,-88L-9,-88Z" transform="rotate(0)"/>
+    <path d="M0,-54L9,-88L-9,-88Z" transform="rotate(30)"/>
+    <path d="M0,-54L9,-88L-9,-88Z" transform="rotate(60)"/>
+    <path d="M0,-54L9,-88L-9,-88Z" transform="rotate(90)"/>
+    <path d="M0,-54L9,-88L-9,-88Z" transform="rotate(120)"/>
+    <path d="M0,-54L9,-88L-9,-88Z" transform="rotate(150)"/>
+    <path d="M0,-54L9,-88L-9,-88Z" transform="rotate(180)"/>
+    <path d="M0,-54L9,-88L-9,-88Z" transform="rotate(210)"/>
+    <path d="M0,-54L9,-88L-9,-88Z" transform="rotate(240)"/>
+    <path d="M0,-54L9,-88L-9,-88Z" transform="rotate(270)"/>
+    <path d="M0,-54L9,-88L-9,-88Z" transform="rotate(300)"/>
+    <path d="M0,-54L9,-88L-9,-88Z" transform="rotate(330)"/>
+  </g>
+
+  <text x="400" y="92" text-anchor="middle" font-family="'PingFang TC','Noto Sans TC',sans-serif" font-size="18" letter-spacing="7" fill="#cbb27c" opacity=".9">國共內戰 · 戰棋對弈</text>
+
+  <text x="400" y="210" text-anchor="middle" font-family="'Songti TC','Noto Serif TC',serif" font-size="136" font-weight="700" letter-spacing="6" fill="#000" opacity=".45">1946</text>
+  <text x="400" y="204" text-anchor="middle" font-family="'Songti TC','Noto Serif TC',serif" font-size="136" font-weight="700" letter-spacing="6" fill="url(#gold)">1946</text>
+
+  <text x="400" y="262" text-anchor="middle" font-family="'PingFang TC','Noto Sans TC',sans-serif" font-size="40" font-weight="600" letter-spacing="16" fill="#f4e8cd">戰略前線</text>
+
+  <g>
+    <path d="M236 288H372M428 288H564" stroke="#d9b45a" stroke-opacity=".7" stroke-width="1.5" fill="none"/>
+    <polygon points="400,280 408,288 400,296 392,288" fill="#d9b45a"/>
+  </g>
+
+  <rect x="0" y="326" width="800" height="174" fill="#0b0c07" opacity=".55"/>
+  <path d="M0 326H800" stroke="#d9b45a" stroke-opacity=".5" stroke-width="1.5"/>
+  <rect x="0" y="326" width="800" height="174" fill="url(#grid)"/>
+
+  <g font-family="'PingFang TC','Noto Sans TC',sans-serif" font-size="26" font-weight="700" text-anchor="middle" fill="#fdf3da">
+    <circle cx="160" cy="370" r="27" fill="url(#tBlue)" stroke="#e2bd66" stroke-width="2.5"/>
+    <text x="160" y="379">毛</text>
+    <circle cx="320" cy="370" r="27" fill="url(#tBlue)" stroke="#e2bd66" stroke-width="2.5"/>
+    <text x="320" y="379">城</text>
+    <circle cx="480" cy="370" r="27" fill="url(#tBlue)" stroke="#e2bd66" stroke-width="2.5"/>
+    <text x="480" y="379">砲</text>
+    <circle cx="640" cy="370" r="27" fill="url(#tBlue)" stroke="#e2bd66" stroke-width="2.5"/>
+    <text x="640" y="379">卒</text>
+  </g>
+
+  <rect x="0" y="404" width="800" height="40" fill="url(#river)" opacity=".92"/>
+  <g fill="none" stroke="#7ec6e2" stroke-opacity=".4" stroke-width="2">
+    <path d="M0 414q40 -9 80 0t80 0t80 0t80 0t80 0t80 0t80 0t80 0t80 0t80 0"/>
+    <path d="M0 434q40 9 80 0t80 0t80 0t80 0t80 0t80 0t80 0t80 0t80 0t80 0"/>
+  </g>
+  <path d="M0 404H800M0 444H800" stroke="#7ec6e2" stroke-opacity=".25" stroke-width="1.5"/>
+
+  <g font-family="'PingFang TC','Noto Sans TC',sans-serif" font-size="26" font-weight="700" text-anchor="middle" fill="#fdf3da">
+    <circle cx="160" cy="470" r="27" fill="url(#tRed)" stroke="#e2bd66" stroke-width="2.5"/>
+    <text x="160" y="479">蔣</text>
+    <circle cx="320" cy="470" r="27" fill="url(#tRed)" stroke="#e2bd66" stroke-width="2.5"/>
+    <text x="320" y="479">城</text>
+    <circle cx="480" cy="470" r="27" fill="url(#tRed)" stroke="#e2bd66" stroke-width="2.5"/>
+    <text x="480" y="479">砲</text>
+    <circle cx="640" cy="470" r="27" fill="url(#tRed)" stroke="#e2bd66" stroke-width="2.5"/>
+    <text x="640" y="479">兵</text>
+  </g>
+
+  <rect width="800" height="500" fill="url(#vig)"/>
+</svg>
