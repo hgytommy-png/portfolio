@@ -379,6 +379,8 @@ function startGallery() {
   render();
 
   if (savedScroll > 0) {
+    lastY = Math.round(savedScroll);
+    saveScroll();
     window.scrollTo(0, savedScroll);
     requestAnimationFrame(() => window.scrollTo(0, savedScroll));
     addEventListener('load', () => window.scrollTo(0, savedScroll), { once: true });
