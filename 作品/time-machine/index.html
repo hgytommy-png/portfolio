@@ -1,0 +1,1281 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>時光穿梭機 | 量子時空導航系統</title>
+    <style>
+        :root {
+            --cyan: #00f0ff;
+            --magenta: #ff00c8;
+            --gold: #ffd700;
+            --red: #ff3333;
+            --dark: #020a14;
+            --panel-bg: rgba(0, 15, 30, 0.85);
+            --font-mono: 'SF Mono', 'Cascadia Code', 'Consolas', 'Courier New', monospace;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        html, body {
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background: var(--dark);
+            font-family: 'PingFang TC', 'Noto Sans TC', 'Microsoft JhengHei', 'Heiti TC', sans-serif;
+            touch-action: manipulation;
+        }
+
+        #particleCanvas {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 0;
+            pointer-events: none;
+        }
+
+        .scanlines {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+            pointer-events: none;
+            background: repeating-linear-gradient(0deg,
+                    transparent,
+                    transparent 2px,
+                    rgba(0, 240, 255, 0.015) 2px,
+                    rgba(0, 240, 255, 0.015) 4px);
+            animation: scanlineDrift 0.15s linear infinite;
+        }
+        @keyframes scanlineDrift {
+            0% { transform: translateY(0); }
+            100% { transform: translateY(4px); }
+        }
+
+        .vignette {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+            pointer-events: none;
+            background: radial-gradient(ellipse at center, transparent 55%, rgba(0, 0, 0, 0.7) 100%);
+            border: 2px solid rgba(0, 240, 255, 0.08);
+            box-shadow: inset 0 0 150px rgba(0, 0, 0, 0.6);
+        }
+
+        .corner-decor {
+            position: fixed;
+            z-index: 2;
+            pointer-events: none;
+            width: 40px;
+            height: 40px;
+            border-color: rgba(0, 240, 255, 0.3);
+            border-style: solid;
+        }
+        .corner-decor.top-left { top: 12px; left: 12px; border-width: 2px 0 0 2px; }
+        .corner-decor.top-right { top: 12px; right: 12px; border-width: 2px 2px 0 0; }
+        .corner-decor.bottom-left { bottom: 12px; left: 12px; border-width: 0 0 2px 2px; }
+        .corner-decor.bottom-right { bottom: 12px; right: 12px; border-width: 0 2px 2px 0; }
+
+        .main-container {
+            position: relative;
+            z-index: 10;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            min-height: 100dvh;
+            padding: 20px 16px;
+            gap: 14px;
+            transition: filter 0.3s ease;
+        }
+
+        .system-bar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            width: 100%;
+            max-width: 400px;
+            padding: 6px 14px;
+            background: rgba(0, 20, 40, 0.7);
+            border: 1px solid rgba(0, 240, 255, 0.2);
+            border-radius: 20px;
+            font-family: var(--font-mono);
+            font-size: 10px;
+            color: rgba(0, 240, 255, 0.7);
+            letter-spacing: 1px;
+            gap: 8px;
+        }
+        .sys-dot {
+            width: 7px;
+            height: 7px;
+            border-radius: 50%;
+            background: #00ff88;
+            box-shadow: 0 0 8px #00ff88, 0 0 16px #00ff88;
+            animation: sysDotPulse 2s ease-in-out infinite;
+        }
+        @keyframes sysDotPulse {
+            0%, 100% { box-shadow: 0 0 8px #00ff88, 0 0 16px #00ff88; }
+            50% { box-shadow: 0 0 4px #00ff88, 0 0 8px #00ff88; }
+        }
+        .sys-dot.warning {
+            background: #ff8800;
+            box-shadow: 0 0 8px #ff8800, 0 0 16px #ff8800;
+            animation: sysDotFast 0.5s ease-in-out infinite;
+        }
+        @keyframes sysDotFast {
+            0%, 100% { box-shadow: 0 0 12px #ff8800, 0 0 22px #ff8800; }
+            50% { box-shadow: 0 0 3px #ff8800, 0 0 6px #ff8800; }
+        }
+        .sys-dot.complete {
+            background: #00f0ff;
+            box-shadow: 0 0 14px #00f0ff, 0 0 28px #00f0ff;
+            animation: sysDotGlow 0.3s ease-in-out infinite;
+        }
+        @keyframes sysDotGlow {
+            0%, 100% { box-shadow: 0 0 14px #00f0ff, 0 0 28px #00f0ff; }
+            50% { box-shadow: 0 0 24px #00f0ff, 0 0 44px #00f0ff; }
+        }
+
+        .title-section { text-align: center; }
+        .title-main {
+            font-size: 28px;
+            font-weight: 900;
+            letter-spacing: 4px;
+            color: #fff;
+            text-shadow: 0 0 10px var(--cyan), 0 0 30px var(--cyan), 0 0 60px var(--cyan);
+            animation: titleFlicker 4s ease-in-out infinite;
+        }
+        @keyframes titleFlicker {
+            0%, 100% { opacity: 1; }
+            2% { opacity: 0.85; }
+            4% { opacity: 1; }
+            8% { opacity: 0.9; }
+            9% { opacity: 1; }
+            50% { opacity: 1; }
+            52% { opacity: 0.8; }
+            54% { opacity: 1; }
+        }
+        .title-sub {
+            font-size: 11px;
+            letter-spacing: 3px;
+            color: rgba(0, 240, 255, 0.6);
+            font-family: var(--font-mono);
+            margin-top: 2px;
+        }
+        .hex-decoration {
+            display: flex;
+            gap: 6px;
+            justify-content: center;
+            margin-top: 4px;
+        }
+        .hex-dot {
+            width: 6px;
+            height: 6px;
+            background: var(--cyan);
+            clip-path: polygon(50% 0%, 100% 25%, 100% 75%, 50% 100%, 0% 75%, 0% 25%);
+            animation: hexPulse 2s ease-in-out infinite;
+            box-shadow: 0 0 6px var(--cyan);
+        }
+        .hex-dot:nth-child(2) { animation-delay: 0.3s; }
+        .hex-dot:nth-child(3) { animation-delay: 0.6s; }
+        .hex-dot:nth-child(4) { animation-delay: 0.9s; }
+        .hex-dot:nth-child(5) { animation-delay: 1.2s; }
+        @keyframes hexPulse {
+            0%, 100% { opacity: 0.4; transform: scale(0.8); }
+            50% { opacity: 1; transform: scale(1.4); }
+        }
+
+        /* 加強能量開關 */
+        .boost-toggle {
+            width: 100%;
+            max-width: 380px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            background: rgba(0, 0, 0, 0.4);
+            border: 1px solid rgba(255, 200, 0, 0.4);
+            border-radius: 30px;
+            padding: 8px 16px;
+            gap: 10px;
+            backdrop-filter: blur(4px);
+            -webkit-backdrop-filter: blur(4px);
+            transition: all 0.3s;
+        }
+        .boost-toggle.active {
+            border-color: #ff5500;
+            box-shadow: 0 0 20px rgba(255, 100, 0, 0.5);
+        }
+        .boost-label {
+            font-family: var(--font-mono);
+            font-size: 11px;
+            letter-spacing: 2px;
+            color: #ffaa00;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .boost-warning-icon {
+            display: none;
+            font-size: 16px;
+            animation: blink 0.8s infinite;
+        }
+        .boost-toggle.active .boost-warning-icon { display: inline; }
+        @keyframes blink {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.3; }
+        }
+        /* 開關滑塊 */
+        .switch {
+            position: relative;
+            width: 50px;
+            height: 26px;
+            background: rgba(255, 255, 255, 0.15);
+            border-radius: 30px;
+            cursor: pointer;
+            transition: background 0.3s;
+            border: 1px solid rgba(255, 200, 0, 0.6);
+        }
+        .switch.active {
+            background: #ff5500;
+            border-color: #ff5500;
+            box-shadow: 0 0 15px #ff5500;
+        }
+        .switch::after {
+            content: '';
+            position: absolute;
+            top: 3px;
+            left: 3px;
+            width: 18px;
+            height: 18px;
+            background: white;
+            border-radius: 50%;
+            transition: transform 0.3s;
+            box-shadow: 0 0 10px rgba(0, 0, 0, 0.3);
+        }
+        .switch.active::after {
+            transform: translateX(24px);
+            background: #fff;
+            box-shadow: 0 0 15px #fff;
+        }
+
+        .input-card {
+            width: 100%;
+            max-width: 380px;
+            background: var(--panel-bg);
+            border: 1px solid rgba(0, 240, 255, 0.25);
+            border-radius: 16px;
+            padding: 20px 18px;
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            box-shadow: 0 0 30px rgba(0, 180, 220, 0.08), inset 0 0 60px rgba(0, 100, 150, 0.03);
+            position: relative;
+            overflow: hidden;
+            transition: opacity 0.3s;
+        }
+        .input-card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 30px;
+            right: 30px;
+            height: 1px;
+            background: linear-gradient(90deg, transparent, rgba(0, 240, 255, 0.5), transparent);
+        }
+        .input-label {
+            font-size: 12px;
+            letter-spacing: 2px;
+            color: rgba(0, 240, 255, 0.75);
+            font-family: var(--font-mono);
+            margin-bottom: 8px;
+            text-align: center;
+        }
+        .input-wrapper {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        .time-input {
+            flex: 1;
+            background: rgba(0, 0, 0, 0.5);
+            border: 2px solid rgba(0, 240, 255, 0.3);
+            border-radius: 12px;
+            padding: 14px 16px;
+            font-size: 20px;
+            font-family: var(--font-mono);
+            color: #fff;
+            letter-spacing: 3px;
+            text-align: center;
+            outline: none;
+            transition: all 0.3s ease;
+            caret-color: var(--cyan);
+            -webkit-appearance: none;
+        }
+        .time-input:focus {
+            border-color: var(--cyan);
+            box-shadow: 0 0 20px rgba(0, 240, 255, 0.3), 0 0 40px rgba(0, 240, 255, 0.1);
+        }
+        .time-input::placeholder {
+            color: rgba(255, 255, 255, 0.2);
+            letter-spacing: 1px;
+            font-size: 14px;
+        }
+        .time-input.shake {
+            animation: inputShake 0.5s ease-out;
+            border-color: var(--red) !important;
+            box-shadow: 0 0 20px rgba(255, 50, 50, 0.5) !important;
+        }
+        @keyframes inputShake {
+            0%, 100% { transform: translateX(0); }
+            20% { transform: translateX(-8px); }
+            40% { transform: translateX(8px); }
+            60% { transform: translateX(-6px); }
+            80% { transform: translateX(6px); }
+        }
+        .unit-badge {
+            background: rgba(0, 240, 255, 0.1);
+            border: 1px solid rgba(0, 240, 255, 0.3);
+            border-radius: 20px;
+            padding: 10px 14px;
+            font-size: 12px;
+            color: var(--cyan);
+            font-family: var(--font-mono);
+            letter-spacing: 2px;
+            white-space: nowrap;
+        }
+
+        .launch-btn {
+            width: 100%;
+            max-width: 380px;
+            padding: 16px;
+            font-size: 17px;
+            font-weight: 700;
+            letter-spacing: 4px;
+            color: #000;
+            background: linear-gradient(135deg, #00e5ff, #00b8d4);
+            border: none;
+            border-radius: 14px;
+            cursor: pointer;
+            font-family: 'PingFang TC', 'Noto Sans TC', sans-serif;
+            box-shadow: 0 0 30px rgba(0, 220, 255, 0.4), 0 0 60px rgba(0, 180, 220, 0.15);
+            transition: all 0.3s ease;
+            position: relative;
+            overflow: hidden;
+            -webkit-tap-highlight-color: transparent;
+        }
+        .launch-btn:active:not(:disabled) {
+            transform: scale(0.96);
+            box-shadow: 0 0 50px rgba(0, 220, 255, 0.6), 0 0 80px rgba(0, 180, 220, 0.3);
+        }
+        .launch-btn:disabled {
+            background: linear-gradient(135deg, #3a4a50, #2a3a40);
+            color: rgba(255, 255, 255, 0.4);
+            cursor: not-allowed;
+            box-shadow: none;
+            letter-spacing: 2px;
+            font-size: 14px;
+        }
+        .btn-shimmer {
+            position: absolute;
+            top: -50%;
+            left: -50%;
+            width: 200%;
+            height: 200%;
+            background: radial-gradient(circle, rgba(255, 255, 255, 0.3) 0%, transparent 60%);
+            animation: shimmer 2s infinite;
+            pointer-events: none;
+        }
+        @keyframes shimmer {
+            0% { transform: translate(-30%, -30%) rotate(0deg); }
+            100% { transform: translate(30%, 30%) rotate(180deg); }
+        }
+
+        .ripple {
+            position: absolute;
+            border-radius: 50%;
+            background: rgba(255, 255, 255, 0.6);
+            transform: scale(0);
+            animation: rippleEffect 0.6s ease-out;
+            pointer-events: none;
+        }
+        @keyframes rippleEffect {
+            to { transform: scale(4); opacity: 0; }
+        }
+
+        .progress-section {
+            width: 100%;
+            max-width: 380px;
+            display: none;
+            flex-direction: column;
+            gap: 10px;
+        }
+        .progress-section.active { display: flex; }
+        .progress-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-family: var(--font-mono);
+            font-size: 11px;
+            letter-spacing: 2px;
+            color: rgba(0, 240, 255, 0.7);
+        }
+        .progress-outer {
+            width: 100%;
+            height: 8px;
+            background: rgba(0, 240, 255, 0.08);
+            border-radius: 10px;
+            overflow: hidden;
+            border: 1px solid rgba(0, 240, 255, 0.15);
+        }
+        .progress-inner {
+            height: 100%;
+            width: 0%;
+            background: linear-gradient(90deg, #004466, #00c8e0, #00f0ff);
+            border-radius: 10px;
+            position: relative;
+            transition: width 0.1s linear;
+            box-shadow: 0 0 10px rgba(0, 240, 255, 0.5), 0 0 25px rgba(0, 200, 240, 0.3);
+        }
+        .progress-inner.boost {
+            background: linear-gradient(90deg, #664400, #ff8800, #ffaa00);
+            box-shadow: 0 0 15px #ff8800, 0 0 30px #ff5500;
+        }
+        .progress-inner::after {
+            content: '';
+            position: absolute;
+            right: 0;
+            top: -3px;
+            width: 14px;
+            height: 14px;
+            background: #fff;
+            border-radius: 50%;
+            box-shadow: 0 0 18px #fff, 0 0 30px var(--cyan);
+            animation: progressGlow 0.6s ease-in-out infinite;
+        }
+        .progress-inner.boost::after {
+            box-shadow: 0 0 20px #fff, 0 0 40px #ffaa00;
+        }
+        @keyframes progressGlow {
+            0%, 100% { box-shadow: 0 0 18px #fff, 0 0 30px var(--cyan); }
+            50% { box-shadow: 0 0 28px #fff, 0 0 45px var(--cyan); }
+        }
+        .progress-info {
+            display: flex;
+            justify-content: space-between;
+            font-family: var(--font-mono);
+            font-size: 10px;
+            color: rgba(255, 255, 255, 0.4);
+            letter-spacing: 1px;
+        }
+
+        .warp-status {
+            display: none;
+            text-align: center;
+            font-family: var(--font-mono);
+            font-size: 12px;
+            letter-spacing: 2px;
+            color: var(--cyan);
+            animation: warpTextGlow 0.8s ease-in-out infinite;
+            max-width: 380px;
+            width: 100%;
+        }
+        .warp-status.active { display: block; }
+        @keyframes warpTextGlow {
+            0%, 100% { opacity: 0.6; text-shadow: 0 0 8px var(--cyan); }
+            50% { opacity: 1; text-shadow: 0 0 20px var(--cyan); }
+        }
+
+        .result-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 100;
+            background: rgba(0, 0, 0, 0.85);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            flex-direction: column;
+            backdrop-filter: blur(8px);
+            -webkit-backdrop-filter: blur(8px);
+        }
+        .result-overlay.active { display: flex; }
+        .result-card {
+            background: var(--panel-bg);
+            border: 2px solid rgba(0, 240, 255, 0.4);
+            border-radius: 20px;
+            padding: 28px 22px;
+            text-align: center;
+            max-width: 360px;
+            width: 90%;
+            box-shadow: 0 0 60px rgba(0, 240, 255, 0.2);
+            animation: resultAppear 0.5s ease-out;
+            position: relative;
+            overflow: hidden;
+        }
+        @keyframes resultAppear {
+            0% { transform: scale(0.7); opacity: 0; }
+            50% { transform: scale(1.03); opacity: 0.9; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+        .result-icon { font-size: 60px; position: relative; z-index: 1; }
+        .result-title {
+            font-size: 22px;
+            font-weight: 900;
+            letter-spacing: 3px;
+            color: #fff;
+            margin: 10px 0 6px;
+            text-shadow: 0 0 20px var(--cyan);
+            position: relative;
+            z-index: 1;
+        }
+        .result-time {
+            font-size: 36px;
+            font-weight: 900;
+            font-family: var(--font-mono);
+            color: var(--cyan);
+            letter-spacing: 2px;
+            text-shadow: 0 0 30px var(--cyan);
+            position: relative;
+            z-index: 1;
+            animation: resultTimePulse 1s ease-in-out infinite;
+        }
+        @keyframes resultTimePulse {
+            0%, 100% { text-shadow: 0 0 30px var(--cyan); }
+            50% { text-shadow: 0 0 50px var(--cyan); }
+        }
+        .result-subtitle {
+            font-size: 13px;
+            color: rgba(255, 255, 255, 0.5);
+            letter-spacing: 2px;
+            font-family: var(--font-mono);
+            position: relative;
+            z-index: 1;
+        }
+        .result-close-btn {
+            margin-top: 18px;
+            padding: 12px 36px;
+            background: transparent;
+            border: 2px solid rgba(0, 240, 255, 0.5);
+            color: var(--cyan);
+            border-radius: 25px;
+            font-size: 15px;
+            letter-spacing: 3px;
+            cursor: pointer;
+            font-family: 'PingFang TC', 'Noto Sans TC', sans-serif;
+            transition: all 0.3s ease;
+            position: relative;
+            z-index: 1;
+        }
+
+        .energy-warning-toast {
+            position: fixed;
+            top: 20%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            z-index: 200;
+            background: rgba(20, 0, 0, 0.9);
+            border: 2px solid #ff4444;
+            border-radius: 20px;
+            padding: 16px 24px;
+            color: #ff8888;
+            font-family: var(--font-mono);
+            letter-spacing: 2px;
+            font-size: 15px;
+            text-align: center;
+            box-shadow: 0 0 40px rgba(255, 0, 0, 0.5);
+            animation: warningPop 0.4s ease-out, warningFade 2.5s forwards;
+            pointer-events: none;
+        }
+        @keyframes warningPop {
+            0% { transform: translate(-50%, -50%) scale(0.5); opacity: 0; }
+            70% { transform: translate(-50%, -50%) scale(1.05); opacity: 1; }
+            100% { transform: translate(-50%, -50%) scale(1); opacity: 1; }
+        }
+        @keyframes warningFade {
+            0%, 70% { opacity: 1; }
+            100% { opacity: 0; }
+        }
+        .self-destruct-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 300;
+            background: rgba(0, 0, 0, 0.9);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            flex-direction: column;
+            backdrop-filter: blur(6px);
+        }
+        .self-destruct-overlay.active { display: flex; }
+        .destruct-title {
+            font-size: 32px;
+            font-weight: 900;
+            letter-spacing: 6px;
+            color: #ff0000;
+            text-shadow: 0 0 20px #ff0000, 0 0 50px #ff0000;
+            animation: destructTextPulse 0.5s ease-in-out infinite;
+        }
+        @keyframes destructTextPulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.7; }
+        }
+        .destruct-countdown {
+            font-size: 80px;
+            font-weight: 900;
+            font-family: var(--font-mono);
+            color: #ff5500;
+            margin: 20px 0;
+            text-shadow: 0 0 30px #ff5500;
+            animation: countBounce 1s ease-in-out infinite;
+        }
+        @keyframes countBounce {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.1); }
+        }
+        .explosion-layer {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 400;
+            background: radial-gradient(circle, #ff3300 0%, #990000 50%, #000 100%);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            animation: explodeFlash 1s ease-out forwards;
+        }
+        @keyframes explodeFlash {
+            0% { opacity: 0; transform: scale(0.1); }
+            50% { opacity: 1; transform: scale(1.2); }
+            100% { opacity: 0; transform: scale(2); }
+        }
+        .crash-screen {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 500;
+            background: #000;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            flex-direction: column;
+            color: #888;
+            font-family: var(--font-mono);
+        }
+        .crash-screen.active { display: flex; }
+        .crash-title { font-size: 24px; color: #ff0000; margin-bottom: 12px; }
+        .restart-btn {
+            padding: 14px 40px;
+            background: rgba(255, 0, 0, 0.2);
+            border: 2px solid #ff4444;
+            color: #ff6666;
+            border-radius: 30px;
+            font-size: 16px;
+            letter-spacing: 3px;
+            cursor: pointer;
+            transition: 0.3s;
+            font-family: 'PingFang TC', 'Noto Sans TC', sans-serif;
+        }
+
+        .log-panel {
+            display: none;
+            width: 100%;
+            max-width: 380px;
+            background: rgba(0, 0, 0, 0.5);
+            border: 1px solid rgba(0, 240, 255, 0.15);
+            border-radius: 10px;
+            padding: 10px 14px;
+            font-family: var(--font-mono);
+            font-size: 9px;
+            color: rgba(0, 240, 255, 0.5);
+            letter-spacing: 1px;
+            max-height: 80px;
+            overflow-y: auto;
+            line-height: 1.6;
+        }
+        .log-panel.active { display: block; }
+        .log-line { opacity: 0; animation: logFadeIn 0.4s ease-out forwards; }
+        @keyframes logFadeIn { to { opacity: 1; } }
+        .log-line .timestamp { color: rgba(255, 255, 255, 0.35); margin-right: 6px; }
+        .log-line .highlight { color: var(--cyan); }
+        .log-line .red-highlight { color: #ff5555; }
+        .log-line .gold-highlight { color: #ffaa00; }
+
+        .screen-shake { animation: screenShake 0.15s ease-in-out infinite; }
+        @keyframes screenShake {
+            0%, 100% { transform: translate(0, 0); }
+            25% { transform: translate(2px, -1px); }
+            50% { transform: translate(-2px, 1px); }
+            75% { transform: translate(-1px, -2px); }
+        }
+
+        @media (max-width: 360px) {
+            .title-main { font-size: 24px; }
+            .launch-btn { font-size: 15px; padding: 14px; }
+            .destruct-title { font-size: 26px; }
+            .destruct-countdown { font-size: 60px; }
+        }
+    </style>
+</head>
+<body>
+
+    <canvas id="particleCanvas" aria-hidden="true"></canvas>
+    <div class="scanlines" aria-hidden="true"></div>
+    <div class="vignette" aria-hidden="true"></div>
+    <div class="corner-decor top-left" aria-hidden="true"></div>
+    <div class="corner-decor top-right" aria-hidden="true"></div>
+    <div class="corner-decor bottom-left" aria-hidden="true"></div>
+    <div class="corner-decor bottom-right" aria-hidden="true"></div>
+
+    <div class="main-container" id="mainContainer">
+        <div class="system-bar">
+            <span>🔹 SYS::ONLINE</span>
+            <span id="sysClock">--:--:--</span>
+            <div class="sys-dot" id="sysDot" aria-hidden="true"></div>
+        </div>
+
+        <div class="title-section">
+            <div class="title-main">時 光 穿 梭 機</div>
+            <div class="title-sub">⏣ QUANTUM TEMPORAL DISPLACER ⏣</div>
+            <div class="hex-decoration" aria-hidden="true">
+                <div class="hex-dot"></div><div class="hex-dot"></div><div class="hex-dot"></div>
+                <div class="hex-dot"></div><div class="hex-dot"></div>
+            </div>
+        </div>
+
+        <!-- 加強能量開關 -->
+        <div class="boost-toggle" id="boostToggle">
+            <span class="boost-label">
+                <span class="boost-warning-icon">⚠️</span> 加強能量模式 (不穩定)
+            </span>
+            <div class="switch" id="boostSwitch" role="button" aria-label="切換加強能量模式" tabindex="0"></div>
+        </div>
+
+        <div class="input-card" id="inputCard">
+            <div class="input-label">📟 請輸入要穿越多久（second / 正整數）</div>
+            <div class="input-wrapper">
+                <input type="number" class="time-input" id="timeInput" placeholder="輸入秒數..." inputmode="numeric" min="1" max="99999" step="1" autocomplete="off" aria-label="輸入穿越秒數">
+                <span class="unit-badge">SEC</span>
+            </div>
+        </div>
+
+        <button class="launch-btn" id="launchBtn" aria-label="啟動時光穿梭">
+            <span class="btn-shimmer" aria-hidden="true"></span>
+            🚀 啟 動 時 光 穿 梭
+        </button>
+
+        <div class="progress-section" id="progressSection">
+            <div class="progress-header">
+                <span>⏳ 時空扭曲中...</span>
+                <span id="progressPercent">0%</span>
+            </div>
+            <div class="progress-outer">
+                <div class="progress-inner" id="progressBar"></div>
+            </div>
+            <div class="progress-info">
+                <span>已穿越：<span id="elapsedTime">0</span> 秒</span>
+                <span>剩餘：<span id="remainingTime">0</span> 秒</span>
+            </div>
+        </div>
+
+        <div class="warp-status" id="warpStatus">
+            ⚡ 量子態穩定中 · 時空通道已開啟 ⚡
+        </div>
+
+        <div class="log-panel" id="logPanel" role="log" aria-live="polite">
+            <div id="logContent"></div>
+        </div>
+    </div>
+
+    <div class="result-overlay" id="resultOverlay">
+        <div class="result-card">
+            <div class="result-icon">🌀</div>
+            <div class="result-title">時 空 穿 梭 完 成</div>
+            <div class="result-time" id="resultTimeDisplay">0</div>
+            <div class="result-subtitle">秒後的時空節點 · 已成功抵達</div>
+            <div style="font-family:var(--font-mono);font-size:9px;color:rgba(255,255,255,0.3);margin-top:4px;">座標錨定 · 量子態已同步</div>
+            <button class="result-close-btn" id="closeResultBtn" aria-label="返回原時空">🔙 返 回 原 時 空</button>
+        </div>
+    </div>
+
+    <div class="self-destruct-overlay" id="destructOverlay">
+        <div class="destruct-title">⚠️ 即將自爆 ⚠️</div>
+        <div class="destruct-countdown" id="destructCountdown">10</div>
+        <div class="destruct-warning" style="color:rgba(255,100,100,0.8);">能量超載 · 核心熔毀</div>
+    </div>
+    <div class="explosion-layer" id="explosionLayer" aria-hidden="true"></div>
+    <div class="crash-screen" id="crashScreen">
+        <div class="crash-title">💥 系統損毀 💥</div>
+        <div class="crash-sub">時空引擎已爆炸 · 量子態崩潰</div>
+        <button class="restart-btn" onclick="location.reload()" aria-label="重新啟動系統">🔄 重 新 啟 動</button>
+    </div>
+
+    <script>
+        (function() {
+            'use strict';
+            
+            // ---------- 狀態管理 ----------
+            const state = {
+                isWarping: false,
+                isSelfDestructing: false,
+                boostMode: false,
+                overLimitAttempts: 0,
+                particleSpeedMultiplier: 1,
+                baseParticleCount: 100,
+                warpInterval: null,
+                boostStressInterval: null,
+                warpStartTime: null,
+                totalWarpSeconds: 0,
+                animationFrameId: null,
+                isVisible: true
+            };
+
+            // ---------- DOM 元素 ----------
+            const elements = {
+                canvas: document.getElementById('particleCanvas'),
+                ctx: document.getElementById('particleCanvas').getContext('2d'),
+                timeInput: document.getElementById('timeInput'),
+                launchBtn: document.getElementById('launchBtn'),
+                progressSection: document.getElementById('progressSection'),
+                progressBar: document.getElementById('progressBar'),
+                progressPercent: document.getElementById('progressPercent'),
+                elapsedTimeEl: document.getElementById('elapsedTime'),
+                remainingTimeEl: document.getElementById('remainingTime'),
+                warpStatus: document.getElementById('warpStatus'),
+                logPanel: document.getElementById('logPanel'),
+                logContent: document.getElementById('logContent'),
+                resultOverlay: document.getElementById('resultOverlay'),
+                resultTimeDisplay: document.getElementById('resultTimeDisplay'),
+                mainContainer: document.getElementById('mainContainer'),
+                sysDot: document.getElementById('sysDot'),
+                inputCard: document.getElementById('inputCard'),
+                destructOverlay: document.getElementById('destructOverlay'),
+                destructCountdown: document.getElementById('destructCountdown'),
+                explosionLayer: document.getElementById('explosionLayer'),
+                crashScreen: document.getElementById('crashScreen'),
+                closeResultBtn: document.getElementById('closeResultBtn'),
+                boostToggle: document.getElementById('boostToggle'),
+                boostSwitch: document.getElementById('boostSwitch'),
+                sysClock: document.getElementById('sysClock')
+            };
+
+            // ---------- 粒子背景系統 ----------
+            let particles = [];
+
+            function resizeCanvas() {
+                elements.canvas.width = window.innerWidth;
+                elements.canvas.height = window.innerHeight;
+            }
+            window.addEventListener('resize', resizeCanvas);
+            resizeCanvas();
+
+            class Particle {
+                constructor() { this.reset(true); }
+                reset(initial = false) {
+                    this.x = Math.random() * elements.canvas.width;
+                    this.y = initial ? Math.random() * elements.canvas.height : elements.canvas.height + Math.random() * 50;
+                    this.size = Math.random() * 2 + 0.5;
+                    this.baseSpeed = Math.random() * 0.6 + 0.2;
+                    this.speed = this.baseSpeed;
+                    this.opacity = Math.random() * 0.6 + 0.2;
+                    this.twinkle = Math.random() * Math.PI * 2;
+                    this.twinkleSpeed = Math.random() * 0.03 + 0.01;
+                    this.color = 'cyan';
+                }
+                update() {
+                    this.y -= this.speed * state.particleSpeedMultiplier;
+                    this.twinkle += this.twinkleSpeed;
+                    if (this.y < -10) {
+                        this.y = elements.canvas.height + Math.random() * 30;
+                        this.x = Math.random() * elements.canvas.width;
+                    }
+                    this.x += Math.sin(this.twinkle) * 0.3;
+                }
+                draw(ctx) {
+                    const alpha = this.opacity * (0.7 + 0.3 * Math.sin(this.twinkle));
+                    ctx.beginPath();
+                    ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
+                    ctx.fillStyle = this.color === 'red' ? `rgba(255,80,30,<LaTex>{alpha})` :                         this.color === 'gold' ? `rgba(255,180,0,</LaTex>{alpha})` :
+                        `rgba(0,220,255,${alpha})`;
+                    ctx.fill();
+                }
+            }
+
+            function initParticles(count) {
+                particles = [];
+                for (let i = 0; i < count; i++) particles.push(new Particle());
+            }
+            initParticles(state.baseParticleCount);
+
+            function animateParticles() {
+                if (state.isVisible) {
+                    elements.ctx.clearRect(0, 0, elements.canvas.width, elements.canvas.height);
+                    particles.forEach(p => { p.update(); p.draw(elements.ctx); });
+                }
+                state.animationFrameId = requestAnimationFrame(animateParticles);
+            }
+            animateParticles();
+
+            function updateParticleSettings(color, speed, count) {
+                particles.forEach(p => p.color = color);
+                state.particleSpeedMultiplier = speed;
+                
+                const diff = count - particles.length;
+                if (diff > 0) {
+                    for (let i = 0; i < diff; i++) particles.push(new Particle());
+                } else if (diff < 0) {
+                    particles.length = count;
+                }
+            }
+
+            // ---------- 視窗可見性監聽 ----------
+            document.addEventListener('visibilitychange', () => {
+                state.isVisible = !document.hidden;
+                if (state.isVisible) {
+                    state.animationFrameId = requestAnimationFrame(animateParticles);
+                } else {
+                    cancelAnimationFrame(state.animationFrameId);
+                }
+            });
+
+            // ---------- 系統時鐘 ----------
+            function updateSysClock() {
+                const now = new Date();
+                elements.sysClock.textContent =
+                    `<LaTex>{String(now.getHours()).padStart(2,'0')}:</LaTex>{String(now.getMinutes()).padStart(2,'0')}:${String(now.getSeconds()).padStart(2,'0')}`;
+            }
+            updateSysClock();
+            setInterval(updateSysClock, 1000);
+
+            // ---------- 工具函數 ----------
+            function addLog(message, type = 'normal') {
+                const now = new Date();
+                const ts = `<LaTex>{String(now.getHours()).padStart(2,'0')}:</LaTex>{String(now.getMinutes()).padStart(2,'0')}:${String(now.getSeconds()).padStart(2,'0')}`;
+                const line = document.createElement('div');
+                line.className = 'log-line';
+                let cls = '';
+                if (type === 'cyan') cls = 'highlight';
+                else if (type === 'red') cls = 'red-highlight';
+                else if (type === 'gold') cls = 'gold-highlight';
+                line.innerHTML =
+                    `<span class="timestamp">[${ts}]</span> ${cls ? '<span class="' + cls + '">' + message + '</span>' : message}`;
+                elements.logContent.appendChild(line);
+                while (elements.logContent.children.length > 20) elements.logContent.removeChild(elements.logContent.firstChild);
+                elements.logPanel.scrollTop = elements.logPanel.scrollHeight;
+            }
+
+            function showEnergyWarning() {
+                const old = document.querySelector('.energy-warning-toast');
+                if (old) old.remove();
+                const toast = document.createElement('div');
+                toast.className = 'energy-warning-toast';
+                toast.textContent = '⚡ 能量不足，只能5分鐘以內 (≤300秒)';
+                document.body.appendChild(toast);
+                setTimeout(() => { if (toast) toast.remove(); }, 2500);
+                addLog('❌ 能量不足：穿越時間超過5分鐘限制', 'red');
+            }
+
+            function createRipple(e) {
+                const button = e.currentTarget;
+                const rect = button.getBoundingClientRect();
+                const size = Math.max(rect.width, rect.height);
+                const x = e.clientX - rect.left - size / 2;
+                const y = e.clientY - rect.top - size / 2;
+                const ripple = document.createElement('span');
+                ripple.className = 'ripple';
+                ripple.style.width = ripple.style.height = `<LaTex>{size}px`;                 ripple.style.left = `</LaTex>{x}px`;
+                ripple.style.top = `${y}px`;
+                button.appendChild(ripple);
+                ripple.addEventListener('animationend', () => ripple.remove());
+            }
+
+            // ---------- 加強能量副作用：模擬系統超載 ----------
+            function startBoostStress() {
+                if (state.boostStressInterval) clearInterval(state.boostStressInterval);
+                
+                updateParticleSettings('gold', 8, 500);
+                elements.progressBar.classList.add('boost');
+                
+                // 優化的超載模擬：減少不必要的 DOM 操作，改為單純的計算負載
+                state.boostStressInterval = setInterval(() => {
+                    let result = 0;
+                    for (let i = 0; i < 80000; i++) {
+                        result += Math.sqrt(i) * Math.sin(i) * Math.random();
+                    }
+                }, 150);
+            }
+
+            function stopBoostStress() {
+                if (state.boostStressInterval) {
+                    clearInterval(state.boostStressInterval);
+                    state.boostStressInterval = null;
+                }
+                updateParticleSettings('cyan', 1, state.baseParticleCount);
+                elements.progressBar.classList.remove('boost');
+            }
+
+            // ---------- 開關互動 ----------
+            elements.boostSwitch.addEventListener('click', function(e) {
+                e.stopPropagation();
+                if (state.isWarping || state.isSelfDestructing) {
+                    addLog('⚠️ 穿梭中無法切換能量模式', 'red');
+                    return;
+                }
+                state.boostMode = !state.boostMode;
+                if (state.boostMode) {
+                    elements.boostSwitch.classList.add('active');
+                    elements.boostToggle.classList.add('active');
+                    addLog('⚡ 加強能量模式啟用 · 時間限制已解除', 'gold');
+                    addLog('🔥 警告：手機將快速耗電且可能卡頓', 'red');
+                } else {
+                    elements.boostSwitch.classList.remove('active');
+                    elements.boostToggle.classList.remove('active');
+                    addLog('🔋 加強能量模式關閉 · 恢復標準限制', 'cyan');
+                }
+            });
+
+            // 鍵盤導航支援
+            elements.boostSwitch.addEventListener('keydown', function(e) {
+                if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    this.click();
+                }
+            });
+
+            // ---------- 主要穿梭邏輯 ----------
+            function startWarp() {
+                if (state.isWarping || state.isSelfDestructing) return;
+
+                const inputVal = parseInt(elements.timeInput.value, 10);
+                if (isNaN(inputVal) || inputVal < 1) {
+                    elements.timeInput.classList.add('shake');
+                    addLog('⚠️ 請輸入有效的正整數秒數', 'red');
+                    setTimeout(() => elements.timeInput.classList.remove('shake'), 500);
+                    return;
+                }
+
+                // 能量限制檢查
+                if (!state.boostMode && inputVal > 300) {
+                    state.overLimitAttempts++;
+                    if (state.overLimitAttempts >= 2) {
+                        addLog('🔥 警告：重複超越能量限制！自爆程序啟動！', 'red');
+                        selfDestructSequence();
+                        return;
+                    } else {
+                        showEnergyWarning();
+                        elements.timeInput.classList.add('shake');
+                        setTimeout(() => elements.timeInput.classList.remove('shake'), 500);
+                        return;
+                    }
+                }
+
+                // 正常穿梭
+                state.totalWarpSeconds = inputVal;
+                state.isWarping = true;
+                state.warpStartTime = Date.now();
+                elements.logContent.innerHTML = '';
+
+                elements.launchBtn.disabled = true;
+                elements.launchBtn.innerHTML = '<span class="btn-shimmer" aria-hidden="true"></span>⏳ 穿 梭 中 ...';
+                elements.timeInput.disabled = true;
+                elements.inputCard.style.opacity = '0.5';
+                elements.progressSection.classList.add('active');
+                elements.warpStatus.classList.add('active');
+                elements.logPanel.classList.add('active');
+                elements.progressBar.style.width = '0%';
+                elements.progressPercent.textContent = '0%';
+                elements.elapsedTimeEl.textContent = '0';
+                elements.remainingTimeEl.textContent = state.totalWarpSeconds;
+                elements.resultOverlay.classList.remove('active');
+
+                elements.sysDot.classList.remove('complete');
+                elements.sysDot.classList.add('warning');
+                elements.mainContainer.classList.add('screen-shake');
+
+                if (state.boostMode) {
+                    startBoostStress();
+                    addLog('⚡ 加強能量穿梭啟動！時間限制解除', 'gold');
+                    addLog('🔥 核心超載·穩定度下降·請備份數據', 'red');
+                } else {
+                    updateParticleSettings('cyan', 4, state.baseParticleCount);
+                    addLog('🔓 量子態校準中...', 'cyan');
+                }
+                addLog(`📐 目標時空偏移：+${state.totalWarpSeconds} 秒`, 'cyan');
+                addLog('🌀 時空通道穩定化處理...');
+
+                state.warpInterval = setInterval(updateProgress, 80);
+            }
+
+            function updateProgress() {
+                const elapsed = (Date.now() - state.warpStartTime) / 1000;
+                const progress = Math.min((elapsed / state.totalWarpSeconds) * 100, 100);
+                const remaining = Math.max(state.totalWarpSeconds - elapsed, 0);
+                elements.progressBar.style.width = progress.toFixed(1) + '%';
+                elements.progressPercent.textContent = progress.toFixed(0) + '%';
+                elements.elapsedTimeEl.textContent = Math.floor(elapsed);
+                elements.remainingTimeEl.textContent = Math.ceil(remaining);
+
+                if (Math.floor(elapsed) > 0 && Math.floor(elapsed) % 5 === 0) {
+                    const logs = state.boostMode ? [
+                        `💥 能量波動 ${Math.floor(elapsed)}s · 穩定度 ${(40+Math.random()*30).toFixed(0)}%`,
+                        `⚡ 超載警告·穿越第 ${Math.floor(elapsed)} 秒`,
+                        `🌪️ 時空裂縫監測中·偏移 ${Math.floor(elapsed)}s`,
+                    ] : [
+                        `📍 時空座標更新 · 已偏移 ${Math.floor(elapsed)} 秒`,
+                        `🔬 量子糾纏態：穩定 · 流速正常`,
+                        `🌐 時空曲率監測中 · 無異常`,
+                    ];
+                    addLog(logs[Math.floor(Math.random() * logs.length)]);
+                }
+                if (!state.boostMode && progress > 85) {
+                    updateParticleSettings('cyan', 7, state.baseParticleCount);
+                }
+                if (progress >= 100) completeWarp();
+            }
+
+            function completeWarp() {
+                clearInterval(state.warpInterval);
+                state.warpInterval = null;
+                stopBoostStress();
+                state.isWarping = false;
+                elements.progressBar.style.width = '100%';
+                elements.progressPercent.textContent = '100%';
+                elements.elapsedTimeEl.textContent = state.totalWarpSeconds;
+                elements.remainingTimeEl.textContent = '0';
+                updateParticleSettings('cyan', 1, state.baseParticleCount);
+                elements.progressBar.classList.remove('boost');
+                elements.mainContainer.classList.remove('screen-shake');
+                elements.sysDot.classList.remove('warning');
+                elements.sysDot.classList.add('complete');
+                elements.warpStatus.classList.remove('active');
+                elements.progressSection.classList.remove('active');
+                addLog('✅ 時空穿梭程序執行完畢', 'cyan');
+                addLog(`🎯 已成功抵達目標時空節點 (+${state.totalWarpSeconds}s)`, 'cyan');
+                elements.resultTimeDisplay.textContent = state.totalWarpSeconds;
+                elements.resultOverlay.classList.add('active');
+                elements.launchBtn.disabled = false;
+                elements.launchBtn.innerHTML = '<span class="btn-shimmer" aria-hidden="true"></span>🚀 再 次 穿 梭';
+                elements.timeInput.disabled = false;
+                elements.inputCard.style.opacity = '1';
+                setTimeout(() => elements.sysDot.classList.remove('complete'), 3000);
+            }
+
+            function closeResult() {
+                if (state.isSelfDestructing) return;
+                elements.resultOverlay.classList.remove('active');
+                elements.sysDot.classList.remove('complete');
+                elements.logPanel.classList.remove('active');
+                elements.logContent.innerHTML = '';
+                elements.timeInput.value = '';
+                elements.timeInput.focus();
+                elements.launchBtn.innerHTML = '<span class="btn-shimmer" aria-hidden="true"></span>🚀 啟 動 時 光 穿 梭';
+                elements.progressBar.style.width = '0%';
+                updateParticleSettings('cyan', 1, state.baseParticleCount);
+                elements.mainContainer.classList.remove('screen-shake');
+            }
+
+            // ---------- 自爆流程 ----------
+            function selfDestructSequence() {
+                if (state.isSelfDestructing) return;
+                state.isSelfDestructing = true;
+                if (state.warpInterval) { clearInterval(state.warpInterval); state.warpInterval = null; }
+                stopBoostStress();
+                state.isWarping = false;
+                elements.launchBtn.disabled = true;
+                elements.timeInput.disabled = true;
+                elements.inputCard.style.opacity = '0.5';
+                elements.progressSection.classList.remove('active');
+                elements.warpStatus.classList.remove('active');
+                elements.logPanel.classList.add('active');
+                elements.resultOverlay.classList.remove('active');
+                elements.mainContainer.classList.add('screen-shake');
+                elements.sysDot.classList.add('warning');
+                updateParticleSettings('red', 6, 400);
+
+                addLog('🔥 自爆程序已啟動！無法中止！', 'red');
+                elements.destructOverlay.classList.add('active');
+                let count = 10;
+                elements.destructCountdown.textContent = count;
+                const countInterval = setInterval(() => {
+                    count--;
+                    elements.destructCountdown.textContent = count;
+                    addLog(`💥 自爆倒數：${count} 秒`, 'red');
+                    if (count <= 5) updateParticleSettings('red', 10, 400);
+                    if (count <= 0) {
+                        clearInterval(countInterval);
+                        triggerExplosion();
+                    }
+                }, 1000);
+            }
+
+            function triggerExplosion() {
+                elements.destructOverlay.classList.remove('active');
+                elements.explosionLayer.style.display = 'flex';
+                elements.explosionLayer.style.animation = 'none';
+                void elements.explosionLayer.offsetWidth;
+                elements.explosionLayer.style.animation = 'explodeFlash 1s ease-out forwards';
+                addLog('💥💥💥 核心熔毀！時空引擎爆炸！ 💥💥💥', 'red');
+                setTimeout(() => {
+                    elements.explosionLayer.style.display = 'none';
+                    elements.crashScreen.classList.add('active');
+                    elements.mainContainer.style.display = 'none';
+                    updateParticleSettings('cyan', 0, state.baseParticleCount);
+                }, 1000);
+            }
+
+            // ---------- 事件綁定 ----------
+            elements.launchBtn.addEventListener('click', function(e) {
+                createRipple(e);
+                startWarp();
+            });
+
+            elements.closeResultBtn.addEventListener('click', closeResult);
+
+            elements.timeInput.addEventListener('keydown', function(e) {
+                if (e.key === 'Enter' && !state.isWarping && !state.isSelfDestructing) {
+                    e.preventDefault();
+                    elements.launchBtn.click();
+                }
+            });
+
+            elements.timeInput.addEventListener('input', function() {
+                let val = parseInt(this.value, 10);
+                if (isNaN(val) || val < 1) this.value = '';
+                else if (val > 99999) this.value = '99999';
+            });
+            elements.timeInput.addEventListener('keypress', function(e) {
+                if (!/[\d]/.test(e.key) && e.key !== 'Backspace' && e.key !== 'Delete' &&
+                    e.key !== 'ArrowLeft' && e.key !== 'ArrowRight' && e.key !== 'Tab') {
+                    e.preventDefault();
+                }
+            });
+
+            // 初始日誌
+            addLog('🟢 時光穿梭機系統就緒', 'cyan');
+            addLog('📟 請輸入目標時間偏移量（秒）', 'cyan');
+            addLog('💡 提示：標準模式最大5分鐘，開啟加強能量可解除限制', 'cyan');
+            addLog('⚠️ 連續兩次超限將觸發自爆', 'red');
+        })();
+    </script>
+</body>
+</html>

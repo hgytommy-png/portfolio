@@ -1,0 +1,864 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>貓咪大戰爭 v2</title>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body {
+  background: #1a0f05;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  min-height: 100vh;
+  font-family: 'Segoe UI', 'Microsoft JhengHei', sans-serif;
+}
+#game-container {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  background: #2a1a0a;
+  border-radius: 16px;
+  padding: 16px;
+  box-shadow: 0 0 40px rgba(255, 180, 0, 0.15);
+  max-width: 960px;
+}
+#top-bar {
+  display: flex;
+  justify-content: space-between;
+  width: 100%;
+  max-width: 900px;
+  padding: 10px 20px;
+  background: #4a2e0e;
+  border-radius: 10px;
+  margin-bottom: 10px;
+  font-size: 18px;
+  font-weight: bold;
+  color: #fff;
+  border: 2px solid #6a4a1e;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+#top-bar span { color: #ffcc44; }
+#top-bar .eco-info { color: #88ff88; font-size: 14px; }
+#gameCanvas {
+  background: #87CEEB;
+  border: 4px solid #5a3a1a;
+  border-radius: 10px;
+  cursor: crosshair;
+  display: block;
+}
+#bottom-bar {
+  display: flex;
+  gap: 10px;
+  margin-top: 12px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+.unit-card {
+  background: #5a3a1a;
+  border: 3px solid #8a6a3a;
+  border-radius: 12px;
+  padding: 10px 14px;
+  text-align: center;
+  cursor: pointer;
+  transition: transform 0.15s, border-color 0.15s, box-shadow 0.15s;
+  min-width: 80px;
+  user-select: none;
+  position: relative;
+}
+.unit-card:hover {
+  transform: scale(1.08);
+  border-color: #ffcc44;
+  box-shadow: 0 0 12px rgba(255, 204, 68, 0.3);
+}
+.unit-card.selected {
+  border-color: #44ff88;
+  background: #3a5a2a;
+  box-shadow: 0 0 15px #44ff88;
+}
+.unit-card.disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+  transform: none !important;
+}
+.unit-card .icon { font-size: 32px; }
+.unit-card .name { font-size: 13px; margin-top: 3px; color: #fff; }
+.unit-card .cost { font-size: 14px; color: #ffcc44; font-weight: bold; margin-top: 2px; }
+.unit-card .cd-bar {
+  position: absolute;
+  bottom: 0; left: 0; right: 0;
+  height: 4px;
+  background: #333;
+  border-radius: 0 0 9px 9px;
+  overflow: hidden;
+}
+.unit-card .cd-fill {
+  height: 100%;
+  background: #ff4444;
+  width: 0%;
+  transition: width 0.1s;
+}
+#instructions {
+  color: #aaa;
+  font-size: 13px;
+  margin-top: 8px;
+  text-align: center;
+}
+#game-over {
+  position: fixed;
+  top: 0; left: 0; right: 0; bottom: 0;
+  background: rgba(0,0,0,0.8);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 100;
+}
+#game-over.hidden { display: none; }
+.overlay {
+  background: #3a1a0a;
+  border: 4px solid #ffcc44;
+  border-radius: 20px;
+  padding: 50px 70px;
+  text-align: center;
+  box-shadow: 0 0 50px rgba(255, 204, 68, 0.2);
+}
+.overlay h1 { font-size: 42px; margin-bottom: 16px; color: #ffcc44; }
+.overlay p { font-size: 20px; margin-bottom: 24px; color: #ccc; }
+#restart-btn {
+  padding: 14px 40px;
+  font-size: 20px;
+  background: #ffcc44;
+  color: #2a1a0a;
+  border: none;
+  border-radius: 10px;
+  cursor: pointer;
+  font-weight: bold;
+  transition: background 0.15s;
+}
+#restart-btn:hover { background: #ffdd66; }
+</style>
+</head>
+<body>
+<div id="game-container">
+  <div id="top-bar">
+    <div id="money">💰 <span id="money-val">500</span></div>
+    <div id="wave">🌊 第 <span id="wave-val">1</span> 波</div>
+    <div id="lives">❤️ <span id="lives-val">20</span></div>
+    <div id="cats-count">🐱 <span id="cats-val">0</span>/12</div>
+    <div class="eco-info" id="eco-info">🏰 經濟 Lv.<span id="eco-lv">1</span> (+<span id="eco-income">5</span>/秒)</div>
+  </div>
+  
+  <canvas id="gameCanvas" width="900" height="400"></canvas>
+  
+  <div id="bottom-bar">
+    <div class="unit-card" data-type="basic" data-cost="50" data-cd="30">
+      <div class="icon">🐱</div>
+      <div class="name">基礎貓</div>
+      <div class="cost">50</div>
+      <div class="cd-bar"><div class="cd-fill" id="cd-basic"></div></div>
+    </div>
+    <div class="unit-card" data-type="tank" data-cost="120" data-cd="60">
+      <div class="icon">🦁</div>
+      <div class="name">坦克貓</div>
+      <div class="cost">120</div>
+      <div class="cd-bar"><div class="cd-fill" id="cd-tank"></div></div>
+    </div>
+    <div class="unit-card" data-type="fast" data-cost="80" data-cd="40">
+      <div class="icon">⚡</div>
+      <div class="name">快攻貓</div>
+      <div class="cost">80</div>
+      <div class="cd-bar"><div class="cd-fill" id="cd-fast"></div></div>
+    </div>
+    <div class="unit-card" data-type="ranged" data-cost="150" data-cd="70">
+      <div class="icon">🏹</div>
+      <div class="name">射手貓</div>
+      <div class="cost">150</div>
+      <div class="cd-bar"><div class="cd-fill" id="cd-ranged"></div></div>
+    </div>
+    <div class="unit-card" data-type="aoe" data-cost="200" data-cd="90">
+      <div class="icon">💣</div>
+      <div class="name">炸彈貓</div>
+      <div class="cost">200</div>
+      <div class="cd-bar"><div class="cd-fill" id="cd-aoe"></div></div>
+    </div>
+    <div class="unit-card" data-type="heal" data-cost="180" data-cd="80">
+      <div class="icon">💊</div>
+      <div class="name">治療貓</div>
+      <div class="cost">180</div>
+      <div class="cd-bar"><div class="cd-fill" id="cd-heal"></div></div>
+    </div>
+  </div>
+  
+  <div id="instructions">點擊卡片選貓 → 點擊戰場部署 | 點擊🏠基地升級經濟 | 撐過 20 波獲勝！</div>
+  
+  <div id="game-over" class="hidden">
+    <div class="overlay">
+      <h1 id="go-title">遊戲結束</h1>
+      <p id="go-msg"></p>
+      <button id="restart-btn">重新開始</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function(){
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+const W = canvas.width, H = canvas.height;
+const GROUND_Y = 280;
+const BASE_X = 60;
+const ENEMY_BASE_X = 840;
+const CAT_MIN_X = BASE_X + 40;
+const CAT_MAX_X = ENEMY_BASE_X - 30;
+const ENEMY_MIN_X = BASE_X + 30;
+const ENEMY_MAX_X = ENEMY_BASE_X + 30;
+const MAX_CATS = 12;
+
+let money = 500;
+let lives = 20;
+let wave = 1;
+let frame = 0;
+let gameRunning = true;
+let selectedType = null;
+
+let cats = [];
+let enemies = [];
+let projectiles = [];
+let particles = [];
+let waveTimer = 0;
+let enemiesInWave = 0;
+let waveSpawned = 0;
+let waveDelay = 300;
+let betweenWaves = true;
+let waveCooldown = 180;
+
+let ecoLevel = 1;
+let ecoIncome = 5;
+let ecoUpgradeCost = 200;
+const ecoTable = [
+  {lv:1, income:5, cost:200},
+  {lv:2, income:8, cost:350},
+  {lv:3, income:12, cost:500},
+  {lv:4, income:17, cost:700},
+  {lv:5, income:25, cost:1000},
+  {lv:6, income:35, cost:1500},
+  {lv:7, income:50, cost:2500},
+];
+
+let typeCooldowns = {};
+
+const unitStats = {
+  basic:  { hp: 80,  dmg: 15, spd: 1.2, range: 40,  atkCd: 40, cost: 50,  color: '#ffaa44', size: 18, emoji: '🐱', deployCd: 30 },
+  tank:   { hp: 2500000000, dmg: 10, spd: 0.6, range: 35,  atkCd: 50, cost: 120, color: '#cc8833', size: 24, emoji: '🦁', deployCd: 60 },
+  fast:   { hp: 50,  dmg: 12, spd: 2.2, range: 35,  atkCd: 25, cost: 80,  color: '#ffdd44', size: 14, emoji: '⚡', deployCd: 40 },
+  ranged: { hp: 60,  dmg: 20, spd: 1.0, range: 150, atkCd: 55, cost: 150, color: '#44ff88', size: 16, emoji: '🏹', deployCd: 70 },
+  aoe:    { hp: 100, dmg: 30, spd: 0.8, range: 60,  atkCd: 90, cost: 200, color: '#ff4444', size: 20, emoji: '💣', deployCd: 90 },
+  heal:   { hp: 70,  dmg: 0,  spd: 1.0, range: 100, atkCd: 60, cost: 180, color: '#ff88cc', size: 16, emoji: '💊', deployCd: 80 },
+};
+
+const enemyTypes = [
+  { name: '狗', hp: 60, dmg: 12, spd: 1.0, range: 35, atkCd: 45, color: '#8888ff', size: 18, reward: 30 },
+  { name: '蛇', hp: 40, dmg: 8,  spd: 1.8, range: 30, atkCd: 30, color: '#88ff88', size: 14, reward: 25 },
+  { name: '熊', hp: 200, dmg: 18, spd: 0.5, range: 40, atkCd: 60, color: '#aa6644', size: 26, reward: 60 },
+  { name: '鳥', hp: 35, dmg: 10, spd: 2.5, range: 35, atkCd: 35, color: '#ffaaee', size: 12, reward: 20 },
+  { name: '龍', hp: 500, dmg: 30, spd: 0.7, range: 50, atkCd: 70, color: '#ff4444', size: 32, reward: 150 },
+];
+
+function spawnCat(type, x) {
+  if (cats.length >= MAX_CATS) return false;
+  const s = unitStats[type];
+  x = Math.max(CAT_MIN_X, Math.min(CAT_MAX_X, x));
+  cats.push({
+    type, x, y: GROUND_Y - s.size,
+    hp: s.hp, maxHp: s.hp,
+    dmg: s.dmg, spd: s.spd, range: s.range,
+    atkCd: s.atkCd, atkTimer: 0,
+    size: s.size, color: s.color, emoji: s.emoji,
+    facing: 1, flash: 0,
+    pushX: 0,
+  });
+  typeCooldowns[type] = s.deployCd;
+  return true;
+}
+
+function spawnEnemy(typeIdx, x) {
+  const t = enemyTypes[typeIdx];
+  x = Math.max(ENEMY_MIN_X, Math.min(ENEMY_MAX_X, x));
+  enemies.push({
+    typeIdx, x, y: GROUND_Y - t.size,
+    hp: t.hp * (1 + (wave-1)*0.15),
+    maxHp: t.hp * (1 + (wave-1)*0.15),
+    dmg: t.dmg * (1 + (wave-1)*0.08),
+    spd: t.spd, range: t.range,
+    atkCd: t.atkCd, atkTimer: 0,
+    size: t.size, color: t.color, reward: t.reward,
+    flash: 0,
+    pushX: 0,
+  });
+}
+
+function startWave() {
+  betweenWaves = false;
+  waveSpawned = 0;
+  enemiesInWave = Math.min(3 + wave * 2, 25);
+  waveDelay = Math.max(20, 80 - wave * 3);
+}
+
+function resolveCollisions() {
+  for (let i = 0; i < cats.length; i++) {
+    for (let j = i+1; j < cats.length; j++) {
+      let a = cats[i], b = cats[j];
+      let dx = b.x - a.x;
+      let dist = Math.abs(dx);
+      let minDist = a.size + b.size + 2;
+      if (dist < minDist && dist > 0) {
+        let push = (minDist - dist) * 0.15;
+        let dir = dx > 0 ? 1 : -1;
+        a.pushX -= push * dir;
+        b.pushX += push * dir;
+      }
+    }
+  }
+  for (let i = 0; i < enemies.length; i++) {
+    for (let j = i+1; j < enemies.length; j++) {
+      let a = enemies[i], b = enemies[j];
+      let dx = b.x - a.x;
+      let dist = Math.abs(dx);
+      let minDist = a.size + b.size + 2;
+      if (dist < minDist && dist > 0) {
+        let push = (minDist - dist) * 0.15;
+        let dir = dx > 0 ? 1 : -1;
+        a.pushX -= push * dir;
+        b.pushX += push * dir;
+      }
+    }
+  }
+  for (let c of cats) {
+    for (let e of enemies) {
+      let dx = e.x - c.x;
+      let dist = Math.abs(dx);
+      let minDist = c.size + e.size;
+      if (dist < minDist && dist > 0) {
+        let push = (minDist - dist) * 0.2;
+        let dir = dx > 0 ? 1 : -1;
+        c.pushX -= push * dir;
+        e.pushX += push * dir;
+      }
+    }
+  }
+}
+
+function update() {
+  if (!gameRunning) return;
+  frame++;
+  
+  if (frame % 60 === 0) {
+    money += ecoIncome;
+    updateUI();
+  }
+  
+  for (let type in typeCooldowns) {
+    if (typeCooldowns[type] > 0) typeCooldowns[type]--;
+  }
+  
+  if (betweenWaves) {
+    waveCooldown--;
+    if (waveCooldown <= 0) startWave();
+  } else {
+    waveTimer++;
+    if (waveTimer >= waveDelay && waveSpawned < enemiesInWave) {
+      waveTimer = 0;
+      let typeIdx = Math.min(Math.floor(Math.random() * (1 + wave/3)), enemyTypes.length-1);
+      if (wave % 5 === 0 && waveSpawned === enemiesInWave-1) typeIdx = 4;
+      spawnEnemy(typeIdx, ENEMY_BASE_X + Math.random()*20);
+      waveSpawned++;
+    }
+    if (waveSpawned >= enemiesInWave && enemies.length === 0) {
+      if (wave >= 20) {
+        gameOver(true);
+        return;
+      }
+      betweenWaves = true;
+      waveCooldown = 180;
+      wave++;
+      money += 100 + wave * 20;
+      updateUI();
+    }
+  }
+  
+  resolveCollisions();
+  
+  for (let i = cats.length-1; i >= 0; i--) {
+    let c = cats[i];
+    c.flash = Math.max(0, c.flash-1);
+    c.atkTimer = Math.max(0, c.atkTimer-1);
+    
+    c.x += c.pushX;
+    c.pushX *= 0.8;
+    c.x = Math.max(CAT_MIN_X, Math.min(CAT_MAX_X, c.x));
+    
+    let target = null;
+    for (let e of enemies) {
+      let d = e.x - c.x;
+      if (d > 0 && d < c.range + e.size + c.size) {
+        target = e;
+        break;
+      }
+    }
+    
+    if (c.type === 'heal') {
+      if (c.atkTimer <= 0) {
+        c.atkTimer = c.atkCd;
+        let healed = false;
+        for (let oc of cats) {
+          let d = Math.abs(oc.x - c.x);
+          if (d < c.range && oc.hp < oc.maxHp) {
+            oc.hp = Math.min(oc.maxHp, oc.hp + 25);
+            particles.push({x: oc.x, y: oc.y-10, vx: 0, vy: -1, life: 25, color: '#ff88cc', size: 3, text: '+25'});
+            healed = true;
+          }
+        }
+        if (healed) {
+          particles.push({x: c.x, y: c.y, vx: 0, vy: 0, life: 15, color: '#ff88cc', size: 15, expand: true});
+        }
+      }
+      if (!target) {
+        c.x += c.spd * 0.3;
+        c.x = Math.min(CAT_MAX_X, c.x);
+      }
+    } else if (target) {
+      if (c.atkTimer <= 0) {
+        c.atkTimer = c.atkCd;
+        if (c.type === 'ranged') {
+          projectiles.push({x: c.x, y: c.y-5, vx: 6, vy: 0, dmg: c.dmg, color: '#44ff88', size: 5, from: 'cat'});
+        } else if (c.type === 'aoe') {
+          for (let e of enemies) {
+            let d = Math.abs(e.x - c.x);
+            if (d < c.range) {
+              e.hp -= c.dmg;
+              e.flash = 5;
+              particles.push({x: e.x, y: e.y, vx: (Math.random()-0.5)*4, vy: (Math.random()-0.5)*4, life: 15, color: '#ff4444', size: 4});
+            }
+          }
+          particles.push({x: c.x, y: c.y, vx: 0, vy: 0, life: 20, color: '#ff4444', size: c.range, expand: true});
+        } else {
+          target.hp -= c.dmg;
+          target.flash = 5;
+          particles.push({x: target.x, y: target.y, vx: (Math.random()-0.5)*3, vy: (Math.random()-0.5)*3, life: 10, color: '#ffaa44', size: 3});
+        }
+      }
+    } else {
+      c.x += c.spd;
+      c.x = Math.min(CAT_MAX_X, c.x);
+    }
+    
+    if (c.hp <= 0) cats.splice(i, 1);
+  }
+  
+  for (let i = enemies.length-1; i >= 0; i--) {
+    let e = enemies[i];
+    e.flash = Math.max(0, e.flash-1);
+    e.atkTimer = Math.max(0, e.atkTimer-1);
+    
+    e.x += e.pushX;
+    e.pushX *= 0.8;
+    e.x = Math.max(ENEMY_MIN_X, Math.min(ENEMY_MAX_X, e.x));
+    
+    let target = null;
+    for (let c of cats) {
+      let d = c.x - e.x;
+      if (d < 0 && Math.abs(d) < e.range + e.size + c.size) {
+        target = c;
+        break;
+      }
+    }
+    
+    if (target) {
+      if (e.atkTimer <= 0) {
+        e.atkTimer = e.atkCd;
+        target.hp -= e.dmg;
+        target.flash = 5;
+        particles.push({x: target.x, y: target.y, vx: (Math.random()-0.5)*3, vy: (Math.random()-0.5)*3, life: 10, color: '#8888ff', size: 3});
+      }
+    } else {
+      e.x -= e.spd;
+      e.x = Math.max(ENEMY_MIN_X, e.x);
+    }
+    
+    if (e.hp <= 0) {
+      money += e.reward;
+      particles.push({x: e.x, y: e.y, vx: 0, vy: -2, life: 30, color: '#ffcc44', size: 4, text: '+'+e.reward});
+      enemies.splice(i, 1);
+      updateUI();
+    }
+    if (e.x <= ENEMY_MIN_X) {
+      lives--;
+      enemies.splice(i, 1);
+      updateUI();
+      if (lives <= 0) gameOver(false);
+    }
+  }
+  
+  for (let i = projectiles.length-1; i >= 0; i--) {
+    let p = projectiles[i];
+    p.x += p.vx;
+    p.y += p.vy;
+    
+    let hit = false;
+    if (p.from === 'cat') {
+      for (let e of enemies) {
+        if (Math.abs(p.x - e.x) < e.size + p.size && Math.abs(p.y - e.y) < e.size + p.size) {
+          e.hp -= p.dmg;
+          e.flash = 5;
+          hit = true;
+          break;
+        }
+      }
+    }
+    
+    if (hit || p.x > W || p.x < 0) {
+      particles.push({x: p.x, y: p.y, vx: (Math.random()-0.5)*3, vy: (Math.random()-0.5)*3, life: 8, color: p.color, size: 3});
+      projectiles.splice(i, 1);
+    }
+  }
+  
+  for (let i = particles.length-1; i >= 0; i--) {
+    let p = particles[i];
+    p.x += p.vx || 0;
+    p.y += p.vy || 0;
+    p.life--;
+    if (p.life <= 0) particles.splice(i, 1);
+  }
+}
+
+function draw() {
+  ctx.clearRect(0, 0, W, H);
+  
+  let grd = ctx.createLinearGradient(0, 0, 0, H);
+  grd.addColorStop(0, '#87CEEB');
+  grd.addColorStop(1, '#B0E0E6');
+  ctx.fillStyle = grd;
+  ctx.fillRect(0, 0, W, H);
+  
+  ctx.fillStyle = 'rgba(255,255,255,0.6)';
+  ctx.beginPath();
+  ctx.arc(120 + Math.sin(frame*0.01)*30, 60, 30, 0, Math.PI*2);
+  ctx.arc(150 + Math.sin(frame*0.01)*30, 55, 25, 0, Math.PI*2);
+  ctx.arc(90 + Math.sin(frame*0.01)*30, 55, 25, 0, Math.PI*2);
+  ctx.fill();
+  ctx.beginPath();
+  ctx.arc(600 + Math.sin(frame*0.008)*40, 80, 35, 0, Math.PI*2);
+  ctx.arc(640 + Math.sin(frame*0.008)*40, 75, 28, 0, Math.PI*2);
+  ctx.arc(560 + Math.sin(frame*0.008)*40, 75, 28, 0, Math.PI*2);
+  ctx.fill();
+  
+  ctx.fillStyle = '#5a8a3a';
+  ctx.fillRect(0, GROUND_Y, W, H-GROUND_Y);
+  ctx.fillStyle = '#4a7a2a';
+  ctx.fillRect(0, GROUND_Y, W, 8);
+  ctx.strokeStyle = '#6aaa4a';
+  ctx.lineWidth = 2;
+  for (let gx = 0; gx < W; gx += 20) {
+    ctx.beginPath();
+    ctx.moveTo(gx, GROUND_Y);
+    ctx.lineTo(gx + 5, GROUND_Y - 8);
+    ctx.stroke();
+  }
+  
+  ctx.fillStyle = '#8B4513';
+  ctx.fillRect(BASE_X-40, GROUND_Y-60, 70, 60);
+  ctx.fillStyle = '#654321';
+  ctx.fillRect(BASE_X-35, GROUND_Y-55, 60, 50);
+  ctx.fillStyle = '#fff';
+  ctx.font = '22px Arial';
+  ctx.textAlign = 'center';
+  ctx.fillText('🏠', BASE_X-5, GROUND_Y-20);
+  ctx.fillStyle = '#333';
+  ctx.fillRect(BASE_X-40, GROUND_Y-72, 70, 7);
+  ctx.fillStyle = lives > 10 ? '#44ff44' : lives > 5 ? '#ffcc44' : '#ff4444';
+  ctx.fillRect(BASE_X-40, GROUND_Y-72, 70 * (lives/20), 7);
+  ctx.fillStyle = '#228B22';
+  ctx.beginPath();
+  ctx.arc(BASE_X+25, GROUND_Y-65, 12, 0, Math.PI*2);
+  ctx.fill();
+  ctx.fillStyle = '#fff';
+  ctx.font = 'bold 11px Arial';
+  ctx.fillText('Lv'+ecoLevel, BASE_X+25, GROUND_Y-61);
+  
+  ctx.fillStyle = '#8B0000';
+  ctx.fillRect(ENEMY_BASE_X-30, GROUND_Y-60, 70, 60);
+  ctx.fillStyle = '#600000';
+  ctx.fillRect(ENEMY_BASE_X-25, GROUND_Y-55, 60, 50);
+  ctx.fillStyle = '#fff';
+  ctx.fillText('💀', ENEMY_BASE_X+5, GROUND_Y-20);
+  
+  for (let c of cats) {
+    ctx.save();
+    ctx.translate(c.x, c.y);
+    if (c.flash > 0) ctx.globalAlpha = 0.5;
+    
+    ctx.fillStyle = 'rgba(0,0,0,0.2)';
+    ctx.beginPath();
+    ctx.ellipse(0, c.size+2, c.size*0.8, 4, 0, 0, Math.PI*2);
+    ctx.fill();
+    
+    ctx.fillStyle = c.color;
+    ctx.beginPath();
+    ctx.arc(0, 0, c.size, 0, Math.PI*2);
+    ctx.fill();
+    ctx.strokeStyle = '#333';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    
+    ctx.font = (c.size*1.2) + 'px Arial';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(c.emoji, 0, 2);
+    
+    let barW = c.size * 2.2;
+    let barH = 5;
+    ctx.fillStyle = '#333';
+    ctx.fillRect(-barW/2, -c.size-10, barW, barH);
+    ctx.fillStyle = c.hp/c.maxHp > 0.5 ? '#44ff44' : c.hp/c.maxHp > 0.25 ? '#ffcc44' : '#ff4444';
+    ctx.fillRect(-barW/2, -c.size-10, barW * (c.hp/c.maxHp), barH);
+    
+    ctx.restore();
+  }
+  
+  for (let e of enemies) {
+    ctx.save();
+    ctx.translate(e.x, e.y);
+    if (e.flash > 0) ctx.globalAlpha = 0.5;
+    
+    ctx.fillStyle = 'rgba(0,0,0,0.2)';
+    ctx.beginPath();
+    ctx.ellipse(0, e.size+2, e.size*0.8, 4, 0, 0, Math.PI*2);
+    ctx.fill();
+    
+    ctx.fillStyle = e.color;
+    ctx.beginPath();
+    ctx.arc(0, 0, e.size, 0, Math.PI*2);
+    ctx.fill();
+    ctx.strokeStyle = '#222';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    
+    ctx.fillStyle = '#fff';
+    ctx.beginPath();
+    ctx.arc(-e.size*0.3, -e.size*0.2, e.size*0.25, 0, Math.PI*2);
+    ctx.arc(e.size*0.3, -e.size*0.2, e.size*0.25, 0, Math.PI*2);
+    ctx.fill();
+    ctx.fillStyle = '#000';
+    ctx.beginPath();
+    ctx.arc(-e.size*0.3, -e.size*0.2, e.size*0.1, 0, Math.PI*2);
+    ctx.arc(e.size*0.3, -e.size*0.2, e.size*0.1, 0, Math.PI*2);
+    ctx.fill();
+    
+    ctx.strokeStyle = '#222';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(0, e.size*0.1, e.size*0.3, 0.2, Math.PI-0.2);
+    ctx.stroke();
+    
+    let barW = e.size * 2.4;
+    ctx.fillStyle = '#333';
+    ctx.fillRect(-barW/2, -e.size-10, barW, 5);
+    ctx.fillStyle = e.hp/e.maxHp > 0.5 ? '#ff4444' : '#aa0000';
+    ctx.fillRect(-barW/2, -e.size-10, barW * (e.hp/e.maxHp), 5);
+    
+    ctx.restore();
+  }
+  
+  for (let p of projectiles) {
+    ctx.fillStyle = p.color;
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, p.size, 0, Math.PI*2);
+    ctx.fill();
+    ctx.fillStyle = '#fff';
+    ctx.beginPath();
+    ctx.arc(p.x-1, p.y-1, p.size*0.4, 0, Math.PI*2);
+    ctx.fill();
+    ctx.strokeStyle = p.color;
+    ctx.lineWidth = 2;
+    ctx.globalAlpha = 0.3;
+    ctx.beginPath();
+    ctx.moveTo(p.x, p.y);
+    ctx.lineTo(p.x - p.vx*3, p.y - p.vy*3);
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+  }
+  
+  for (let p of particles) {
+    ctx.save();
+    ctx.globalAlpha = Math.max(0, p.life / 20);
+    if (p.text) {
+      ctx.fillStyle = p.color;
+      ctx.font = 'bold 14px Arial';
+      ctx.textAlign = 'center';
+      ctx.fillText(p.text, p.x, p.y);
+    } else if (p.expand) {
+      ctx.strokeStyle = p.color;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.size * (1 + (20-p.life)/20), 0, Math.PI*2);
+      ctx.stroke();
+    } else {
+      ctx.fillStyle = p.color;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.size, 0, Math.PI*2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+  
+  if (betweenWaves && waveCooldown > 120) {
+    ctx.save();
+    ctx.fillStyle = 'rgba(0,0,0,0.5)';
+    ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = '#ffcc44';
+    ctx.font = 'bold 40px Arial';
+    ctx.textAlign = 'center';
+    ctx.fillText('第 ' + wave + ' 波來襲！', W/2, H/2);
+    ctx.restore();
+  }
+  
+  if (hoveringBase && ecoLevel < ecoTable.length) {
+    ctx.save();
+    ctx.fillStyle = 'rgba(0,0,0,0.7)';
+    ctx.fillRect(BASE_X-50, GROUND_Y-100, 100, 30);
+    ctx.fillStyle = '#ffcc44';
+    ctx.font = '12px Arial';
+    ctx.textAlign = 'center';
+    ctx.fillText('點擊升級: $' + ecoUpgradeCost, BASE_X, GROUND_Y-80);
+    ctx.restore();
+  }
+}
+
+let hoveringBase = false;
+
+function gameOver(win) {
+  gameRunning = false;
+  document.getElementById('game-over').classList.remove('hidden');
+  document.getElementById('go-title').textContent = win ? '🎉 勝利！' : '💀 失敗';
+  document.getElementById('go-msg').textContent = win 
+    ? '你成功守護了貓咪王國！共擊退 20 波敵人。經濟等級: Lv.' + ecoLevel 
+    : '敵人攻破了你的防線... 你撐到了第 ' + wave + ' 波。';
+}
+
+function resetGame() {
+  money = 500;
+  lives = 20;
+  wave = 1;
+  frame = 0;
+  gameRunning = true;
+  cats = [];
+  enemies = [];
+  projectiles = [];
+  particles = [];
+  waveTimer = 0;
+  enemiesInWave = 0;
+  waveSpawned = 0;
+  betweenWaves = true;
+  waveCooldown = 180;
+  ecoLevel = 1;
+  ecoIncome = 5;
+  ecoUpgradeCost = 200;
+  typeCooldowns = {};
+  document.getElementById('game-over').classList.add('hidden');
+  updateUI();
+}
+
+function updateUI() {
+  document.getElementById('money-val').textContent = money;
+  document.getElementById('wave-val').textContent = wave;
+  document.getElementById('lives-val').textContent = lives;
+  document.getElementById('cats-val').textContent = cats.length;
+  document.getElementById('eco-lv').textContent = ecoLevel;
+  document.getElementById('eco-income').textContent = ecoIncome;
+  
+  document.querySelectorAll('.unit-card').forEach(card => {
+    const type = card.dataset.type;
+    const cost = parseInt(card.dataset.cost);
+    const onCd = typeCooldowns[type] > 0;
+    const canAfford = money >= cost;
+    const atMax = cats.length >= MAX_CATS;
+    
+    if (!canAfford || onCd || atMax) card.classList.add('disabled');
+    else card.classList.remove('disabled');
+    
+    const maxCd = unitStats[type].deployCd;
+    const pct = onCd ? (typeCooldowns[type] / maxCd * 100) : 0;
+    const bar = document.getElementById('cd-' + type);
+    if (bar) bar.style.width = pct + '%';
+  });
+}
+
+const cards = document.querySelectorAll('.unit-card');
+cards.forEach(card => {
+  card.addEventListener('click', () => {
+    if (!gameRunning) return;
+    const type = card.dataset.type;
+    const cost = parseInt(card.dataset.cost);
+    if (money >= cost && cats.length < MAX_CATS && (!typeCooldowns[type] || typeCooldowns[type] <= 0)) {
+      cards.forEach(c => c.classList.remove('selected'));
+      card.classList.add('selected');
+      selectedType = type;
+    }
+  });
+});
+
+canvas.addEventListener('mousemove', (e) => {
+  const rect = canvas.getBoundingClientRect();
+  const x = (e.clientX - rect.left) * (W / rect.width);
+  const y = (e.clientY - rect.top) * (H / rect.height);
+  hoveringBase = (x > BASE_X-40 && x < BASE_X+30 && y > GROUND_Y-60 && y < GROUND_Y);
+  canvas.style.cursor = hoveringBase ? 'pointer' : (selectedType ? 'crosshair' : 'default');
+});
+
+canvas.addEventListener('click', (e) => {
+  if (!gameRunning) return;
+  const rect = canvas.getBoundingClientRect();
+  const x = (e.clientX - rect.left) * (W / rect.width);
+  const y = (e.clientY - rect.top) * (H / rect.height);
+  
+  if (x > BASE_X-40 && x < BASE_X+30 && y > GROUND_Y-60 && y < GROUND_Y) {
+    if (ecoLevel < ecoTable.length && money >= ecoUpgradeCost) {
+      money -= ecoUpgradeCost;
+      ecoLevel++;
+      ecoIncome = ecoTable[ecoLevel-1].income;
+      if (ecoLevel < ecoTable.length) {
+        ecoUpgradeCost = ecoTable[ecoLevel-1].cost;
+      }
+      particles.push({x: BASE_X, y: GROUND_Y-40, vx: 0, vy: -2, life: 40, color: '#88ff88', size: 5, text: '經濟升級!'});
+      updateUI();
+    }
+    return;
+  }
+  
+  if (!selectedType) return;
+  const cost = unitStats[selectedType].cost;
+  if (money >= cost && x > BASE_X + 35 && x < ENEMY_BASE_X - 25 && cats.length < MAX_CATS) {
+    money -= cost;
+    spawnCat(selectedType, x);
+    updateUI();
+    cards.forEach(c => c.classList.remove('selected'));
+    selectedType = null;
+  }
+});
+
+document.getElementById('restart-btn').addEventListener('click', resetGame);
+
+function loop() {
+  update();
+  draw();
+  requestAnimationFrame(loop);
+}
+
+updateUI();
+loop();
+})();
+</script>
+</body>
+</html>

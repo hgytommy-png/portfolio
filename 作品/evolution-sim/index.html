@@ -1,0 +1,5602 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no" />
+<meta name="theme-color" content="#070b0f" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<title>生態演化模擬器</title>
+<style>
+/* ============================================================
+   介面樣式：深色科學儀器風，以手機觸控為優先
+   ============================================================ */
+
+:root {
+  --bg: #070b0f;
+  --bg2: #0a1117;
+  --panel: #0e161d;
+  --panel2: #131e26;
+  --line: #1c2a34;
+  --line2: #263743;
+  --text: #dce8f0;
+  --muted: #7d92a1;
+  --accent: #35d39a;
+  --accent2: #f4b73f;
+  --danger: #f06a6a;
+  --violet: #a78bfa;
+  --radius: 12px;
+  --num-font: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+}
+
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+button { -webkit-appearance: none; }
+button:focus { outline: none; }
+button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+html, body {
+  margin: 0;
+  padding: 0;
+  height: 100%;
+  background: var(--bg);
+  color: var(--text);
+  font-family: -apple-system, BlinkMacSystemFont, "PingFang TC", "Noto Sans TC", "Helvetica Neue", Arial, sans-serif;
+  font-size: 14px;
+  overscroll-behavior: none;
+  -webkit-text-size-adjust: 100%;
+}
+
+body { overflow: hidden; }
+
+#app {
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+  padding-top: env(safe-area-inset-top);
+  padding-bottom: env(safe-area-inset-bottom);
+  background: radial-gradient(120% 60% at 50% 0%, #0d1a22 0%, #070b0f 60%);
+}
+
+/* ---------- 頂部 ---------- */
+
+#topbar {
+  flex: 0 0 auto;
+  padding: 8px 12px 6px;
+  border-bottom: 1px solid var(--line);
+  background: linear-gradient(180deg, #0c151b, #0a1116);
+}
+
+.brand-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.brand-title {
+  flex: 0 0 auto;
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+
+.brand-sub {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-align: right;
+  font-size: 11.5px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.hud {
+  display: flex;
+  gap: 5px;
+  margin-top: 6px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding-bottom: 2px;
+}
+.hud::-webkit-scrollbar { display: none; }
+
+.chip {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 3px 7px;
+  border-radius: 8px;
+  background: #101c24;
+  border: 1px solid var(--line);
+  font-size: 10.5px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.chip b {
+  color: var(--text);
+  font-family: var(--num-font);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- 畫布 ---------- */
+
+#stage {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 100px;
+  overflow: hidden;
+  background: #05090c;
+}
+
+#world {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  touch-action: manipulation;
+}
+
+.hint {
+  position: absolute;
+  left: 50%;
+  bottom: 10px;
+  transform: translateX(-50%);
+  font-size: 10.5px;
+  color: #93a8b6;
+  background: rgba(6, 12, 16, 0.72);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 4px 10px;
+  pointer-events: none;
+  transition: opacity 0.4s ease;
+  white-space: nowrap;
+}
+.hint.gone { opacity: 0; }
+
+.banner {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  max-width: 78%;
+  pointer-events: none;
+}
+.banner.hidden { display: none; }
+
+.event-pill {
+  font-size: 10.5px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: rgba(20, 30, 38, 0.9);
+  border: 1px solid var(--line2);
+  color: var(--text);
+  white-space: nowrap;
+}
+.event-pill.warn { border-color: #6b3a2a; color: #ffb48a; }
+.event-pill.good { border-color: #265a45; color: #8ff0c4; }
+
+/* ---------- 生物檢視器 ---------- */
+
+.inspector {
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  bottom: 8px;
+  z-index: 6;
+  max-height: 62%;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  background: rgba(11, 19, 25, 0.96);
+  border: 1px solid var(--line2);
+  border-radius: 14px;
+  padding: 10px 12px 12px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5);
+  backdrop-filter: blur(6px);
+}
+.inspector.hidden { display: none; }
+
+.insp-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.insp-title {
+  font-size: 14px;
+  font-weight: 700;
+}
+.insp-sub {
+  margin-top: 3px;
+  font-size: 11.5px;
+  color: var(--muted);
+}
+.insp-close {
+  border: 1px solid var(--line2);
+  background: #16232c;
+  color: var(--text);
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  font-size: 13px;
+  flex: 0 0 auto;
+}
+.insp-stats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 5px 10px;
+  margin-top: 8px;
+  font-size: 11.5px;
+}
+.insp-stats div {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+  border-bottom: 1px dotted #1d2b35;
+  padding-bottom: 3px;
+}
+.insp-stats span { color: var(--muted); }
+.insp-stats b { font-family: var(--num-font); font-weight: 600; }
+.insp-mut {
+  margin-top: 9px;
+  font-size: 11.5px;
+  color: #b9cbd8;
+  line-height: 1.65;
+}
+.mut-up { color: var(--accent); }
+.mut-down { color: var(--danger); }
+
+/* ---------- 基因條 ---------- */
+
+.bars { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
+
+.bar-row {
+  display: grid;
+  grid-template-columns: 46px 1fr 42px;
+  align-items: center;
+  gap: 8px;
+  font-size: 11.5px;
+}
+.bar-row .name { color: var(--muted); }
+.bar-row .val {
+  text-align: right;
+  font-family: var(--num-font);
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+}
+.bar-track {
+  position: relative;
+  height: 7px;
+  border-radius: 4px;
+  background: #16222b;
+  overflow: hidden;
+}
+.bar-fill {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  border-radius: 4px;
+  background: linear-gradient(90deg, #2b8f6f, var(--accent));
+}
+.bar-mid {
+  position: absolute;
+  left: 50%;
+  top: -2px;
+  bottom: -2px;
+  width: 1px;
+  background: #2c3f4c;
+}
+
+/* ---------- 面板 ---------- */
+
+/* 面板浮在畫布上方，不壓縮世界 */
+.sheet {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 0;
+  z-index: 4;
+  overflow: hidden;
+  background: rgba(14, 22, 29, 0.985);
+  border-top: 1px solid var(--line2);
+  border-radius: 14px 14px 0 0;
+  box-shadow: 0 -14px 34px rgba(0, 0, 0, 0.55);
+  transition: height 0.22s ease;
+  display: flex;
+  flex-direction: column;
+}
+.sheet.open { height: 72%; }
+
+.sheet-grip {
+  flex: 0 0 auto;
+  height: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+.sheet-grip::after {
+  content: "";
+  width: 42px;
+  height: 4px;
+  border-radius: 3px;
+  background: #24343f;
+}
+
+.sheet-body {
+  flex: 1 1 auto;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  padding: 2px 14px 22px;
+}
+
+.panel-head h2 {
+  margin: 2px 0 4px;
+  font-size: 13.5px;
+  letter-spacing: 0.02em;
+}
+.muted { color: var(--muted); font-size: 11.5px; margin: 0 0 10px; line-height: 1.6; }
+
+.section-title {
+  margin: 16px 0 8px;
+  font-size: 11.5px;
+  letter-spacing: 0.08em;
+  color: var(--muted);
+  text-transform: uppercase;
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 5px;
+}
+
+.field { margin: 10px 0; }
+.field > label {
+  display: block;
+  font-size: 11.5px;
+  color: var(--muted);
+  margin-bottom: 5px;
+}
+
+.row { display: flex; gap: 7px; align-items: center; flex-wrap: wrap; }
+
+.input {
+  flex: 1 1 auto;
+  min-width: 90px;
+  background: #0a1218;
+  border: 1px solid var(--line2);
+  border-radius: 9px;
+  color: var(--text);
+  font-family: var(--num-font);
+  font-size: 13px;
+  padding: 9px 10px;
+  outline: none;
+}
+.input:focus { border-color: var(--accent); }
+
+.btn {
+  appearance: none;
+  border: 1px solid var(--line2);
+  background: #16232c;
+  color: var(--text);
+  border-radius: 10px;
+  padding: 9px 12px;
+  font-size: 12.5px;
+  font-family: inherit;
+  min-height: 38px;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease, transform 0.1s ease;
+}
+.btn:active { transform: scale(0.97); }
+.btn.primary {
+  background: linear-gradient(180deg, #1f6f56, #17553f);
+  border-color: #2a8a69;
+  color: #d8fff0;
+  font-weight: 600;
+}
+.btn.danger { border-color: #5c2b2b; color: #ffc9c9; }
+.btn.small { padding: 7px 10px; font-size: 11.5px; min-height: 34px; }
+.btn.active {
+  border-color: var(--accent);
+  color: #b9ffe4;
+  background: #13352b;
+}
+
+.slider { margin: 12px 0; }
+.slider label {
+  display: flex;
+  justify-content: space-between;
+  font-size: 11.5px;
+  color: var(--muted);
+  margin-bottom: 4px;
+}
+.slider label b { color: var(--text); font-family: var(--num-font); }
+
+input[type="range"] {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 26px;
+  background: transparent;
+}
+input[type="range"]::-webkit-slider-runnable-track {
+  height: 5px;
+  border-radius: 3px;
+  background: #1b2a34;
+}
+input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 20px;
+  height: 20px;
+  margin-top: -8px;
+  border-radius: 50%;
+  background: var(--accent);
+  border: 3px solid #0b1319;
+}
+
+.grid2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px;
+}
+.grid3 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 7px;
+}
+
+.kv {
+  background: var(--panel2);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 7px 9px;
+}
+.kv .k { font-size: 10.5px; color: var(--muted); }
+.kv .v {
+  font-size: 13px;
+  font-family: var(--num-font);
+  font-variant-numeric: tabular-nums;
+  margin-top: 2px;
+}
+
+.legend { display: flex; flex-wrap: wrap; gap: 8px; }
+.legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+  color: var(--muted);
+}
+.legend i {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  display: inline-block;
+}
+
+.event-list { display: flex; flex-direction: column; gap: 6px; }
+.event-item {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12px;
+  background: var(--panel2);
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  padding: 7px 10px;
+}
+.event-item .num { color: var(--muted); font-size: 11px; }
+
+.seg {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding-bottom: 2px;
+}
+.seg::-webkit-scrollbar { display: none; }
+.seg.wrap { flex-wrap: wrap; overflow: visible; }
+.seg .btn { flex: 0 0 auto; }
+
+.chart {
+  width: 100%;
+  height: 132px;
+  display: block;
+  background: #0a1218;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  margin-bottom: 4px;
+}
+.chart-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  font-size: 10.5px;
+  color: var(--muted);
+  margin: 4px 0 2px;
+}
+.chart-legend span { display: inline-flex; align-items: center; gap: 4px; }
+.chart-legend i { width: 12px; height: 3px; border-radius: 2px; display: inline-block; }
+
+/* 基因頻率直方圖 */
+.hist {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 6px;
+  align-items: end;
+  margin-top: 6px;
+}
+.hist-col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+}
+.hist-val {
+  font-family: var(--num-font);
+  font-size: 10px;
+  color: var(--muted);
+}
+.hist-bar-wrap {
+  width: 100%;
+  height: 64px;
+  background: #0a1218;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  display: flex;
+  align-items: flex-end;
+  overflow: hidden;
+}
+.hist-bar {
+  width: 100%;
+  background: linear-gradient(180deg, #35d39a, #1f6f56);
+  border-radius: 0 0 5px 5px;
+  min-height: 1px;
+  transition: height 0.25s ease;
+}
+.hist-lab {
+  font-size: 9.5px;
+  color: var(--muted);
+  font-family: var(--num-font);
+}
+
+.gen-table { display: flex; flex-direction: column; gap: 3px; margin-top: 8px; }
+.gen-table .gr {
+  display: flex;
+  justify-content: space-between;
+  font-size: 11.5px;
+  font-family: var(--num-font);
+  color: var(--muted);
+  border-bottom: 1px dotted #1b2833;
+  padding-bottom: 3px;
+}
+.gen-table .gr b { color: var(--text); font-weight: 600; }
+
+/* 物種卡 */
+.sp-card {
+  border: 1px solid var(--line);
+  border-left-width: 4px;
+  border-radius: 10px;
+  padding: 8px 10px;
+  margin-bottom: 7px;
+  background: var(--panel2);
+}
+.sp-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+}
+.sp-name { font-size: 12.5px; font-weight: 600; }
+.sp-pop { font-family: var(--num-font); font-size: 12px; color: var(--accent); }
+.sp-meta { font-size: 10.5px; color: var(--muted); margin-top: 3px; line-height: 1.55; }
+.sp-genes { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 5px; }
+.gtag {
+  font-size: 10px;
+  font-family: var(--num-font);
+  padding: 2px 6px;
+  border-radius: 6px;
+  background: #16232c;
+  border: 1px solid var(--line);
+  color: #a9bdca;
+}
+.sp-card.extinct { opacity: 0.55; border-left-color: #4a5a66; }
+
+/* 演化樹 */
+.tree { font-size: 12px; }
+.tree ul { list-style: none; margin: 0; padding-left: 14px; border-left: 1px dashed #263743; }
+.tree > ul { padding-left: 0; border-left: none; }
+.tree li { margin: 3px 0; }
+.tnode {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 7px;
+  border-radius: 8px;
+  background: var(--panel2);
+  border: 1px solid var(--line);
+  font-size: 11.5px;
+}
+.tnode .dot { width: 8px; height: 8px; border-radius: 50%; flex: 0 0 auto; }
+.tnode .pop { font-family: var(--num-font); color: var(--muted); font-size: 10.5px; }
+.tnode.dead { opacity: 0.5; text-decoration: line-through; }
+
+.journal { display: flex; flex-direction: column; gap: 5px; }
+.jitem {
+  font-size: 11.5px;
+  color: #b9cbd8;
+  border-left: 2px solid var(--line2);
+  padding-left: 8px;
+  line-height: 1.5;
+}
+.jitem .when { color: var(--muted); font-family: var(--num-font); font-size: 10.5px; }
+.jitem.speciation { border-left-color: var(--accent); }
+.jitem.extinct { border-left-color: var(--danger); }
+.jitem.event { border-left-color: var(--accent2); }
+
+/* ---------- 底部控制 ---------- */
+
+.tabs {
+  flex: 0 0 auto;
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 2px;
+  padding: 5px 8px 0;
+  background: #0a1116;
+  border-top: 1px solid var(--line);
+}
+
+.tab {
+  appearance: none;
+  border: none;
+  background: transparent;
+  color: var(--muted);
+  font-family: inherit;
+  font-size: 10.5px;
+  padding: 6px 2px 5px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  border-radius: 9px;
+  min-height: 46px;
+}
+.tab span { font-size: 15px; line-height: 1; }
+.tab.active { color: var(--accent); background: #102019; }
+
+.controls {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 7px 10px calc(8px + env(safe-area-inset-bottom));
+  background: #0a1116;
+}
+
+.controls-main {
+  display: flex;
+  gap: 6px;
+}
+
+.controls-main .btn {
+  flex: 1 1 0;
+  padding: 8px 6px;
+  font-size: 12px;
+  min-height: 40px;
+  min-width: 0;
+}
+
+.speeds {
+  display: flex;
+  gap: 5px;
+  min-width: 0;
+}
+
+.speed {
+  flex: 1 1 0;
+  min-width: 0;
+  padding: 8px 2px;
+  font-family: var(--num-font);
+  font-size: 11.5px;
+  min-height: 36px;
+}
+
+@media (min-width: 620px) {
+  .sheet.open { height: 52%; }
+  .inspector { left: auto; right: 10px; width: 330px; }
+}
+</style>
+</head>
+<body>
+<div id="app">
+
+  <header id="topbar">
+    <div class="brand-row">
+      <div class="brand-title">🧬 生態演化模擬器</div>
+      <div class="brand-sub num" id="clock">Day 0 · 🧬 0 · 🌸春 · 暫停</div>
+    </div>
+    <div class="hud" id="hud"></div>
+  </header>
+
+  <main id="stage">
+    <canvas id="world" aria-label="生態世界"></canvas>
+    <div id="banner" class="banner hidden"></div>
+    <div id="hint" class="hint">點擊生物可查看基因與家譜</div>
+
+    <section id="sheet" class="sheet">
+      <div class="sheet-grip" id="sheetGrip"></div>
+      <div id="panelBody" class="sheet-body"></div>
+    </section>
+
+    <div id="inspector" class="inspector hidden"></div>
+  </main>
+
+  <nav id="tabs" class="tabs">
+    <button class="tab" data-tab="world"><span>🌍</span>世界</button>
+    <button class="tab" data-tab="genes"><span>🧬</span>基因</button>
+    <button class="tab" data-tab="data"><span>📊</span>數據</button>
+    <button class="tab" data-tab="species"><span>🌳</span>物種</button>
+    <button class="tab" data-tab="tree"><span>🔬</span>演化樹</button>
+  </nav>
+
+  <nav id="controls" class="controls">
+    <div class="controls-main">
+      <button id="btnPlay" class="btn primary">▶ 開始</button>
+      <button id="btnStep" class="btn">⏭ 單步</button>
+      <button id="btnReset" class="btn danger">🔄 重置</button>
+    </div>
+    <div id="speeds" class="speeds"></div>
+  </nav>
+
+</div>
+
+<script>
+/* ============================================================
+   01 · 隨機數與雜訊
+   種子驅動的偽隨機數（mulberry32），保證相同 Seed 產生相同序列。
+   ============================================================ */
+(function () {
+  'use strict';
+
+  class RNG {
+    constructor(seed) {
+      let s = (seed >>> 0);
+      if (s === 0) s = 0x9e3779b9;
+      this.seed = s;
+      this.state = s | 0;
+      this._spare = null;
+    }
+
+    next() {
+      this.state = (this.state + 0x6d2b79f5) | 0;
+      let t = this.state;
+      t = Math.imul(t ^ (t >>> 15), t | 1);
+      t = (t + Math.imul(t ^ (t >>> 7), t | 61)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    }
+
+    range(a, b) { return a + (b - a) * this.next(); }
+
+    int(n) { return Math.floor(this.next() * n); }
+
+    pick(arr) { return arr[Math.floor(this.next() * arr.length)]; }
+
+    chance(p) { return this.next() < p; }
+
+    /* 常態分布（Box-Muller），用於突變強度 */
+    gauss() {
+      if (this._spare !== null && this._spare !== undefined) {
+        const s = this._spare;
+        this._spare = null;
+        return s;
+      }
+      let u = 0, v = 0;
+      while (u === 0) u = this.next();
+      while (v === 0) v = this.next();
+      const mag = Math.sqrt(-2 * Math.log(u));
+      this._spare = mag * Math.sin(2 * Math.PI * v);
+      return mag * Math.cos(2 * Math.PI * v);
+    }
+  }
+
+  /* 二維值雜訊，可多層疊加（fbm） */
+  class Noise2D {
+    constructor(rng, size) {
+      this.size = size || 64;
+      const n = this.size * this.size;
+      this.g = new Float32Array(n);
+      for (let i = 0; i < n; i++) this.g[i] = rng.next();
+    }
+
+    at(x, y) {
+      const s = this.size;
+      let ix = x % s;
+      if (ix < 0) ix += s;
+      let iy = y % s;
+      if (iy < 0) iy += s;
+      return this.g[(iy | 0) * s + (ix | 0)];
+    }
+
+    sample(x, y) {
+      const x0 = Math.floor(x);
+      const y0 = Math.floor(y);
+      const fx = x - x0;
+      const fy = y - y0;
+      const sx = fx * fx * (3 - 2 * fx);
+      const sy = fy * fy * (3 - 2 * fy);
+      const a = this.at(x0, y0);
+      const b = this.at(x0 + 1, y0);
+      const c = this.at(x0, y0 + 1);
+      const d = this.at(x0 + 1, y0 + 1);
+      const top = a * (1 - sx) + b * sx;
+      const bottom = c * (1 - sx) + d * sx;
+      return top * (1 - sy) + bottom * sy;
+    }
+
+    fbm(x, y, octaves) {
+      const oct = octaves || 3;
+      let amp = 1;
+      let freq = 1;
+      let sum = 0;
+      let norm = 0;
+      for (let i = 0; i < oct; i++) {
+        sum += this.sample(x * freq, y * freq) * amp;
+        norm += amp;
+        amp *= 0.5;
+        freq *= 2;
+      }
+      return sum / norm;
+    }
+  }
+
+  window.RNG = RNG;
+  window.Noise2D = Noise2D;
+})();
+</script>
+
+<script>
+/* ============================================================
+   02 · 共用小工具
+   ============================================================ */
+(function () {
+  'use strict';
+
+  const U = {
+    clamp(v, a, b) { return v < a ? a : (v > b ? b : v); },
+
+    clamp01(v) { return v < 0 ? 0 : (v > 1 ? 1 : v); },
+
+    lerp(a, b, t) { return a + (b - a) * t; },
+
+    smoothstep(t) {
+      const x = t < 0 ? 0 : (t > 1 ? 1 : t);
+      return x * x * (3 - 2 * x);
+    },
+
+    dist(ax, ay, bx, by) {
+      const dx = bx - ax;
+      const dy = by - ay;
+      return Math.sqrt(dx * dx + dy * dy);
+    },
+
+    dist2(ax, ay, bx, by) {
+      const dx = bx - ax;
+      const dy = by - ay;
+      return dx * dx + dy * dy;
+    },
+
+    fmtInt(n) {
+      const v = Math.round(Number(n) || 0);
+      return v.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+    },
+
+    fmtNum(n, d) {
+      const v = Number(n);
+      if (!isFinite(v)) return '—';
+      return v.toFixed(d === undefined ? 2 : d);
+    },
+
+    fmtSigned(v, d) {
+      const x = Number(v);
+      if (!isFinite(x)) return '—';
+      return (x > 0 ? '+' : '') + x.toFixed(d === undefined ? 3 : d);
+    },
+
+    pct(v) { return Math.round((Number(v) || 0) * 100) + '%'; },
+
+    hsl(h, s, l, a) {
+      const hh = ((h % 360) + 360) % 360;
+      if (a === undefined) return 'hsl(' + hh + ', ' + s + '%, ' + l + '%)';
+      return 'hsla(' + hh + ', ' + s + '%, ' + l + '%, ' + a + ')';
+    },
+
+    pick(rng, arr) { return arr[Math.floor(rng.next() * arr.length)]; },
+
+    escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;');
+    }
+  };
+
+  window.U = U;
+})();
+</script>
+
+
+<script>
+/* ============================================================
+   03 · 基因系統
+   - 基因定義：每種生物可有不同基因，每個基因的「突變傾向」不同
+   - 二倍體基因組：每個基因有兩個等位基因，表現型取兩者平均（加性效應）
+   - 遺傳：減數分裂（每個親代隨機提供一條同源染色體）＋互換＋突變
+   - 突變分三類：點突變／中度／大幅（結構性），可好可壞
+   - 基因距離（物種分化判斷）、雜合度（族群內變異量）
+   ============================================================ */
+(function () {
+  'use strict';
+
+  /* mutability：這個基因相對容易突變的程度。
+     行為、隱蔽這類性狀的遺傳變異通常較大；體型、壽命等性狀較保守。 */
+  const ANIMAL_GENES = [
+    { key: 'speed', label: '速度', hint: '移動速度；跑得快也消耗更多能量', mutability: 1.0 },
+    { key: 'size', label: '體型', hint: '體型越大能量上限越高，但代謝也越重', mutability: 0.8 },
+    { key: 'vision', label: '視力', hint: '搜尋食物、獵物與敵人的範圍', mutability: 1.1 },
+    { key: 'metabolism', label: '代謝', hint: '能量消耗速率', mutability: 0.9 },
+    { key: 'reproduction', label: '繁殖率', hint: '繁殖成功率與性成熟年齡', mutability: 1.2 },
+    { key: 'lifespan', label: '壽命', hint: '最大壽命', mutability: 0.7 },
+    { key: 'temperatureTolerance', label: '耐溫', hint: '對極端溫度的耐受能力', mutability: 1.3 },
+    { key: 'waterEfficiency', label: '耐旱', hint: '水分消耗速率（越高越省水）', mutability: 1.2 },
+    { key: 'camouflage', label: '偽裝', hint: '被掠食者發現與捕捉的機率', mutability: 1.4 }
+  ];
+
+  const PLANT_GENES = [
+    { key: 'growth', label: '生長', hint: '生長速率', mutability: 1.1 },
+    { key: 'size', label: '體型', hint: '儲存能量的上限', mutability: 0.9 },
+    { key: 'waterEfficiency', label: '耐旱', hint: '每單位生長的耗水量', mutability: 1.2 },
+    { key: 'temperatureTolerance', label: '耐溫', hint: '對極端溫度的耐受能力', mutability: 1.3 },
+    { key: 'lifespan', label: '壽命', hint: '最大壽命', mutability: 0.8 },
+    { key: 'reproduction', label: '繁殖率', hint: '散播種子的機率', mutability: 1.2 }
+  ];
+
+  const KIND_GENES = {
+    herbivore: ANIMAL_GENES,
+    carnivore: ANIMAL_GENES,
+    decomposer: ANIMAL_GENES,
+    plant: PLANT_GENES
+  };
+
+  /* 突變分類：機率門檻與強度倍率 */
+  const LARGE_MUTATION_CHANCE = 0.012;
+  const MID_MUTATION_CHANCE = 0.10;
+
+  function geneDefs(kind) {
+    return KIND_GENES[kind] || ANIMAL_GENES;
+  }
+
+  function geneKeys(kind) {
+    return geneDefs(kind).map(function (d) { return d.key; });
+  }
+
+  function geneLabel(kind, key) {
+    const defs = geneDefs(kind);
+    for (let i = 0; i < defs.length; i++) {
+      if (defs[i].key === key) return defs[i].label;
+    }
+    return key;
+  }
+
+  function mutabilityOf(kind, key) {
+    const defs = geneDefs(kind);
+    for (let i = 0; i < defs.length; i++) {
+      if (defs[i].key === key) return defs[i].mutability || 1;
+    }
+    return 1;
+  }
+
+  /* 由表現型基因值建立二倍體基因組。
+     jitter > 0 時，兩個等位基因會在基因值兩側稍微分開，
+     使初始族群一開始就帶有雜合度（遺傳變異的來源之一）。 */
+  function allelesFromGenes(kind, genes, rng, jitter) {
+    const keys = geneKeys(kind);
+    const out = {};
+    const j = jitter || 0;
+    for (let i = 0; i < keys.length; i++) {
+      const k = keys[i];
+      const v = genes && genes[k] !== undefined ? genes[k] : 0.5;
+      if (j > 0 && rng) {
+        out[k] = [
+          U.clamp01(v - j * rng.next()),
+          U.clamp01(v + j * rng.next())
+        ];
+      } else {
+        out[k] = [v, v];
+      }
+    }
+    return out;
+  }
+
+  /* 表現型：加性效應，兩個等位基因取平均 */
+  function express(kind, alleles) {
+    const keys = geneKeys(kind);
+    const out = {};
+    for (let i = 0; i < keys.length; i++) {
+      const k = keys[i];
+      const pair = alleles[k];
+      out[k] = pair ? (pair[0] + pair[1]) * 0.5 : 0.5;
+    }
+    return out;
+  }
+
+  /* 雜合度：所有基因座上兩個等位基因的平均差異（0 = 完全同型合子） */
+  function heterozygosity(kind, alleles) {
+    if (!alleles) return 0;
+    const keys = geneKeys(kind);
+    let sum = 0;
+    let n = 0;
+    for (let i = 0; i < keys.length; i++) {
+      const pair = alleles[keys[i]];
+      if (!pair) continue;
+      sum += Math.abs(pair[0] - pair[1]);
+      n++;
+    }
+    return n ? sum / n : 0;
+  }
+
+  /* 單一基因座的雜合度 */
+  function locusHeterozygosity(alleles, key) {
+    if (!alleles || !alleles[key]) return 0;
+    const pair = alleles[key];
+    return Math.abs(pair[0] - pair[1]);
+  }
+
+  /* 隨機基因組（創始個體）：spread 為 0.5 附近的變異半徑 */
+  function randomGenome(rng, kind, spread) {
+    const s = spread === undefined ? 0.12 : spread;
+    const defs = geneDefs(kind);
+    const base = {};
+    for (let i = 0; i < defs.length; i++) {
+      base[defs[i].key] = U.clamp01(0.5 + (rng.next() * 2 - 1) * s);
+    }
+    const alleles = allelesFromGenes(kind, base, rng, 0.05);
+    return { genes: express(kind, alleles), alleles: alleles, mutations: [] };
+  }
+
+  /* 對單一等位基因施加突變。
+     rate 是「每個基因座每次繁殖的突變機率」，兩個等位基因各自有機會，
+     所以單一等位基因的機率取其一半，讓整體機率維持與設定值一致。 */
+  function mutateAllele(rng, value, rate, strength, mutability, key, acc) {
+    const p = rate * (mutability || 1) * 0.5;
+    if (p <= 0 || rng.next() >= p) return value;
+
+    const roll = rng.next();
+    let scale;
+    let cls;
+    if (roll < LARGE_MUTATION_CHANCE) {
+      scale = strength * (5 + rng.next() * 6);
+      cls = 'large';
+    } else if (roll < MID_MUTATION_CHANCE) {
+      scale = strength * (2.2 + rng.next() * 1.8);
+      cls = 'mid';
+    } else {
+      scale = strength;
+      cls = 'point';
+    }
+
+    const next = U.clamp01(value + rng.gauss() * scale);
+    const delta = next - value;
+    if (delta !== 0) {
+      const cur = acc[key] || (acc[key] = { gene: key, delta: 0, cls: 'point' });
+      cur.delta += delta;
+      if (cls === 'large' || (cls === 'mid' && cur.cls === 'point')) cur.cls = cls;
+    }
+    return next;
+  }
+
+  /* 遺傳。
+     parentA / parentB 可以是個體（有 .genes，可選 .alleles），
+     也可以是單純的 { genes } 物件（此時視為同型合子）。 */
+  function inheritGenome(rng, kind, parentA, parentB, cfg) {
+    const keys = geneKeys(kind);
+    const defs = geneDefs(kind);
+    const rate = cfg && cfg.mutationRate !== undefined ? cfg.mutationRate : 0.02;
+    const strength = cfg && cfg.mutationStrength !== undefined ? cfg.mutationStrength : 0.05;
+
+    const aAlleles = (parentA && parentA.alleles) ||
+      allelesFromGenes(kind, parentA && parentA.genes, rng, 0);
+    const bAlleles = (parentB && parentB.alleles) ||
+      allelesFromGenes(kind, parentB && parentB.genes, rng, 0);
+
+    /* 減數分裂：每位親代先隨機決定用哪一條同源染色體，
+       再以 35% 的機率發生一次互換（交換點之後改用另一條）。 */
+    const aPhase = rng.next() < 0.5 ? 0 : 1;
+    const bPhase = rng.next() < 0.5 ? 0 : 1;
+    const aCross = rng.next() < 0.35 ? rng.int(keys.length) : keys.length;
+    const bCross = rng.next() < 0.35 ? rng.int(keys.length) : keys.length;
+
+    const alleles = {};
+    const genes = {};
+    const acc = {};
+
+    for (let i = 0; i < keys.length; i++) {
+      const k = keys[i];
+      const def = defs[i];
+      const aPair = aAlleles[k] || [0.5, 0.5];
+      const bPair = bAlleles[k] || [0.5, 0.5];
+
+      const aIdx = i < aCross ? aPhase : 1 - aPhase;
+      const bIdx = i < bCross ? bPhase : 1 - bPhase;
+
+      let a = aPair[aIdx] !== undefined ? aPair[aIdx] : 0.5;
+      let b = bPair[bIdx] !== undefined ? bPair[bIdx] : 0.5;
+
+      a = mutateAllele(rng, a, rate, strength, def.mutability, k, acc);
+      b = mutateAllele(rng, b, rate, strength, def.mutability, k, acc);
+
+      alleles[k] = [a, b];
+      genes[k] = (a + b) * 0.5;
+    }
+
+    const mutations = [];
+    for (let i = 0; i < keys.length; i++) {
+      const k = keys[i];
+      const m = acc[k];
+      if (!m) continue;
+      const delta = m.delta !== undefined ? m.delta : 0;
+      if (Math.abs(delta) > 0.0006) {
+        mutations.push({
+          gene: k,
+          delta: m.delta * 0.5, /* 兩個等位基因的總和 → 表現型平均 */
+          cls: m.cls
+        });
+      }
+    }
+
+    return {
+      genes: genes,
+      alleles: alleles,
+      mutations: mutations,
+      heterozygosity: heterozygosity(kind, alleles)
+    };
+  }
+
+  /* 兩組基因（表現型）之間的平均差異（0 = 完全相同） */
+  function genomeDistance(kind, a, b) {
+    const keys = geneKeys(kind);
+    if (!keys.length) return 0;
+    let sum = 0;
+    for (let i = 0; i < keys.length; i++) {
+      const k = keys[i];
+      sum += Math.abs((a[k] || 0) - (b[k] || 0));
+    }
+    return sum / keys.length;
+  }
+
+  function averageGenes(kind, genesList) {
+    const keys = geneKeys(kind);
+    const out = {};
+    if (!genesList || !genesList.length) {
+      for (let i = 0; i < keys.length; i++) out[keys[i]] = 0.5;
+      return out;
+    }
+    for (let i = 0; i < keys.length; i++) {
+      const k = keys[i];
+      let sum = 0;
+      for (let j = 0; j < genesList.length; j++) sum += genesList[j][k] || 0;
+      out[k] = sum / genesList.length;
+    }
+    return out;
+  }
+
+  window.Genome = {
+    ANIMAL_GENES: ANIMAL_GENES,
+    PLANT_GENES: PLANT_GENES,
+    geneDefs: geneDefs,
+    geneKeys: geneKeys,
+    geneLabel: geneLabel,
+    mutabilityOf: mutabilityOf,
+    allelesFromGenes: allelesFromGenes,
+    express: express,
+    heterozygosity: heterozygosity,
+    locusHeterozygosity: locusHeterozygosity,
+    randomGenome: randomGenome,
+    inheritGenome: inheritGenome,
+    genomeDistance: genomeDistance,
+    averageGenes: averageGenes
+  };
+})();
+</script>
+
+<script>
+/* ============================================================
+   04 · 季節系統
+   溫度、光照、降雨、繁殖力、生長力皆隨季節連續變化
+   ============================================================ */
+(function () {
+  'use strict';
+
+  const SEASONS = [
+    { id: 'spring', name: '春', icon: '🌸', temp: 0.58, light: 0.95, rain: 0.62, repro: 1.15, growth: 1.10 },
+    { id: 'summer', name: '夏', icon: '☀️', temp: 0.84, light: 1.15, rain: 0.34, repro: 0.85, growth: 0.95 },
+    { id: 'autumn', name: '秋', icon: '🍂', temp: 0.54, light: 0.86, rain: 0.55, repro: 0.92, growth: 0.85 },
+    { id: 'winter', name: '冬', icon: '❄️', temp: 0.20, light: 0.48, rain: 0.42, repro: 0.42, growth: 0.32 }
+  ];
+
+  class SeasonSystem {
+    constructor(dayLength) {
+      this.dayLength = dayLength || 90;
+      this.year = this.dayLength * SEASONS.length;
+    }
+
+    at(day) {
+      const L = this.dayLength;
+      const idx = Math.floor(day / L) % SEASONS.length;
+      const p = (day % L) / L;
+      const a = SEASONS[idx];
+      const b = SEASONS[(idx + 1) % SEASONS.length];
+      const t = U.smoothstep(p);
+      return {
+        index: idx,
+        progress: p,
+        name: a.name,
+        icon: a.icon,
+        id: a.id,
+        nextName: b.name,
+        temp: U.lerp(a.temp, b.temp, t),
+        light: U.lerp(a.light, b.light, t),
+        rain: U.lerp(a.rain, b.rain, t),
+        repro: U.lerp(a.repro, b.repro, t),
+        growth: U.lerp(a.growth, b.growth, t)
+      };
+    }
+  }
+
+  window.SEASONS = SEASONS;
+  window.SeasonSystem = SeasonSystem;
+})();
+</script>
+
+<script>
+/* ============================================================
+   05 · 環境系統
+   地圖由格子組成：水域、草地、土地、森林、山地
+   每格記錄：地形、海拔、土壤肥力、水分
+   山地與水域不可通行 → 形成地理隔離，是物種分化的物理基礎。
+   ============================================================ */
+(function () {
+  'use strict';
+
+  const T = { WATER: 0, GRASS: 1, SOIL: 2, FOREST: 3, MOUNTAIN: 4 };
+
+  const TYPE_INFO = {
+    0: { id: 'water', name: '水域', passable: false, plantable: false },
+    1: { id: 'grass', name: '草地', passable: true, plantable: true },
+    2: { id: 'soil', name: '土地', passable: true, plantable: true },
+    3: { id: 'forest', name: '森林', passable: true, plantable: true },
+    4: { id: 'mountain', name: '山地', passable: false, plantable: false }
+  };
+
+  const BASE_FERT = [0.25, 0.60, 0.42, 0.85, 0.10];
+
+  class Environment {
+    constructor(rng, cols, rows, cellSize) {
+      this.rng = rng;
+      this.cols = cols;
+      this.rows = rows;
+      this.cellSize = cellSize;
+      this.W = cols * cellSize;
+      this.H = rows * cellSize;
+      this.n = cols * rows;
+      this.type = new Uint8Array(this.n);
+      this.elev = new Float32Array(this.n);
+      this.fert = new Float32Array(this.n);
+      this.water = new Float32Array(this.n);
+      this.baseFert = new Float32Array(this.n);
+      this.avgFertility = 0.5;
+      this.avgWater = 0.5;
+      this.counts = { water: 0, grass: 0, soil: 0, forest: 0, mountain: 0 };
+      this.generate();
+    }
+
+    /* ---------- 地形生成 ---------- */
+
+    generate() {
+      const rng = this.rng;
+      const nElev = new Noise2D(rng, 64);
+      const nMoist = new Noise2D(rng, 64);
+      const nRidge = new Noise2D(rng, 32);
+      const cols = this.cols;
+      const rows = this.rows;
+
+      for (let cy = 0; cy < rows; cy++) {
+        for (let cx = 0; cx < cols; cx++) {
+          const i = cy * cols + cx;
+          const nx = (cx / cols) * 3.6;
+          const ny = (cy / rows) * 3.6;
+
+          let e = nElev.fbm(nx * 2.1 + 7.7, ny * 2.1 + 3.1, 4);
+          e = (e - 0.5) * 1.55 + 0.5;
+
+          /* 中央山脈帶：造成左右族群的天然隔離，
+             只在少數缺口（gap 高處）留下通道 */
+          const ridgeX = cols * 0.5 + Math.sin(cy * 0.21 + 1.3) * cols * 0.075;
+          const band = Math.exp(-Math.pow((cx - ridgeX) / (cols * 0.038), 2));
+          const gap = nRidge.sample(cy * 0.17, 5.5);
+          e += band * (gap > 0.30 ? 0.52 : 0.03);
+
+          let m = nMoist.fbm(nx * 1.7 + 21.3, ny * 1.7 + 11.9, 3);
+          m = (m - 0.5) * 1.45 + 0.5;
+
+          e = U.clamp01(e);
+          m = U.clamp01(m);
+          this.elev[i] = e;
+
+          let t;
+          if (e > 0.70) t = T.MOUNTAIN;
+          else if (e < 0.30) t = T.WATER;
+          else if (m > 0.60) t = T.FOREST;
+          else if (m < 0.38) t = T.SOIL;
+          else t = T.GRASS;
+
+          this.type[i] = t;
+          const f = BASE_FERT[t] + (m - 0.5) * 0.18 + (rng.next() - 0.5) * 0.06;
+          this.baseFert[i] = U.clamp01(f);
+          this.fert[i] = this.baseFert[i];
+          this.water[i] = t === T.WATER ? 1 : U.clamp01(0.35 + m * 0.5);
+        }
+      }
+
+      this.recount();
+
+      /* 保險：確保有足夠可通行陸地與水源 */
+      let guard = 0;
+      while (this.counts.mountain > this.n * 0.24 && guard++ < 6000) {
+        const i = rng.int(this.n);
+        if (this.type[i] !== T.MOUNTAIN) continue;
+        this.type[i] = T.GRASS;
+        this.elev[i] = 0.5;
+        this.baseFert[i] = U.clamp01(BASE_FERT[T.GRASS] + (rng.next() - 0.5) * 0.10);
+        this.fert[i] = this.baseFert[i];
+        this.counts.mountain--;
+        this.counts.grass++;
+      }
+
+      guard = 0;
+      while (this.counts.water < Math.max(10, this.n * 0.045) && guard++ < 6000) {
+        const i = rng.int(this.n);
+        const t = this.type[i];
+        if (t !== T.GRASS && t !== T.SOIL && t !== T.FOREST) continue;
+        this.counts[TYPE_INFO[t].id]--;
+        this.type[i] = T.WATER;
+        this.water[i] = 1;
+        this.counts.water++;
+      }
+    }
+
+    recount() {
+      const c = { water: 0, grass: 0, soil: 0, forest: 0, mountain: 0 };
+      for (let i = 0; i < this.n; i++) {
+        const info = TYPE_INFO[this.type[i]];
+        c[info.id]++;
+      }
+      this.counts = c;
+    }
+
+    /* ---------- 查詢 ---------- */
+
+    cellIndex(x, y) {
+      const cs = this.cellSize;
+      let cx = Math.floor(x / cs);
+      let cy = Math.floor(y / cs);
+      if (cx < 0) cx = 0; else if (cx >= this.cols) cx = this.cols - 1;
+      if (cy < 0) cy = 0; else if (cy >= this.rows) cy = this.rows - 1;
+      return cy * this.cols + cx;
+    }
+
+    cellCenter(i) {
+      const cx = i % this.cols;
+      const cy = (i / this.cols) | 0;
+      return { x: (cx + 0.5) * this.cellSize, y: (cy + 0.5) * this.cellSize };
+    }
+
+    typeAt(x, y) { return this.type[this.cellIndex(x, y)]; }
+
+    passable(x, y) {
+      const t = this.type[this.cellIndex(x, y)];
+      return t !== T.WATER && t !== T.MOUNTAIN;
+    }
+
+    plantable(x, y) {
+      const t = this.type[this.cellIndex(x, y)];
+      return t === T.GRASS || t === T.SOIL || t === T.FOREST;
+    }
+
+    isWater(x, y) { return this.type[this.cellIndex(x, y)] === T.WATER; }
+
+    fertAt(x, y) { return this.fert[this.cellIndex(x, y)]; }
+
+    waterAt(x, y) { return this.water[this.cellIndex(x, y)]; }
+
+    addFert(x, y, amount) {
+      const i = this.cellIndex(x, y);
+      this.fert[i] = U.clamp01(this.fert[i] + amount);
+    }
+
+    addWater(x, y, amount) {
+      const i = this.cellIndex(x, y);
+      this.water[i] = U.clamp01(this.water[i] + amount);
+    }
+
+    /* 最近的飲水點（以格為單位螺旋搜尋） */
+    nearestWater(x, y, maxRange) {
+      const cs = this.cellSize;
+      const cols = this.cols;
+      const rows = this.rows;
+      let cx = Math.floor(x / cs);
+      let cy = Math.floor(y / cs);
+      if (cx < 0) cx = 0; else if (cx >= cols) cx = cols - 1;
+      if (cy < 0) cy = 0; else if (cy >= rows) cy = rows - 1;
+      const R = Math.max(2, Math.round((maxRange || 220) / cs));
+      let best = null;
+      let bestD = Infinity;
+      for (let r = 0; r <= R; r++) {
+        for (let dy = -r; dy <= r; dy++) {
+          for (let dx = -r; dx <= r; dx++) {
+            if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
+            const nx = cx + dx;
+            const ny = cy + dy;
+            if (nx < 0 || ny < 0 || nx >= cols || ny >= rows) continue;
+            const i = ny * cols + nx;
+            if (this.type[i] !== T.WATER) continue;
+            const wx = (nx + 0.5) * cs;
+            const wy = (ny + 0.5) * cs;
+            const d = U.dist2(x, y, wx, wy);
+            if (d < bestD) { bestD = d; best = { x: wx, y: wy, d2: d }; }
+          }
+        }
+        if (best && r >= 2) break;
+      }
+      return best;
+    }
+
+    /* ---------- 更新 ---------- */
+
+    update(dtDays, envState) {
+      const rain = envState.rain;
+      const temp = envState.temperature;
+      const evapMod = envState.evap || 0;
+      const landDelta = (rain * 0.22 - (0.035 + temp * 0.075 + evapMod * 0.15)) * dtDays;
+      const waterBodyDelta = (rain - 0.55) * 0.03 * dtDays;
+      const fertRate = 0.010 * dtDays;
+
+      let fertSum = 0;
+      let waterSum = 0;
+      const n = this.n;
+      for (let i = 0; i < n; i++) {
+        const t = this.type[i];
+        if (t === T.WATER) {
+          this.water[i] = U.clamp01(this.water[i] + waterBodyDelta);
+        } else {
+          this.water[i] = U.clamp01(this.water[i] + landDelta);
+          this.fert[i] += (this.baseFert[i] * 0.92 - this.fert[i]) * fertRate;
+          if (this.fert[i] < 0) this.fert[i] = 0;
+          else if (this.fert[i] > 1) this.fert[i] = 1;
+        }
+        fertSum += this.fert[i];
+        waterSum += this.water[i];
+      }
+      this.avgFertility = fertSum / n;
+      this.avgWater = waterSum / n;
+    }
+
+    /* 供地形繪製用的靜態資料 */
+    snapshot() {
+      return {
+        cols: this.cols,
+        rows: this.rows,
+        cellSize: this.cellSize,
+        type: this.type,
+        fert: this.fert,
+        water: this.water,
+        elev: this.elev
+      };
+    }
+  }
+
+  window.EnvT = T;
+  window.ENV_TYPES = TYPE_INFO;
+  window.Environment = Environment;
+})();
+</script>
+
+<script>
+/* ============================================================
+   06 · 隨機事件系統
+   事件會改變環境參數（溫度、降雨、生長、繁殖、死亡），持續數天，
+   並且不保證每次都會發生。
+   ============================================================ */
+(function () {
+  'use strict';
+
+  const EVENT_DEFS = [
+    {
+      id: 'drought', name: '乾旱', icon: '🏜️', tone: 'warn', weight: 15, days: [18, 48],
+      mods: { rain: -0.55, evap: 0.35, growth: -0.30 },
+      text: '降雨銳減，土壤開始乾裂'
+    },
+    {
+      id: 'rainstorm', name: '暴雨', icon: '🌧️', tone: 'good', weight: 10, days: [8, 20],
+      mods: { rain: 0.9, growth: 0.18, evap: -0.1 },
+      text: '連日暴雨，水分充足'
+    },
+    {
+      id: 'coldwave', name: '寒流', icon: '🥶', tone: 'warn', weight: 12, days: [8, 22],
+      mods: { temp: -0.15, growth: -0.18 },
+      text: '寒流南下，氣溫驟降'
+    },
+    {
+      id: 'heatwave', name: '熱浪', icon: '🔥', tone: 'warn', weight: 12, days: [8, 22],
+      mods: { temp: 0.12, evap: 0.22, growth: -0.12 },
+      text: '熱浪來襲，水分蒸發加快'
+    },
+    {
+      id: 'wildfire', name: '森林火災', icon: '🔥', tone: 'warn', weight: 6, days: [2, 5],
+      mods: { growth: -0.45 }, action: 'burn',
+      text: '森林發生大火，植物大量死亡'
+    },
+    {
+      id: 'plague', name: '疫情', icon: '🦠', tone: 'warn', weight: 7, days: [10, 26],
+      mods: {}, action: 'plague',
+      text: '疾病在族群中傳播'
+    },
+    {
+      id: 'bloom', name: '植物爆發', icon: '🌿', tone: 'good', weight: 12, days: [15, 35],
+      mods: { growth: 0.6 },
+      text: '植物大量萌發，食物充裕'
+    },
+    {
+      id: 'famine', name: '食物短缺', icon: '📉', tone: 'warn', weight: 9, days: [12, 30],
+      mods: { growth: -0.5 },
+      text: '植物生長停滯，草食動物挨餓'
+    },
+    {
+      id: 'mild', name: '豐收', icon: '🍀', tone: 'good', weight: 13, days: [12, 30],
+      mods: { growth: 0.28, repro: 0.2 },
+      text: '風調雨順，萬物繁衍'
+    }
+  ];
+
+  class EventSystem {
+    constructor(rng, enabled) {
+      this.rng = rng;
+      this.enabled = enabled !== false;
+      this.active = [];
+      this.mods = { temp: 0, rain: 0, growth: 0, repro: 0, evap: 0 };
+      this.mortality = { herbivore: 1, carnivore: 1, plant: 1, decomposer: 1 };
+      this.nextCheckDay = 6;
+      this.log = [];
+    }
+
+    reset(rng, enabled) {
+      this.rng = rng;
+      this.enabled = enabled !== false;
+      this.active = [];
+      this.log = [];
+      this.nextCheckDay = 6;
+      this.mods = { temp: 0, rain: 0, growth: 0, repro: 0, evap: 0 };
+      this.mortality = { herbivore: 1, carnivore: 1, plant: 1, decomposer: 1 };
+    }
+
+    recompute() {
+      const m = { temp: 0, rain: 0, growth: 0, repro: 0, evap: 0 };
+      const mort = { herbivore: 1, carnivore: 1, plant: 1, decomposer: 1 };
+      for (let i = 0; i < this.active.length; i++) {
+        const ev = this.active[i];
+        const mods = ev.def.mods || {};
+        const k = ev.strength;
+        m.temp += (mods.temp || 0) * k;
+        m.rain += (mods.rain || 0) * k;
+        m.growth += (mods.growth || 0) * k;
+        m.repro += (mods.repro || 0) * k;
+        m.evap += (mods.evap || 0) * k;
+        if (ev.def.id === 'plague') {
+          mort[ev.target] = 1 + 1.4 * k;
+        }
+      }
+      this.mods = m;
+      this.mortality = mort;
+    }
+
+    mortalityFor(kind) {
+      return this.mortality[kind] || 1;
+    }
+
+    update(dtDays, world) {
+      if (!this.enabled) return;
+      let changed = false;
+      for (let i = this.active.length - 1; i >= 0; i--) {
+        const ev = this.active[i];
+        ev.remaining -= dtDays;
+        if (ev.remaining <= 0) {
+          this.active.splice(i, 1);
+          changed = true;
+          world.addJournal('event', '【' + ev.def.name + '】結束', world.day);
+        }
+      }
+      if (changed) this.recompute();
+
+      if (world.day >= this.nextCheckDay) {
+        this.nextCheckDay = world.day + 3 + this.rng.next() * 7;
+        if (this.rng.next() < 0.18) this.startRandom(world);
+      }
+    }
+
+    startRandom(world) {
+      /* 同時最多兩個事件。舊版只擋「同一個事件重複」，於是乾旱＋熱浪＋
+         寒流＋火災可以一起發生，生產者被一次掃光、草食動物隨後餓死，
+         整個生態系在幾百天內反覆歸零。 */
+      if (this.active.length >= 2) return null;
+      const pool = [];
+      for (let i = 0; i < EVENT_DEFS.length; i++) {
+        const d = EVENT_DEFS[i];
+        let already = false;
+        for (let j = 0; j < this.active.length; j++) {
+          if (this.active[j].def.id === d.id) { already = true; break; }
+        }
+        if (!already) pool.push(d);
+      }
+      if (!pool.length) return null;
+      let total = 0;
+      for (let i = 0; i < pool.length; i++) total += pool[i].weight;
+      let r = this.rng.next() * total;
+      let pick = pool[0];
+      for (let i = 0; i < pool.length; i++) {
+        r -= pool[i].weight;
+        if (r <= 0) { pick = pool[i]; break; }
+      }
+      return this.start(world, pick);
+    }
+
+    start(world, def) {
+      const rng = this.rng;
+      const dur = def.days[0] + rng.next() * (def.days[1] - def.days[0]);
+      const ev = {
+        def: def,
+        remaining: dur,
+        total: dur,
+        strength: 0.75 + rng.next() * 0.5,
+        target: null
+      };
+      if (def.id === 'plague') {
+        ev.target = rng.pick(['herbivore', 'carnivore']);
+      }
+      this.active.push(ev);
+      this.recompute();
+
+      if (def.action === 'burn') this.applyBurn(world, ev);
+      world.addJournal('event', '【' + def.name + '】' + def.text, world.day);
+      return ev;
+    }
+
+    applyBurn(world) {
+      const rng = this.rng;
+      const env = world.env;
+      const cx = rng.next() * world.W;
+      const cy = rng.next() * world.H;
+      /* 火場半徑：原本最大可達最短邊的 0.34 倍，換算面積接近地圖的三分之一，
+         一場火就把所有生產者燒掉。改成只燒掉一小塊（約 3–11% 面積）。 */
+      const r = Math.min(world.W, world.H) * (0.09 + rng.next() * 0.10);
+      const r2 = r * r;
+      const plants = world.plants;
+      for (let i = 0; i < plants.length; i++) {
+        const p = plants[i];
+        if (!p.alive) continue;
+        if (U.dist2(p.x, p.y, cx, cy) < r2) {
+          p.biomass -= 0.9;
+          if (p.biomass <= 0.05) {
+            world.kill(p, 'fire');
+          }
+        }
+      }
+      /* 燒掉的地方養分短期升高，但肥力下降 */
+      for (let i = 0; i < env.n; i++) {
+        const c = env.cellCenter(i);
+        if (U.dist2(c.x, c.y, cx, cy) < r2) env.fert[i] = Math.max(0.05, env.fert[i] * 0.55);
+      }
+    }
+
+    activeList() {
+      return this.active.map(function (ev) {
+        return {
+          id: ev.def.id,
+          name: ev.def.name,
+          icon: ev.def.icon,
+          tone: ev.def.tone,
+          remaining: ev.remaining,
+          target: ev.target
+        };
+      });
+    }
+  }
+
+  window.EVENT_DEFS = EVENT_DEFS;
+  window.EventSystem = EventSystem;
+})();
+</script>
+
+<script>
+/* ============================================================
+   07 · 物種登錄
+   記錄每個物種的名稱、祖先、出現/滅絕世代、基因快照。
+   新物種由「地理隔離 + 基因漂移 + 自然選擇」觸發（見 World.checkSpeciation）
+   ============================================================ */
+(function () {
+  'use strict';
+
+  const KIND_BASE = {
+    plant: '草',
+    herbivore: '兔',
+    carnivore: '狐',
+    decomposer: '蕈'
+  };
+
+  const KIND_LABEL = {
+    plant: '植物',
+    herbivore: '草食動物',
+    carnivore: '肉食動物',
+    decomposer: '分解者'
+  };
+
+  const KIND_HUE = {
+    plant: 128,
+    herbivore: 46,
+    carnivore: 16,
+    decomposer: 282
+  };
+
+  const TRAIT_TAGS = [
+    { key: 'speed', up: '疾走', down: '緩步' },
+    { key: 'size', up: '巨體', down: '小巧' },
+    { key: 'vision', up: '銳目', down: '近視' },
+    { key: 'metabolism', up: '耗能', down: '省能' },
+    { key: 'reproduction', up: '多產', down: '少育' },
+    { key: 'lifespan', up: '長壽', down: '短命' },
+    { key: 'temperatureTolerance', up: '耐溫', down: '嬌弱' },
+    { key: 'waterEfficiency', up: '耐旱', down: '嗜水' },
+    { key: 'camouflage', up: '隱蔽', down: '顯眼' },
+    { key: 'growth', up: '速生', down: '慢生' }
+  ];
+
+  class SpeciesRegistry {
+    constructor() {
+      this.list = [];
+      this.map = {};
+      this.nextId = 1;
+      this.founders = {};
+      this.nameCounts = {};
+    }
+
+    reset() {
+      this.list = [];
+      this.map = {};
+      this.nextId = 1;
+      this.founders = {};
+      this.nameCounts = {};
+    }
+
+    create(opts) {
+      const id = this.nextId++;
+      const kind = opts.kind;
+      const genome = opts.genome || {};
+      const ref = opts.refGenome || genome;
+      const name = opts.name || this.nameFor(kind, genome, ref);
+      const sp = {
+        id: id,
+        kind: kind,
+        name: name,
+        parentId: opts.parentId || 0,
+        originDay: opts.day || 0,
+        originGeneration: opts.generation || 0,
+        extinctDay: 0,
+        pop: opts.pop || 0,
+        peakPop: opts.pop || 0,
+        genes: Object.assign({}, genome),
+        refGenes: Object.assign({}, ref),
+        tag: opts.tag || '',
+        hue: (KIND_HUE[kind] || 200) + ((id * 37) % 46) - 23,
+        children: []
+      };
+      this.list.push(sp);
+      this.map[id] = sp;
+      if (sp.parentId && this.map[sp.parentId]) {
+        this.map[sp.parentId].children.push(id);
+      }
+      if (!this.founders[kind]) this.founders[kind] = id;
+      return sp;
+    }
+
+    get(id) { return this.map[id] || null; }
+
+    nameFor(kind, genome, ref) {
+      const base = KIND_BASE[kind] || '生物';
+      const keys = Genome.geneKeys(kind);
+      let best = null;
+      let bestDiff = 0;
+      for (let i = 0; i < TRAIT_TAGS.length; i++) {
+        const tag = TRAIT_TAGS[i];
+        if (keys.indexOf(tag.key) < 0) continue;
+        const a = genome[tag.key] !== undefined ? genome[tag.key] : 0.5;
+        const b = ref && ref[tag.key] !== undefined ? ref[tag.key] : 0.5;
+        const diff = a - b;
+        if (Math.abs(diff) > Math.abs(bestDiff)) {
+          bestDiff = diff;
+          best = tag;
+        }
+      }
+      let tagText = '原型';
+      if (best && Math.abs(bestDiff) > 0.055) {
+        tagText = bestDiff > 0 ? best.up : best.down;
+      }
+      let name = tagText + base;
+      const seen = this.nameCounts[name] || 0;
+      this.nameCounts[name] = seen + 1;
+      if (seen > 0) name = name + '·' + (seen + 1);
+      return name;
+    }
+
+    colorOf(sp) {
+      if (!sp) return '#8aa';
+      return U.hsl(sp.hue, 62, 62);
+    }
+
+    colorById(id) {
+      return this.colorOf(this.map[id]);
+    }
+
+    updateLive(id, pop, avgGenes) {
+      const sp = this.map[id];
+      if (!sp) return;
+      sp.pop = pop;
+      if (pop > sp.peakPop) sp.peakPop = pop;
+      if (avgGenes) sp.genes = Object.assign({}, avgGenes);
+    }
+
+    markExtinct(id, day) {
+      const sp = this.map[id];
+      if (!sp) return null;
+      if (sp.extinctDay) return null;
+      sp.extinctDay = day;
+      sp.pop = 0;
+      return sp;
+    }
+
+    living() {
+      return this.list.filter(function (s) { return !s.extinctDay; });
+    }
+
+    extinctList() {
+      return this.list.filter(function (s) { return !!s.extinctDay; });
+    }
+
+    ofKind(kind) {
+      return this.list.filter(function (s) { return s.kind === kind; });
+    }
+
+    /* 演化樹用：回傳根節點群 */
+    roots() {
+      return this.list.filter(function (s) { return !s.parentId; });
+    }
+  }
+
+  window.KIND_LABEL = KIND_LABEL;
+  window.KIND_HUE = KIND_HUE;
+  window.SpeciesRegistry = SpeciesRegistry;
+})();
+</script>
+
+<script>
+/* ============================================================
+   08 · 個體
+   基因 → 能力（表現型）的推導、年齡效應、個體工廠
+   ============================================================ */
+(function () {
+  'use strict';
+
+  function num(v, d) {
+    return (v === undefined || v === null || isNaN(v)) ? d : v;
+  }
+
+  /* 溫度壓力：0 = 舒適，越大越不利。
+     耐溫基因同時拓寬耐寒與耐熱的舒適帶。 */
+  function tempStress(genes, temp) {
+    const tol = num(genes.temperatureTolerance, 0.5);
+    const low = 0.34 - tol * 0.22;
+    const high = 0.80 + tol * 0.14;
+    if (temp < low) return (low - temp) / Math.max(0.06, low);
+    if (temp > high) return (temp - high) / Math.max(0.06, 1 - high);
+    return 0;
+  }
+
+  /* 年齡對移動能力的影響：幼體較慢、成年全速、老年衰退。
+     幼體的下限不能太低：性成熟約佔壽命的 10–17%，若幼體只有成體 0.45 倍速，
+     掠食者幼體追不上獵物、草食動物幼體來不及長大就餓死——
+     實測每個遷入族群都在 11–18 天（正是成熟期）全滅。 */
+  function ageSpeedFactor(o) {
+    const ad = o.adultAge || 1;
+    if (o.age < ad) return 0.72 + 0.28 * U.smoothstep(o.age / ad);
+    const span = Math.max(1, o.maxAge - ad);
+    const old = (o.age - ad) / span;
+    if (old <= 0.45) return 1;
+    return 1 - 0.55 * U.smoothstep((old - 0.45) / 0.55);
+  }
+
+  /* 繁殖力：未成年 0，成年後期才下降 */
+  function fertilityFactor(o) {
+    const ad = o.adultAge || 1;
+    if (o.age < ad) return 0;
+    const span = Math.max(1, o.maxAge - ad);
+    const p = (o.age - ad) / span;
+    if (p <= 0.78) return 1;
+    return Math.max(0, 1 - (p - 0.78) / 0.22);
+  }
+
+  /* 由基因推導實際能力 */
+  function deriveTraits(o) {
+    const g = o.genes;
+    if (o.kind === 'plant') {
+      const size = num(g.size, 0.5);
+      const life = num(g.lifespan, 0.5);
+      o.maxAge = 20 + life * 130;
+      o.maxBiomass = 0.45 + size * 1.25;
+      /* 長壽的植物長得慢、短命的長得快：植物的壽命基因也有代價，
+         否則「活得久」沒有成本，天擇會把所有植株一律推到 1.0。 */
+      o.growthRate = (0.06 + num(g.growth, 0.5) * 0.26) * (1.15 - 0.4 * life);
+      o.speed = 0;
+      o.vision = 0;
+      o.adultAge = 1;
+      return o;
+    }
+
+    const size = num(g.size, 0.5);
+    const camo = num(g.camouflage, 0.5);
+    /* 每個能力都有代價，讓天擇有真正的取捨而非全部基因一起拉滿 */
+    o.speed = (16 + num(g.speed, 0.5) * 52) * (1 - 0.20 * size) * (1 - 0.18 * camo);
+    o.vision = 22 + num(g.vision, 0.5) * 78;
+    o.maxEnergy = 60 + size * 130;
+    const upkeep = 1
+      + 0.14 * num(g.vision, 0.5)
+      + 0.10 * num(g.temperatureTolerance, 0.5)
+      + 0.09 * num(g.lifespan, 0.5)
+      + 0.08 * camo;
+    o.metabolism = (2.9 + num(g.metabolism, 0.5) * 9.0) * upkeep;
+    o.maxAge = 26 + num(g.lifespan, 0.5) * 150;
+    /* 性成熟年齡：繁殖基因越高越早熟。約佔壽命的 10–17%，
+       世代交替才夠快，演化在幾十代內就能看出趨勢。 */
+    o.adultAge = Math.max(6, o.maxAge * (0.10 + (1 - num(g.reproduction, 0.5)) * 0.07));
+
+    if (o.kind === 'carnivore') {
+      o.speed *= 1.32;
+      o.maxEnergy *= 1.15;
+      o.metabolism *= 0.70;
+      o.maxAge *= 0.95;
+    } else if (o.kind === 'herbivore') {
+      /* 草食動物代謝再降一點：實測最大死因是飢餓，而植物並不短缺，
+         表示覓食效率跟不上消耗。 */
+      o.metabolism *= 0.85;
+    } else if (o.kind === 'decomposer') {
+      o.speed *= 0.62;
+      o.maxEnergy *= 0.70;
+      o.metabolism *= 0.60;
+      o.vision *= 1.15;
+      o.maxAge *= 0.80;
+    }
+    return o;
+  }
+
+  function createAnimal(world, opts) {
+    const rng = world.rng;
+    const kind = opts.kind;
+    const o = {
+      id: world.nextId++,
+      kind: kind,
+      speciesId: opts.speciesId || 0,
+      genes: opts.genes,
+      alleles: opts.alleles || Genome.allelesFromGenes(kind, opts.genes, rng, 0),
+      mutations: opts.mutations || [],
+      generation: opts.generation || 0,
+      x: opts.x,
+      y: opts.y,
+      dir: opts.dir !== undefined ? opts.dir : rng.next() * Math.PI * 2,
+      age: opts.age || 0,
+      energy: 0,
+      maxEnergy: 100,
+      hydration: 80,
+      sex: opts.sex || (rng.next() < 0.5 ? 'F' : 'M'),
+      motherId: opts.motherId || 0,
+      fatherId: opts.fatherId || 0,
+      birthDay: world.day,
+      alive: true,
+      deathCause: '',
+      state: 'idle',
+      reproCd: opts.reproCd || 0,
+      wanderCd: 0,
+      searchCd: 0,
+      waterCd: 0,
+      waterSpot: null,
+      foodTarget: null,
+      targetCarcass: null,
+      spHue: 200,
+      speed: 0,
+      vision: 0,
+      metabolism: 1,
+      maxAge: 100,
+      adultAge: 10
+    };
+    deriveTraits(o);
+    o.energy = o.maxEnergy * (opts.energy !== undefined ? opts.energy : 0.7);
+    o.hydration = 100 * (opts.hydration !== undefined ? opts.hydration : 0.85);
+    if (o.age > 0) o.energy = Math.min(o.energy, o.maxEnergy * 0.95);
+    const sp = world.species.get(o.speciesId);
+    o.spHue = sp ? sp.hue : 200;
+    return o;
+  }
+
+  function createPlant(world, opts) {
+    const o = {
+      id: world.nextId++,
+      kind: 'plant',
+      speciesId: opts.speciesId || 0,
+      genes: opts.genes,
+      alleles: opts.alleles || Genome.allelesFromGenes('plant', opts.genes, world.rng, 0),
+      mutations: opts.mutations || [],
+      generation: opts.generation || 0,
+      x: opts.x,
+      y: opts.y,
+      birthDay: world.day,
+      age: opts.age || 0,
+      biomass: opts.biomass !== undefined ? opts.biomass : 0.4,
+      maxBiomass: 1,
+      growthRate: 0.1,
+      maxAge: 80,
+      adultAge: 1,
+      alive: true,
+      deathCause: '',
+      state: 'grow',
+      spHue: 120,
+      energy: 0,
+      maxEnergy: 0,
+      speed: 0,
+      vision: 0
+    };
+    deriveTraits(o);
+    const sp = world.species.get(o.speciesId);
+    o.spHue = sp ? sp.hue : 120;
+    return o;
+  }
+
+  window.Organism = {
+    tempStress: tempStress,
+    ageSpeedFactor: ageSpeedFactor,
+    fertilityFactor: fertilityFactor,
+    deriveTraits: deriveTraits,
+    createAnimal: createAnimal,
+    createPlant: createPlant
+  };
+})();
+</script>
+
+
+<script>
+/* ============================================================
+   09 · 行為系統
+   每隻生物依自身基因、能量、水分、周遭環境自行決策：
+   飲水 / 逃離 / 覓食 / 追捕 / 繁殖 / 休息
+   植物則依土壤肥力、水分、光照與季節生長。
+   ============================================================ */
+(function () {
+  'use strict';
+
+  /* ---------- 移動 ---------- */
+
+  function turnToward(cur, target, maxTurn) {
+    let d = target - cur;
+    while (d > Math.PI) d -= Math.PI * 2;
+    while (d < -Math.PI) d += Math.PI * 2;
+    if (d > maxTurn) d = maxTurn;
+    else if (d < -maxTurn) d = -maxTurn;
+    return cur + d;
+  }
+
+  /* 前進一步。兩個必須成立的事：
+     1. 不能穿過不可通行的地形——高倍速時一步可能長達上百單位，
+        只檢查終點會讓動物直接跨過山脈與湖泊，地理隔離就失效了。
+     2. 沿線每約 10 單位取樣一次，撞到障礙就停在最後一個可通行點。 */
+  function stepForward(world, o, dist) {
+    const env = world.env;
+    const rng = world.rng;
+    if (!(dist > 0.001)) return false;
+
+    const segs = Math.max(1, Math.ceil(dist / 10));
+    const segLen = dist / segs;
+    let bestX = o.x;
+    let bestY = o.y;
+    let bestAng = o.dir;
+    let bestMoved = -1;
+
+    for (let attempt = 0; attempt < 5; attempt++) {
+      let ang = o.dir;
+      if (attempt > 0) {
+        const sign = (attempt % 2) ? 1 : -1;
+        ang = o.dir + sign * 0.55 * Math.ceil(attempt / 2);
+      }
+      const cx = Math.cos(ang);
+      const cy = Math.sin(ang);
+      let px = o.x;
+      let py = o.y;
+      let moved = 0;
+      for (let s = 0; s < segs; s++) {
+        const nx = px + cx * segLen;
+        const ny = py + cy * segLen;
+        if (nx <= 3 || ny <= 3 || nx >= env.W - 3 || ny >= env.H - 3) break;
+        if (!env.passable(nx, ny)) break;
+        px = nx;
+        py = ny;
+        moved++;
+      }
+      if (moved > bestMoved) {
+        bestMoved = moved;
+        bestX = px;
+        bestY = py;
+        bestAng = ang;
+      }
+      if (moved === segs) break;
+    }
+
+    if (bestMoved > 0) {
+      o.x = bestX;
+      o.y = bestY;
+      /* 只走了一部分（貼著障礙物）就微微轉向，讓牠沿著邊緣滑開 */
+      o.dir = bestMoved === segs ? bestAng : bestAng + (rng.next() - 0.5) * 1.2;
+      return true;
+    }
+    o.dir += Math.PI * (0.55 + rng.next() * 0.5);
+    return false;
+  }
+
+  function moveToward(world, o, tx, ty, speedMul, dt) {
+    const dx = tx - o.x;
+    const dy = ty - o.y;
+    const dist = Math.sqrt(dx * dx + dy * dy);
+    if (dist < 0.01) return;
+    const desired = Math.atan2(dy, dx);
+    o.dir = turnToward(o.dir, desired, 11 * dt);
+    const sp = o.speed * Organism.ageSpeedFactor(o) * (speedMul || 1);
+    /* 不跨越目標：否則一步就可能衝過植物或配偶，個體會在目標兩側
+       來回擺盪，永遠吃不到、也生不了（速度越快越嚴重）。 */
+    stepForward(world, o, Math.min(sp * dt, dist));
+  }
+
+  function wander(world, o, dt, mul) {
+    const rng = world.rng;
+    if (o.wanderCd <= 0) {
+      o.dir += (rng.next() - 0.5) * 2.4;
+      o.wanderCd = 0.35 + rng.next() * 1.3;
+    }
+    const sp = o.speed * Organism.ageSpeedFactor(o) * (mul === undefined ? 0.7 : mul);
+    stepForward(world, o, sp * dt);
+  }
+
+  function fleeFrom(world, o, threat, dt) {
+    const dx = o.x - threat.x;
+    const dy = o.y - threat.y;
+    const d = Math.sqrt(dx * dx + dy * dy) || 1;
+    const tx = o.x + (dx / d) * 70;
+    const ty = o.y + (dy / d) * 70;
+    const desired = Math.atan2(ty - o.y, tx - o.x);
+    o.dir = turnToward(o.dir, desired, 14 * dt);
+    stepForward(world, o, o.speed * Organism.ageSpeedFactor(o) * 1.08 * dt);
+  }
+
+  /* 目標是否「追不到」：連續幾個步距都沒有拉近，就放棄這個目標，
+     免得個體卡在山壁或湖岸邊、對著到不了的食物或配偶來回撞牆。
+     必須綁定目標本身：每一步都可能挑到不同的植物或配偶，若只比較
+     「上一個距離」，換目標就會被誤判成沒進展而放棄。 */
+  function makeProgress(o, target, d) {
+    if (o.lastTargetRef !== target) {
+      o.lastTargetRef = target;
+      o.lastTargetDist = d;
+      o.stuckSteps = 0;
+      return true;
+    }
+    if (d < o.lastTargetDist - 0.4) {
+      o.lastTargetDist = d;
+      o.stuckSteps = 0;
+      return true;
+    }
+    o.lastTargetDist = d;
+    o.stuckSteps = (o.stuckSteps || 0) + 1;
+    return o.stuckSteps < 6;
+  }
+
+  function clearTarget(o) {
+    o.lastTargetRef = null;
+    o.lastTargetDist = null;
+    o.stuckSteps = 0;
+  }
+
+  /* ---------- 植物 ---------- */
+
+  function updatePlant(world, p, dt) {
+    const env = world.env;
+    const t = world.seasonState;
+    const g = p.genes;
+
+    p.age += dt;
+    if (p.age > p.maxAge) { world.kill(p, 'age'); return; }
+
+    const localWater = env.waterAt(p.x, p.y);
+    const fert = env.fertAt(p.x, p.y);
+    const stress = Organism.tempStress(g, world.envState.temperature);
+
+    const waterFactor = U.clamp01(0.15 + localWater * 1.15);
+    const fertFactor = U.clamp01(0.22 + fert * 0.98);
+    const tempFactor = Math.max(0.05, 1 - stress * 1.6);
+
+    let rate = p.growthRate * waterFactor * fertFactor * t.light * tempFactor * t.growth;
+    if (rate < 0) rate = 0;
+
+    const room = Math.max(0.02, 1 - p.biomass / p.maxBiomass);
+    p.biomass += rate * dt * room;
+    if (p.biomass > p.maxBiomass) p.biomass = p.maxBiomass;
+    if (p.biomass <= 0.02) { world.kill(p, 'eaten'); return; }
+
+    /* 耗水：耐旱基因降低單位生長的耗水 */
+    const use = (1.35 - (g.waterEfficiency !== undefined ? g.waterEfficiency : 0.5) * 1.12) * rate;
+    if (use > 0) env.addWater(p.x, p.y, -use * 0.6 * dt);
+    env.addFert(p.x, p.y, -rate * 0.0016 * dt);
+
+    /* 散播種子：成熟植株才播種，播種消耗自身生物量 */
+    if (p.biomass > p.maxBiomass * 0.6 && world.pop.plant < world.caps.plant) {
+      const seedChance = (0.010 + (g.reproduction !== undefined ? g.reproduction : 0.5) * 0.075) * t.repro * dt;
+      if (world.rng.next() < seedChance) {
+        if (world.seedPlant(p)) p.biomass = Math.max(0.05, p.biomass - 0.05);
+      }
+    }
+  }
+
+  /* ---------- 動物 ---------- */
+
+  function updateAnimal(world, o, dt) {
+    const rng = world.rng;
+    o.age += dt;
+    if (o.age > o.maxAge) { world.kill(o, 'age'); return; }
+    if (o.reproCd > 0) o.reproCd -= dt;
+    if (o.wanderCd > 0) o.wanderCd -= dt;
+    if (o.searchCd > 0) o.searchCd -= dt;
+    if (o.waterCd > 0) o.waterCd -= dt;
+
+    const t = world.seasonState;
+    const stress = Organism.tempStress(o.genes, world.envState.temperature);
+    const localWater = world.env.waterAt(o.x, o.y);
+
+    /* 代謝：代謝基因越高耗能越快；移動越快也越貴 */
+    const moveCost = 1 + 0.5 * o.genes.speed;
+    let drain = o.metabolism * moveCost * (1 + stress * 0.8) * dt;
+    if (o.state === 'rest') drain *= 0.6;
+    o.energy -= drain;
+
+    /* 水分（分解者不飲水，靠濕潤土壤維持）。
+       基礎消耗不宜太高：一次「找水」的長途跋涉要好幾天，而趕路時無法進食。 */
+    const isDecomposer = o.kind === 'decomposer';
+    if (!isDecomposer) {
+      o.hydration -= (3.4 - o.genes.waterEfficiency * 2.4) * (1 + stress * 0.9) * (1.35 - localWater * 0.35) * dt;
+    }
+
+    /* 疾病（疫情事件） */
+    const mort = world.events.mortalityFor(o.kind);
+    if (mort > 1 && rng.next() < (mort - 1) * 0.045 * dt) { world.kill(o, 'disease'); return; }
+
+    /* 極端溫度致死：每天的機率與壓力成正比。冬季與熱浪是每年都會發生的常態，
+       致死率若過高，初始族群會在第一個冬天就全數消失，天擇根本來不及作用。 */
+    if (stress > 0.02 && rng.next() < stress * 0.012 * dt) { world.kill(o, 'temperature'); return; }
+    if (o.energy <= 0) { world.kill(o, 'starvation'); return; }
+    if (!isDecomposer && o.hydration <= 0) { world.kill(o, 'dehydration'); return; }
+
+    if (o.kind === 'herbivore') updateHerbivore(world, o, dt);
+    else if (o.kind === 'carnivore') updateCarnivore(world, o, dt);
+    else updateDecomposer(world, o, dt);
+
+    /* 機會性進食：只要腳邊有植物就順口吃掉，不必先鎖定目標再長途跋涉。
+       真實的草食動物是一邊走一邊啃的；只在「鎖定的那株」旁邊才吃，
+       一旦目標在另一側或有障礙就會餓死。
+       半徑與能量換算都放寬：實測動物最大死因是飢餓（7,401 次，衰老只有 772），
+       而植物一直維持在容量上限——表示牠們在佈滿食物的地圖上仍取不到足夠能量。 */
+    if (o.alive && o.kind === 'herbivore' && o.energy < o.maxEnergy * 0.95) {
+      const bite = world.findPlant(o, 26 + o.genes.size * 10);
+      if (bite) {
+        /* 關鍵：進食量同時受「時間」與「實際能量缺口」限制。
+           若只受時間限制，一頭動物每步可啃掉 0.75 生物量（131 能量），
+           但牠其實只需要 27 能量——浪費 5 倍，110 隻一起啃就把草原
+           在 150 天內吃到只剩 5 株，然後全部餓死（實測就是如此）。 */
+        const need = (o.maxEnergy - o.energy) / 175;
+        const intake = Math.min(bite.biomass, 0.30 * dt, Math.max(need, 0));
+        if (intake > 0) {
+          bite.biomass -= intake;
+          o.energy = Math.min(o.maxEnergy, o.energy + intake * 175);
+          if (o.state !== 'flee' && o.state !== 'hunt') o.state = 'graze';
+          if (bite.biomass <= 0.035) world.kill(bite, 'eaten');
+        }
+      }
+    }
+
+    /* 老年死亡 */
+    if (!o.alive) return;
+    const span = Math.max(1, o.maxAge - o.adultAge);
+    const oldFrac = (o.age - o.adultAge) / span;
+    if (oldFrac > 0.55 && rng.next() < (oldFrac - 0.55) * 0.035 * dt) world.kill(o, 'age');
+  }
+
+  function seekWater(world, o, dt) {
+    if (o.hydration >= 45) return false;
+    /* 站在濕潤的土地上就能舔水，不必為了一口水走上好幾天 */
+    if (world.env.waterAt(o.x, o.y) > 0.55) {
+      o.state = 'drink';
+      o.hydration = Math.min(100, o.hydration + 12 + 55 * dt);
+      return true;
+    }
+    /* 找水很貴（要螺旋掃描格子），所以找到後記住位置並隔幾天才重找 */
+    if (!o.waterSpot || o.waterCd <= 0) {
+      o.waterSpot = world.findWater(o, 320);
+      o.waterCd = o.waterSpot ? 8 : 1.5;
+    }
+    const w = o.waterSpot;
+    if (!w) return false;
+    const d = U.dist(o.x, o.y, w.x, w.y);
+    o.state = 'drink';
+    if (d < 14) {
+      o.hydration = Math.min(100, o.hydration + 14 + 60 * dt);
+      if (o.hydration >= 92) o.waterSpot = null;
+    } else {
+      moveToward(world, o, w.x, w.y, 1, dt);
+    }
+    return true;
+  }
+
+  function tryReproduce(world, o, dt) {
+    const rs = world.reproStat;
+    if (o.reproCd > 0) { rs.blockedCd++; return false; }
+    if (o.age < o.adultAge) { rs.blockedAge++; return false; }
+    if (Organism.fertilityFactor(o) < 0.35) { rs.blockedFert++; return false; }
+    /* 掠食者一次捕殺就能補回 75% 的能量，卻只有幾天的繁殖窗口：
+       門檻與草食動物相同的話，牠們幾乎永遠卡在「能量不足」。 */
+    const needEnergy = o.kind === 'carnivore' ? 0.55 : 0.62;
+    if (o.energy < o.maxEnergy * needEnergy) { rs.blockedEnergy++; return false; }
+    if (o.hydration < 32) { rs.blockedWater++; return false; }
+    rs.attempts++;
+    const mate = world.findMate(o);
+    if (!mate) {
+      /* 沒有「立刻就緒」的配偶時，先往最近的同物種異性靠近，
+         讓族群聚在一起；等雙方都進入繁殖期就會成功。 */
+      const cand = world.findMateCandidate(o);
+      rs.courtship = (rs.courtship || 0) + (cand ? 1 : 0);
+      if (cand) {
+        const dc = U.dist(o.x, o.y, cand.x, cand.y);
+        if (makeProgress(o, cand, dc)) {
+          o.state = 'seekmate';
+          moveToward(world, o, cand.x, cand.y, 1, dt);
+          return true;
+        }
+        clearTarget(o);
+      }
+      rs.noMate++;
+      return false;
+    }
+    o.state = 'mate';
+    const d = U.dist(o.x, o.y, mate.x, mate.y);
+    if (d < 13) {
+      clearTarget(o);
+      const mother = o.sex === 'F' ? o : mate;
+      const father = o.sex === 'F' ? mate : o;
+      world.reproduce(mother, father, world.seasonState);
+      return true;
+    }
+    /* 走不到的配偶（隔著山脈或水域）就放棄，換下一個機會 */
+    if (!makeProgress(o, mate, d)) {
+      clearTarget(o);
+      return false;
+    }
+    moveToward(world, o, mate.x, mate.y, 1, dt);
+    return true;
+  }
+
+  function updateHerbivore(world, o, dt) {
+    /* 快餓死時先進食：口渴與警戒都可以晚一點，能量見底就是立刻死亡 */
+    if (o.energy < o.maxEnergy * 0.28) {
+      graze(world, o, dt);
+      return;
+    }
+    if (seekWater(world, o, dt)) return;
+
+    /* 掠食者威脅優先於一切 */
+    const threat = world.nearestPredator(o, o.vision * 1.15);
+    if (threat) {
+      o.state = 'flee';
+      fleeFrom(world, o, threat, dt);
+      return;
+    }
+
+    /* 太餓先吃；吃飽了才求偶；再不然繼續補滿或休息。 */
+    if (o.energy < o.maxEnergy * 0.55) {
+      graze(world, o, dt);
+      return;
+    }
+    if (tryReproduce(world, o, dt)) return;
+    if (o.energy < o.maxEnergy * 0.90) {
+      graze(world, o, dt);
+      return;
+    }
+    o.state = 'rest';
+    wander(world, o, dt, 0.45);
+  }
+
+  function graze(world, o, dt) {
+    /* 記住正在吃的那株植物，不必每一格都重新掃描附近植物 */
+    let plant = o.foodTarget;
+    if (plant && (!plant.alive || plant.biomass < 0.06)) plant = null;
+    if (plant) {
+      const maxD = o.vision * 1.5;
+      if (U.dist2(o.x, o.y, plant.x, plant.y) > maxD * maxD) plant = null;
+    }
+    if (!plant) {
+      plant = world.findPlant(o, o.vision * 1.2);
+      o.foodTarget = plant;
+    }
+    if (!plant) {
+      /* 附近沒有植物：像真實的草食動物一樣往植被茂密的方向遷移，
+         而不是在貧瘠地帶隨機遊走直到餓死。 */
+      const green = world.greenestNear(o.x, o.y);
+      if (green) {
+        o.state = 'migrate';
+        moveToward(world, o, green.x, green.y, 1.05, dt);
+        return;
+      }
+      o.state = 'forage';
+      wander(world, o, dt, 0.9);
+      return;
+    }
+    o.state = 'graze';
+    const d = U.dist(o.x, o.y, plant.x, plant.y);
+    if (d < 10 + o.genes.size * 6) {
+      /* 進食量＝時間上限與「能量缺口」兩者取小：吃飽了就停口，
+         不會把整株植物白白浪費掉。 */
+      const need = (o.maxEnergy - o.energy) / 175;
+      const intake = Math.min(plant.biomass, 0.30 * dt, Math.max(need, 0));
+      if (intake > 0) {
+        plant.biomass -= intake;
+        o.energy = Math.min(o.maxEnergy, o.energy + intake * 175);
+        if (plant.biomass <= 0.035) world.kill(plant, 'eaten');
+      }
+      clearTarget(o);
+    } else {
+      if (!makeProgress(o, plant, d)) {
+        o.foodTarget = null;
+        clearTarget(o);
+        wander(world, o, dt, 0.9);
+        return;
+      }
+      moveToward(world, o, plant.x, plant.y, 1, dt);
+    }
+  }
+
+  function updateCarnivore(world, o, dt) {
+    if (seekWater(world, o, dt)) return;
+
+    if (o.energy < o.maxEnergy * 0.55) {
+      hunt(world, o, dt);
+      return;
+    }
+    if (tryReproduce(world, o, dt)) return;
+    if (o.energy < o.maxEnergy * 0.92) {
+      hunt(world, o, dt);
+      return;
+    }
+
+    o.state = 'rest';
+    wander(world, o, dt, 0.4);
+  }
+
+  /* 追捕（含一個離散化陷阱的修正）。
+     模擬「一步」的長度隨倍速放大（最高 2.5 天），而獵物一步就能移動 80 單位以上。
+     舊版只在「移動前」的距離小於撲擊距離（約 15 單位）時才判定攻擊，於是高倍速下
+     掠食者永遠處在這個循環裡：
+         一步跳到獵物身上 → 下一步獵物先跑開 → 距離又變遠 → 再跳過去
+     終身無法完成任何一次捕殺（實測 10× 以上肉食動物必定餓死，只有 1×–2×
+     看得到獵食行為）。這不是生態參數的問題，是步長造成的假象。
+     現在改為：移動「之後」再判定距離，並把捕獲機率定義成「每天的機率」，
+     再換算成這一步的機率 p = 1 − (1 − pDay)^dt，結果與步長無關。 */
+  function hunt(world, o, dt) {
+    const rng = world.rng;
+    const prey = world.nearestPrey(o);
+    if (prey) {
+      o.state = 'hunt';
+      const reach = 12 + o.genes.size * 6;
+      const engage = reach + 16;
+      let d = U.dist(o.x, o.y, prey.x, prey.y);
+      if (d > reach) {
+        /* 追捕時全力衝刺：逃走的草食動物約以 1.08 倍速奔跑，
+           若獵食者追得不夠快，狩獵成功率近乎 0。 */
+        moveToward(world, o, prey.x, prey.y, 1.45, dt);
+        d = U.dist(o.x, o.y, prey.x, prey.y);
+      }
+      if (d <= engage) {
+        /* 一步最多判定一次。這是正確的：個體每步只被更新一次，
+           而 p 已經依這一步的長度換算好了。（舊版另有 0.3 天的攻擊冷卻，
+           那會讓 1× 這種小步長下後續的判定被吞掉，捕獲率仍隨倍速改變。） */
+        const hs = world.huntStat;
+        if (hs) hs.attempts++;
+        const speedAdv = o.speed / Math.max(8, prey.speed);
+        let pDay = 0.16
+          + (speedAdv - 1) * 0.45
+          + (o.genes.size - prey.genes.size) * 0.40
+          + (1 - (prey.genes.camouflage || 0)) * 0.25;
+        pDay = U.clamp(pDay, 0.03, 0.90);
+        const p = 1 - Math.pow(1 - pDay, dt);
+        if (rng.next() < p) {
+          if (hs) hs.kills++;
+          world.kill(prey, 'predation');
+          o.energy = Math.min(o.maxEnergy, o.energy + 60 + prey.genes.size * 60 + (prey.energy / Math.max(1, prey.maxEnergy)) * 24);
+          o.state = 'eat';
+          clearTarget(o);
+        }
+      } else if (!makeProgress(o, prey, d)) {
+        clearTarget(o);
+        o.state = 'patrol';
+        wander(world, o, dt, 0.85);
+      }
+      return;
+    }
+    clearTarget(o);
+
+    /* 腐肉 */
+    const car = world.findCarcass(o, o.vision * 1.3);
+    if (car) {
+      o.state = 'scavenge';
+      const d = U.dist(o.x, o.y, car.x, car.y);
+      if (d < 12) {
+        const take = Math.min(car.biomass, 1.3 * dt);
+        car.biomass -= take;
+        o.energy = Math.min(o.maxEnergy, o.energy + take * 52);
+      } else {
+        moveToward(world, o, car.x, car.y, 0.95, dt);
+      }
+      return;
+    }
+
+    o.state = 'patrol';
+    /* 沒有獵物也沒有腐肉：往植被茂密的方向移動——那裡就是草食動物聚集的地方。
+       掠食者若在空曠地帶隨機巡邏，幾乎不可能遇到獵物，最後必定餓死。 */
+    const grazing = world.greenestNear(o.x, o.y);
+    if (grazing) {
+      moveToward(world, o, grazing.x, grazing.y, 1.0, dt);
+      return;
+    }
+    wander(world, o, dt, 0.85);
+  }
+
+  function updateDecomposer(world, o, dt) {
+    const rng = world.rng;
+
+    if (o.searchCd <= 0) {
+      o.targetCarcass = world.findCarcass(o, o.vision * 1.7);
+      o.searchCd = 0.3;
+    }
+
+    const c = o.targetCarcass;
+    if (c && c.biomass > 0.01 && !c.gone) {
+      const d = U.dist(o.x, o.y, c.x, c.y);
+      if (d < 12) {
+        const take = Math.min(c.biomass, 1.0 * dt);
+        c.biomass -= take;
+        o.energy = Math.min(o.maxEnergy, o.energy + take * 56);
+        world.env.addFert(c.x, c.y, take * 0.14);
+        o.state = 'decompose';
+        if (c.biomass <= 0.02) {
+          world.env.addFert(c.x, c.y, 0.06);
+          o.targetCarcass = null;
+        }
+      } else {
+        o.state = 'scavenge';
+        moveToward(world, o, c.x, c.y, 0.85, dt);
+      }
+      return;
+    }
+
+    /* 沒有屍體時分解土壤有機質，緩慢取得能量並提升肥力 */
+    o.state = 'wander';
+    wander(world, o, dt, 0.45);
+    const soil = world.env.fertAt(o.x, o.y);
+    o.energy = Math.min(o.maxEnergy, o.energy + (3 + soil * 14) * dt);
+    if (rng.next() < 0.03 * dt) world.env.addFert(o.x, o.y, 0.012);
+
+    /* 能量充足時分裂繁殖 */
+    if (o.energy > o.maxEnergy * 0.82 && world.pop.decomposer < world.caps.decomposer && rng.next() < 0.05 * dt) {
+      world.asexualSplit(o);
+    }
+  }
+
+  window.Behavior = {
+    updatePlant: updatePlant,
+    updateAnimal: updateAnimal,
+    moveToward: moveToward,
+    wander: wander,
+    stepForward: stepForward
+  };
+})();
+</script>
+
+<script>
+/* ============================================================
+   10 · 統計與歷史
+   族群曲線、基因平均值、標準差、雜合度、每世代基因快照。
+   所有數值皆由模擬結果自然產生，不做任何設定值。
+   ============================================================ */
+(function () {
+  'use strict';
+
+  class Stats {
+    constructor() { this.reset(); }
+
+    reset() {
+      this.history = [];
+      this.geneHistory = [];
+      this.lastSampleDay = -1e9;
+      this.lastGeneGen = -1;
+      this.births = { plant: 0, herbivore: 0, carnivore: 0, decomposer: 0 };
+      this.deathCount = { plant: 0, herbivore: 0, carnivore: 0, decomposer: 0 };
+      this.speciesLog = [];
+      this.avgNow = { plant: {}, herbivore: {}, carnivore: {}, decomposer: {} };
+      this.sdNow = { plant: {}, herbivore: {}, carnivore: {}, decomposer: {} };
+      this.hetNow = { plant: {}, herbivore: {}, carnivore: {}, decomposer: {} };
+      this.maxHistory = 620;
+      this.maxGeneHistory = 420;
+      this.interval = 4;
+    }
+
+    noteBirth(kind) { this.births[kind] = (this.births[kind] || 0) + 1; }
+
+    noteDeath(kind) { this.deathCount[kind] = (this.deathCount[kind] || 0) + 1; }
+
+    markSpeciation(day, sp) {
+      this.speciesLog.push({ type: 'speciation', day: day, id: sp.id, name: sp.name, parentId: sp.parentId });
+    }
+
+    markExtinct(day, sp) {
+      this.speciesLog.push({ type: 'extinct', day: day, id: sp.id, name: sp.name, parentId: sp.parentId });
+    }
+
+    /* 族群平均值、標準差與雜合度（遺傳變異量）。
+       標準差描述「族群內個體之間的差異」，
+       雜合度描述「每個個體體內兩個等位基因的差異」。 */
+    avgGenes(world, kind) {
+      const list = kind === 'plant' ? world.plants : world.animals;
+      const keys = Genome.geneKeys(kind);
+      const sums = {};
+      const sqSums = {};
+      const hetSums = {};
+      for (let i = 0; i < keys.length; i++) {
+        sums[keys[i]] = 0;
+        sqSums[keys[i]] = 0;
+        hetSums[keys[i]] = 0;
+      }
+      let n = 0;
+      for (let i = 0; i < list.length; i++) {
+        const o = list[i];
+        if (!o.alive || o.kind !== kind) continue;
+        n++;
+        for (let k = 0; k < keys.length; k++) {
+          const key = keys[k];
+          const v = o.genes[key] || 0;
+          sums[key] += v;
+          sqSums[key] += v * v;
+          if (o.alleles) hetSums[key] += Genome.locusHeterozygosity(o.alleles, key);
+        }
+      }
+      const genes = {};
+      const sd = {};
+      const het = {};
+      for (let i = 0; i < keys.length; i++) {
+        const key = keys[i];
+        const mean = n ? sums[key] / n : 0.5;
+        genes[key] = mean;
+        const variance = n > 1 ? Math.max(0, sqSums[key] / n - mean * mean) : 0;
+        sd[key] = Math.sqrt(variance);
+        het[key] = n ? hetSums[key] / n : 0;
+      }
+      return { genes: genes, count: n, sd: sd, het: het };
+    }
+
+    sample(world, force) {
+      if (!force && world.day - this.lastSampleDay < this.interval) return;
+      this.lastSampleDay = world.day;
+
+      const kinds = ['plant', 'herbivore', 'carnivore', 'decomposer'];
+      const genes = {};
+      const counts = {};
+      const sd = {};
+      const het = {};
+      for (let i = 0; i < kinds.length; i++) {
+        const k = kinds[i];
+        const res = this.avgGenes(world, k);
+        genes[k] = res.genes;
+        counts[k] = res.count;
+        sd[k] = res.sd;
+        het[k] = res.het;
+        this.avgNow[k] = res.genes;
+        this.sdNow[k] = res.sd;
+        this.hetNow[k] = res.het;
+      }
+
+      const living = world.species.living().length;
+      const extinct = world.species.extinctList().length;
+
+      this.history.push({
+        day: world.day,
+        gen: world.generation,
+        plant: world.pop.plant,
+        herb: world.pop.herbivore,
+        carn: world.pop.carnivore,
+        dec: world.pop.decomposer,
+        species: living,
+        extinct: extinct,
+        genes: genes,
+        counts: counts,
+        sd: sd,
+        het: het
+      });
+      if (this.history.length > this.maxHistory) this.history.shift();
+
+      if (world.generation > this.lastGeneGen) {
+        this.lastGeneGen = world.generation;
+        const snap = { gen: world.generation, day: world.day, counts: counts, sd: sd, het: het };
+        for (let i = 0; i < kinds.length; i++) snap[kinds[i]] = genes[kinds[i]];
+        this.geneHistory.push(snap);
+        if (this.geneHistory.length > this.maxGeneHistory) this.geneHistory.shift();
+      }
+    }
+
+    series(key) {
+      const out = [];
+      for (let i = 0; i < this.history.length; i++) out.push(this.history[i][key]);
+      return out;
+    }
+
+    geneSeries(kind, gene) {
+      const out = [];
+      for (let i = 0; i < this.history.length; i++) {
+        const g = this.history[i].genes[kind];
+        out.push(g && g[gene] !== undefined ? g[gene] : 0);
+      }
+      return out;
+    }
+
+    /* 演化觀察模式：每個世代某基因的平均值
+       族群在該世代滅絕（數量 0）時略過，避免把 0.000 當成平均值。 */
+    geneByGeneration(kind, gene) {
+      const out = [];
+      for (let i = 0; i < this.geneHistory.length; i++) {
+        const e = this.geneHistory[i];
+        const g = e[kind];
+        if (!g) continue;
+        const n = e.counts ? (e.counts[kind] || 0) : 1;
+        if (n <= 0) continue;
+        out.push({ gen: e.gen, day: e.day, value: g[gene] || 0, count: n });
+      }
+      return out;
+    }
+
+    geneDelta(kind, gene, windowSize) {
+      const arr = this.geneByGeneration(kind, gene);
+      if (arr.length < 2) return 0;
+      const w = Math.min(windowSize || 40, arr.length);
+      const a = arr[arr.length - w].value;
+      const b = arr[arr.length - 1].value;
+      return b - a;
+    }
+
+    /* 某基因的族群標準差隨時間變化（個體之間的差異） */
+    sdSeries(kind, gene) {
+      const out = [];
+      for (let i = 0; i < this.history.length; i++) {
+        const g = this.history[i].sd && this.history[i].sd[kind];
+        out.push(g && g[gene] !== undefined ? g[gene] : 0);
+      }
+      return out;
+    }
+
+    /* 某基因的雜合度隨時間變化（個體內兩個等位基因的差異） */
+    hetSeries(kind, gene) {
+      const out = [];
+      for (let i = 0; i < this.history.length; i++) {
+        const g = this.history[i].het && this.history[i].het[kind];
+        out.push(g && g[gene] !== undefined ? g[gene] : 0);
+      }
+      return out;
+    }
+
+    /* 整個族群的平均遺傳變異（所有基因座雜合度的平均） */
+    diversitySeries(kind) {
+      const keys = Genome.geneKeys(kind);
+      const out = [];
+      for (let i = 0; i < this.history.length; i++) {
+        const g = this.history[i].het && this.history[i].het[kind];
+        if (!g) { out.push(0); continue; }
+        let sum = 0;
+        for (let k = 0; k < keys.length; k++) sum += g[keys[k]] || 0;
+        out.push(keys.length ? sum / keys.length : 0);
+      }
+      return out;
+    }
+  }
+
+  window.Stats = Stats;
+})();
+</script>
+
+
+<script>
+/* ============================================================
+   11 · 世界主體（World）
+   負責：時間推進、空間索引、覓食/掠食查詢、繁殖與遺傳、死亡與分解、
+   地理隔離造成的物種分化、事件與統計的串接。
+   ============================================================ */
+(function () {
+  'use strict';
+
+  const DEFAULTS = {
+    seed: 12345,
+    cols: 74,
+    rows: 74,
+    cellSize: 9,
+    mutationRate: 0.02,
+    mutationStrength: 0.07,
+    events: true,
+    speciationThreshold: 0.035,
+    /* 壓力誘發突變：環境極端（酷熱、酷寒、乾旱）時突變率提高。
+       真實生物在逆境下確實會提高突變率，這也讓天擇有更多材料可用。 */
+    stressMutation: true,
+    /* 創始族群的遺傳變異半徑。稍微拉大，
+       讓天擇一開始就有足夠的變異可以挑選，而不是等突變慢慢累積。 */
+    founderSpread: 0.11,
+
+    initPlants: 620,
+    initHerbivores: 110,
+    initCarnivores: 18,
+    initDecomposers: 26
+  };
+
+  /* ---------- 空間索引 ---------- */
+
+  class SpatialGrid {
+    constructor(w, h, cell) {
+      this.cell = cell;
+      this.cols = Math.max(1, Math.ceil(w / cell));
+      this.rows = Math.max(1, Math.ceil(h / cell));
+      this.buckets = new Array(this.cols * this.rows);
+      for (let i = 0; i < this.buckets.length; i++) this.buckets[i] = [];
+    }
+
+    clear() {
+      for (let i = 0; i < this.buckets.length; i++) {
+        if (this.buckets[i].length) this.buckets[i].length = 0;
+      }
+    }
+
+    insert(o) {
+      let cx = (o.x / this.cell) | 0;
+      let cy = (o.y / this.cell) | 0;
+      if (cx < 0) cx = 0; else if (cx >= this.cols) cx = this.cols - 1;
+      if (cy < 0) cy = 0; else if (cy >= this.rows) cy = this.rows - 1;
+      this.buckets[cy * this.cols + cx].push(o);
+    }
+
+    query(x, y, r, out) {
+      out.length = 0;
+      const c = this.cell;
+      let x0 = Math.floor((x - r) / c);
+      let x1 = Math.floor((x + r) / c);
+      let y0 = Math.floor((y - r) / c);
+      let y1 = Math.floor((y + r) / c);
+      if (x0 < 0) x0 = 0;
+      if (y0 < 0) y0 = 0;
+      if (x1 >= this.cols) x1 = this.cols - 1;
+      if (y1 >= this.rows) y1 = this.rows - 1;
+      for (let cy = y0; cy <= y1; cy++) {
+        const row = cy * this.cols;
+        for (let cx = x0; cx <= x1; cx++) {
+          const b = this.buckets[row + cx];
+          for (let i = 0; i < b.length; i++) out.push(b[i]);
+        }
+      }
+      return out;
+    }
+  }
+
+  /* ---------- 世界 ---------- */
+
+  class World {
+    constructor(cfg) {
+      this.cfg = Object.assign({}, DEFAULTS, cfg || {});
+      this.species = new SpeciesRegistry();
+      this.stats = new Stats();
+      this.reset();
+    }
+
+    reset(cfg) {
+      if (cfg) this.cfg = Object.assign({}, this.cfg, cfg);
+      const c = this.cfg;
+
+      this.rng = new RNG(c.seed >>> 0);
+      this.season = new SeasonSystem(90);
+      this.env = new Environment(this.rng, c.cols, c.rows, c.cellSize);
+      this.W = this.env.W;
+      this.H = this.env.H;
+
+      this.day = 0;
+      this.generation = 0;
+      this.nextId = 1;
+
+      this.plants = [];
+      this.animals = [];
+      this.carcasses = [];
+      this.pop = { plant: 0, herbivore: 0, carnivore: 0, decomposer: 0 };
+      this.deaths = {};
+      /* 每一步內已出生的數量：pop 只在步末更新，若只用 pop 檢查上限，
+         一個大步（高倍速）就可能一次生出超過容量的個體。 */
+      this._born = { plant: 0, herbivore: 0, carnivore: 0, decomposer: 0 };
+      /* 診斷用計數：繁殖在哪一步被卡住。放在世界物件上，面板可直接顯示，
+         方便判斷「族群為什麼長不起來」而不是憑感覺調參數。 */
+      this.reproStat = {
+        attempts: 0, noMate: 0, success: 0, courtship: 0,
+        blockedCd: 0, blockedAge: 0, blockedFert: 0, blockedEnergy: 0, blockedWater: 0
+      };
+      /* 掠食者的捕殺統計：用來確認「狩獵到底有沒有發生」。
+         舊版在高倍速下撲擊永遠不可能命中，但畫面上看不出來，
+         面板上這兩個數字一比就知道。 */
+      this.huntStat = { attempts: 0, kills: 0 };
+      this.diag = { herb: 0, herbEnergy: 0, herbAdult: 0, herbReady: 0, plantMass: 0, carnEnergy: 0 };
+      this.stressLevel = 0;
+
+      const landCells = this.env.n - this.env.counts.water - this.env.counts.mountain;
+      this.caps = {
+        plant: Math.min(1600, Math.max(320, Math.round(landCells * 0.34))),
+        herbivore: 200,
+        /* 掠食者容量。舊值是 40，等於每 5 隻草食動物配 1 隻掠食者——
+           自然界是 1:10 到 1:100。狩獵修好之後（見 hunt 的註解），
+           40 隻掠食者每天要吃掉約 4 隻獵物，草食動物的出生率追不上，
+           會直接被壓垮，然後掠食者一起餓死。24 隻約 1:8。 */
+        carnivore: 24,
+        decomposer: 70
+      };
+
+      this.journal = [];
+      this.species.reset();
+      this.stats.reset();
+      this.speciesCounts = new Map();
+      this.speciesCooldown = {};
+      this.lastImmigration = {};
+
+      this.events = new EventSystem(this.rng, c.events);
+      this.seasonState = this.season.at(0);
+      this.envState = {
+        temperature: this.seasonState.temp,
+        rain: this.seasonState.rain,
+        light: this.seasonState.light,
+        growth: this.seasonState.growth,
+        repro: this.seasonState.repro,
+        evap: 0
+      };
+
+      this.plantGrid = new SpatialGrid(this.W, this.H, 48);
+      this.animalGrid = new SpatialGrid(this.W, this.H, 48);
+      this.carcassGrid = new SpatialGrid(this.W, this.H, 48);
+
+      /* 植被密度圖（低解析度）：植物會聚集成片，大片區域完全沒有植物。
+         草食動物在那種地方只能隨機遊走直到餓死，所以需要一張「哪裡有草」
+         的粗略地圖，讓牠們像真實的草食動物那樣往綠色區域遷移。 */
+      this.densityCols = 14;
+      this.densityRows = 14;
+      this.density = new Float32Array(this.densityCols * this.densityRows);
+      this._q1 = [];
+      this._q2 = [];
+      this._q3 = [];
+      this._q4 = [];
+      this._q5 = [];
+      this._newPlants = [];
+
+      this.nextSpeciationCheck = 120;
+      this._lastGeneAvgDay = -1e9;
+
+      this.seedInitial();
+      this.updatePop();
+      this.updateSpeciesStats();
+      this.stats.sample(this, true);
+      this.addJournal('event', '世界誕生（Seed ' + c.seed + '）', 0);
+    }
+
+    /* ---------- 初始化 ---------- */
+
+    seedInitial() {
+      const rng = this.rng;
+      const c = this.cfg;
+
+      const mkFounder = (kind, name) => {
+        const g = Genome.randomGenome(rng, kind, c.founderSpread).genes;
+        return this.species.create({
+          kind: kind, genome: g, refGenome: g, day: 0, generation: 0, name: name
+        });
+      };
+
+      this.founders = {
+        plant: mkFounder('plant', '原始草'),
+        herbivore: mkFounder('herbivore', '原始兔'),
+        carnivore: mkFounder('carnivore', '原始狐'),
+        decomposer: mkFounder('decomposer', '原始蕈')
+      };
+
+      for (let i = 0; i < c.initPlants; i++) {
+        const pt = this.randomLandPoint(true);
+        if (!pt) continue;
+        const g = Genome.randomGenome(rng, 'plant', c.founderSpread);
+        const p = Organism.createPlant(this, {
+          speciesId: this.founders.plant.id,
+          genes: g.genes,
+          alleles: g.alleles,
+          mutations: [],
+          x: pt.x, y: pt.y,
+          age: rng.next() * 40,
+          biomass: 0.25 + rng.next() * 0.55
+        });
+        this.plants.push(p);
+      }
+
+      /* 分成數個「族群」集中在不同區域出生：真實動物是群居的，
+         而且同一群的個體互相找得到，才可能繁殖。
+         回傳第一個族群的中心，讓掠食者能生在獵物旁邊。 */
+      const spawnAnimals = (kind, count, sp, herds, plantable, at) => {
+        const groups = Math.max(1, herds || 1);
+        const per = Math.ceil(count / groups);
+        let firstCenter = null;
+        for (let gI = 0; gI < groups; gI++) {
+          const n = Math.min(per, count - gI * per);
+          if (n <= 0) break;
+          const center = (gI === 0 && at) ? at : this.randomLandPoint(!!plantable);
+          if (gI === 0) firstCenter = center;
+          const spots = this.clusterSpots(n, 60, plantable, center);
+          for (let i = 0; i < n; i++) {
+            const pt = spots[i];
+            const g = Genome.randomGenome(rng, kind, c.founderSpread);
+            const o = Organism.createAnimal(this, {
+              kind: kind,
+              speciesId: sp.id,
+              genes: g.genes,
+              alleles: g.alleles,
+              mutations: [],
+              generation: 0,
+              x: pt.x, y: pt.y,
+              age: rng.next() * 20,
+              energy: 0.7 + rng.next() * 0.28,
+              hydration: 0.75 + rng.next() * 0.25
+            });
+            this.animals.push(o);
+          }
+        }
+        return firstCenter;
+      };
+
+      const herdCenter = spawnAnimals('herbivore', c.initHerbivores, this.founders.herbivore, 3, true, null);
+      /* 掠食者生在草食族群旁邊：生在沒有獵物的區域，牠們只會餓死 */
+      spawnAnimals('carnivore', c.initCarnivores, this.founders.carnivore, 1, true, herdCenter);
+      spawnAnimals('decomposer', c.initDecomposers, this.founders.decomposer, 2, false, null);
+    }
+
+    randomLandPoint(plantableOnly) {
+      const env = this.env;
+      for (let i = 0; i < 80; i++) {
+        const idx = this.rng.int(env.n);
+        const t = env.type[idx];
+        if (plantableOnly) {
+          if (t === EnvT.GRASS || t === EnvT.SOIL || t === EnvT.FOREST) return env.cellCenter(idx);
+        } else if (t !== EnvT.WATER && t !== EnvT.MOUNTAIN) {
+          return env.cellCenter(idx);
+        }
+      }
+      return null;
+    }
+
+    /* 在一個中心點附近取若干個可通行位置。
+       動物是群居的：同一批個體必須放在同一個區域，牠們才找得到彼此。
+       若把新族群隨機撒在整張地圖上（地圖 666×666，交配搜尋半徑約 250），
+       牠們會散開、誰也遇不到誰，最後全部死於「找不到配偶」——
+       這不是生態原因造成的死亡，而是初始化方式的錯誤。 */
+    clusterSpots(count, radius, plantable, at) {
+      const env = this.env;
+      let center = at || this.randomLandPoint(!!plantable);
+      if (!center) center = { x: env.W / 2, y: env.H / 2 };
+      const out = [];
+      for (let i = 0; i < count; i++) {
+        let placed = null;
+        for (let t = 0; t < 20; t++) {
+          const ang = this.rng.next() * Math.PI * 2;
+          const r = radius * Math.sqrt(this.rng.next());
+          const x = U.clamp(center.x + Math.cos(ang) * r, 4, env.W - 4);
+          const y = U.clamp(center.y + Math.sin(ang) * r, 4, env.H - 4);
+          const ok = plantable ? env.plantable(x, y) : env.passable(x, y);
+          if (ok) { placed = { x: x, y: y }; break; }
+        }
+        out.push(placed || { x: center.x, y: center.y });
+      }
+      return out;
+    }
+
+    /* ---------- 查詢 ---------- */
+
+    buildGrids() {
+      this.plantGrid.clear();
+      this.animalGrid.clear();
+      this.carcassGrid.clear();
+      const dens = this.density;
+      if (dens) dens.fill(0);
+      const dc = this.densityCols;
+      const dr = this.densityRows;
+      for (let i2 = 0; i2 < this.plants.length; i2++) {
+        const p = this.plants[i2];
+        if (!p.alive) continue;
+        this.plantGrid.insert(p);
+        if (dens) {
+          let cx = (p.x / this.W * dc) | 0;
+          let cy = (p.y / this.H * dr) | 0;
+          if (cx < 0) cx = 0; else if (cx >= dc) cx = dc - 1;
+          if (cy < 0) cy = 0; else if (cy >= dr) cy = dr - 1;
+          dens[cy * dc + cx] += p.biomass;
+        }
+      }
+      for (let i2 = 0; i2 < this.animals.length; i2++) {
+        const a = this.animals[i2];
+        if (a.alive) this.animalGrid.insert(a);
+      }
+      for (let i2 = 0; i2 < this.carcasses.length; i2++) {
+        const k = this.carcasses[i2];
+        if (!k.gone) this.carcassGrid.insert(k);
+      }
+    }
+
+    findPlant(o, range) {
+      const list = this.plantGrid.query(o.x, o.y, range, this._q1);
+      const r2 = range * range;
+      let best = null;
+      let bestScore = -Infinity;
+      for (let i = 0; i < list.length; i++) {
+        const p = list[i];
+        if (!p.alive || p.biomass < 0.06) continue;
+        const d2 = U.dist2(o.x, o.y, p.x, p.y);
+        if (d2 > r2) continue;
+        const score = p.biomass * 2.2 - Math.sqrt(d2) / range;
+        if (score > bestScore) { bestScore = score; best = p; }
+      }
+      return best;
+    }
+
+    nearestPredator(o, range) {
+      const list = this.animalGrid.query(o.x, o.y, range, this._q2);
+      const r2 = range * range;
+      let best = null;
+      let bestD = Infinity;
+      for (let i = 0; i < list.length; i++) {
+        const a = list[i];
+        if (!a.alive || a.kind !== 'carnivore') continue;
+        const d2 = U.dist2(o.x, o.y, a.x, a.y);
+        if (d2 < r2 && d2 < bestD) { bestD = d2; best = a; }
+      }
+      return best;
+    }
+
+    nearestPrey(o) {
+      /* 掠食者的獵物搜尋範圍比草食動物找植物更遠：獵物會移動、會躲，
+         而且草食族群常常聚成一片，範圍太窄的獵食者只會在空地餓死。 */
+      const range = o.vision * 2.2;
+      const list = this.animalGrid.query(o.x, o.y, range, this._q3);
+      const r2 = range * range;
+      let best = null;
+      let bestD = Infinity;
+      for (let i = 0; i < list.length; i++) {
+        const a = list[i];
+        if (!a.alive || a.kind !== 'herbivore') continue;
+        const d2 = U.dist2(o.x, o.y, a.x, a.y);
+        if (d2 < r2 && d2 < bestD) { bestD = d2; best = a; }
+      }
+      return best;
+    }
+
+    findCarcass(o, range) {
+      const list = this.carcassGrid.query(o.x, o.y, range, this._q4);
+      const r2 = range * range;
+      let best = null;
+      let bestD = Infinity;
+      for (let i = 0; i < list.length; i++) {
+        const k = list[i];
+        if (k.gone || k.biomass <= 0.02) continue;
+        const d2 = U.dist2(o.x, o.y, k.x, k.y);
+        if (d2 < r2 && d2 < bestD) { bestD = d2; best = k; }
+      }
+      return best;
+    }
+
+    findMate(o) {
+      /* 交配搜尋範圍比視野更遠（叫聲／氣味），避免族群稀疏時找不到配偶 */
+      const range = o.vision * (o.kind === 'carnivore' ? 5 : 3.2);
+      const list = this.animalGrid.query(o.x, o.y, range, this._q5);
+      const r2 = range * range;
+      let best = null;
+      let bestD = Infinity;
+      for (let i = 0; i < list.length; i++) {
+        const a = list[i];
+        if (!a.alive || a === o) continue;
+        if (a.speciesId !== o.speciesId) continue;
+        if (a.sex === o.sex) continue;
+        if (a.reproCd > 0) continue;
+        if (a.age < a.adultAge) continue;
+        if (a.energy < a.maxEnergy * 0.50) continue;
+        const d2 = U.dist2(o.x, o.y, a.x, a.y);
+        if (d2 >= r2 || d2 >= bestD) continue;
+        /* 隔著山脈或水域的配偶走不到：不列入，避免個體把整個繁殖期
+           花在撞牆上（這同時也讓地理隔離真正造成基因交流中斷）。 */
+        if (!this.reachable(o.x, o.y, a.x, a.y)) continue;
+        bestD = d2;
+        best = a;
+      }
+      return best;
+    }
+
+    /* 相親對象：只要求同物種、異性、成年、走得到——不管對方是不是正處於
+       繁殖期。族群稀疏時，如果堅持「對方剛好也在繁殖期」才會被選中，
+       兩隻個體會一再錯過彼此：實測 70% 的繁殖嘗試都停在「找不到配偶」，
+       族群於是從 110 隻一路滑到 0。先讓牠們靠在一起，時機到了自然會繁殖。 */
+    findMateCandidate(o) {
+      /* 掠食者通常只有個位數到十幾隻，散在整張地圖上；用草食動物的搜尋範圍
+         （視野 ×6，約 366 單位）牠們幾乎永遠不會出現在彼此的範圍內，
+         於是「掠食者不會繁殖」——死亡全靠遷入補人。
+         掠食者的嗅覺範圍放大到視野 ×8（約 500 單位）。 */
+      const range = o.vision * (o.kind === 'carnivore' ? 8 : 6);
+      const list = this.animalGrid.query(o.x, o.y, range, this._q5);
+      const r2 = range * range;
+      let best = null;
+      let bestD = Infinity;
+      for (let i = 0; i < list.length; i++) {
+        const a = list[i];
+        if (!a.alive || a === o) continue;
+        if (a.speciesId !== o.speciesId) continue;
+        if (a.sex === o.sex) continue;
+        if (a.age < a.adultAge) continue;
+        const d2 = U.dist2(o.x, o.y, a.x, a.y);
+        if (d2 >= r2 || d2 >= bestD) continue;
+        if (!this.reachable(o.x, o.y, a.x, a.y)) continue;
+        bestD = d2;
+        best = a;
+      }
+      return best;
+    }
+
+    /* 兩點之間是否有可通行的直線（用於判斷能否抵達）。
+       這裡判斷的是「有沒有夠厚的一道障礙」，不是「路徑上是否有任何一格水」：
+       若要求整條線每一格都可通行，由於世界有水域與山地（約四分之一），
+       隨機兩隻動物之間只有極少數配對能通過，交配機會幾乎歸零。
+       改成：連續 4 個取樣點（約 50 單位以上的實體障壁）都不可通行才算隔絕。 */
+    reachable(ax, ay, bx, by) {
+      const steps = 16;
+      let run = 0;
+      for (let i = 1; i < steps; i++) {
+        const t = i / steps;
+        const ok = this.env.passable(ax + (bx - ax) * t, ay + (by - ay) * t);
+        if (ok) {
+          run = 0;
+        } else {
+          run++;
+          if (run >= 4) return false;
+        }
+      }
+      return true;
+    }
+
+    findWater(o, range) {
+      return this.env.nearestWater(o.x, o.y, range || 300);
+    }
+
+    /* 最近的「有植被」區域中心（以低解析度密度圖搜尋）。
+       找不到食物時用來決定往哪個方向遷移。 */
+    greenestNear(x, y) {
+      const dens = this.density;
+      if (!dens) return null;
+      const dc = this.densityCols;
+      const dr = this.densityRows;
+      let cx = (x / this.W * dc) | 0;
+      let cy = (y / this.H * dr) | 0;
+      if (cx < 0) cx = 0; else if (cx >= dc) cx = dc - 1;
+      if (cy < 0) cy = 0; else if (cy >= dr) cy = dr - 1;
+
+      const maxR = Math.max(dc, dr);
+      for (let r = 1; r <= maxR; r++) {
+        let best = null;
+        let bestD = Infinity;
+        for (let dy = -r; dy <= r; dy++) {
+          for (let dx = -r; dx <= r; dx++) {
+            if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
+            const nx = cx + dx;
+            const ny = cy + dy;
+            if (nx < 0 || ny < 0 || nx >= dc || ny >= dr) continue;
+            if (dens[ny * dc + nx] < 0.35) continue;
+            const wx = (nx + 0.5) * (this.W / dc);
+            const wy = (ny + 0.5) * (this.H / dr);
+            const d = U.dist2(x, y, wx, wy);
+            if (d < bestD) { bestD = d; best = { x: wx, y: wy }; }
+          }
+        }
+        if (best) return best;
+      }
+      return null;
+    }
+
+    /* ---------- 繁殖 ---------- */
+
+    reproduce(mother, father, seasonState) {
+      const kind = mother.kind;
+      const bornNow = this._born[kind] || 0;
+      if ((this.pop[kind] || 0) + bornNow >= this.caps[kind]) return null;
+      if (!mother.alive || !father.alive) return null;
+
+      const g = mother.genes;
+      const g2 = father.genes;
+      const reproGene = (g.reproduction + g2.reproduction) * 0.5;
+      const seasonRepro = seasonState ? seasonState.repro : 1;
+      /* 密度制約：族群接近上限時繁殖率下降（資源競爭），避免爆量後崩盤 */
+      const capNow = this.caps[kind] || 200;
+      const crowding = U.clamp01(1 - (this.pop[kind] || 0) / capNow);
+      /* 繁殖成功率：找到配偶、能量足夠就多半會成功。真正的上限是
+         「族群接近容量時的資源競爭」（crowding），而不是一次次的擲骰子。 */
+      let chance = (0.55 + reproGene * 0.40) * seasonRepro * (0.14 + 0.86 * crowding);
+      chance = U.clamp(chance, 0.05, 0.95);
+
+      /* 繁殖後的冷卻：實測 552 天只有 362 次產子、死亡約 444 次，
+         每隻成年雌性的生殖間隔太長，族群只能勉強持平然後被事件打斷。
+         縮短冷卻（約 5–11 天）讓出生率略高於死亡率，族群才能自行回升。 */
+      mother.reproCd = 5 + (1 - reproGene) * 6;
+      father.reproCd = 4 + (1 - reproGene) * 4;
+
+      if (this.rng.next() > chance) {
+        mother.reproCd *= 0.35;
+        father.reproCd *= 0.35;
+        return null;
+      }
+
+      const childGenome = Genome.inheritGenome(this.rng, kind, mother, father, {
+        mutationRate: this.effectiveMutationRate(),
+        mutationStrength: this.cfg.mutationStrength
+      });
+
+      /* 產子數：繁殖基因越高越容易一次生兩隻。
+         一隻一隻生的話，出生率只勉強追平死亡率（實測 5,459 出生 / 6,386 死亡），
+         族群只能靠遷入維持。 */
+      const kids = (this.rng.next() < 0.30 + reproGene * 0.45) ? 2 : 1;
+      let last = null;
+      for (let k = 0; k < kids; k++) {
+        const pt = this.nearbyFreeSpot(mother.x, mother.y, 26);
+        if (!pt) break;
+        const child = Organism.createAnimal(this, {
+          kind: kind,
+          speciesId: mother.speciesId,
+          genes: childGenome.genes,
+          alleles: childGenome.alleles,
+          mutations: childGenome.mutations,
+          generation: Math.max(mother.generation, father.generation) + 1,
+          x: pt.x, y: pt.y,
+          age: 0,
+          energy: 0.78,
+          hydration: 0.9,
+          motherId: mother.id,
+          fatherId: father.id,
+          sex: this.rng.next() < 0.5 ? 'F' : 'M'
+        });
+        this.animals.push(child);
+        if (child.generation > this.generation) this.generation = child.generation;
+        this._born[kind] = (this._born[kind] || 0) + 1;
+        last = child;
+      }
+
+      mother.energy = Math.max(1, mother.energy - mother.maxEnergy * 0.18);
+      father.energy = Math.max(1, father.energy - father.maxEnergy * 0.10);
+      if (last) {
+        this.stats.noteBirth(kind);
+        this.reproStat.success++;
+      }
+      return last;
+    }
+
+    asexualSplit(parent) {
+      if ((this.pop[parent.kind] || 0) + (this._born[parent.kind] || 0) >= this.caps[parent.kind]) return null;
+      const childGenome = Genome.inheritGenome(this.rng, parent.kind, parent, parent, {
+        mutationRate: this.effectiveMutationRate(),
+        mutationStrength: this.cfg.mutationStrength
+      });
+      const pt = this.nearbyFreeSpot(parent.x, parent.y, 18);
+      if (!pt) return null;
+      const child = Organism.createAnimal(this, {
+        kind: parent.kind,
+        speciesId: parent.speciesId,
+        genes: childGenome.genes,
+        alleles: childGenome.alleles,
+        mutations: childGenome.mutations,
+        generation: parent.generation + 1,
+        x: pt.x, y: pt.y,
+        age: 0,
+        energy: 0.6,
+        hydration: 0.9,
+        motherId: parent.id,
+        fatherId: parent.id,
+        sex: this.rng.next() < 0.5 ? 'F' : 'M'
+      });
+      this.animals.push(child);
+      parent.energy *= 0.55;
+      if (child.generation > this.generation) this.generation = child.generation;
+      this._born[parent.kind] = (this._born[parent.kind] || 0) + 1;
+      this.stats.noteBirth(parent.kind);
+      return child;
+    }
+
+    seedPlant(parent) {
+      /* 用實際陣列長度檢查上限，避免同一輪播種超過容量 */
+      if (this.plants.length + this._newPlants.length >= this.caps.plant) return null;
+      const pt = this.nearbyFreeSpot(parent.x, parent.y, 40, true);
+      if (!pt) return null;
+      const childGenome = Genome.inheritGenome(this.rng, 'plant', parent, parent, {
+        /* 植物是自花授粉／無性生殖，突變率略高，讓生產者也有足夠的遺傳變異 */
+        mutationRate: this.effectiveMutationRate() * 1.5,
+        mutationStrength: this.cfg.mutationStrength
+      });
+      const p = Organism.createPlant(this, {
+        speciesId: parent.speciesId,
+        genes: childGenome.genes,
+        alleles: childGenome.alleles,
+        mutations: childGenome.mutations,
+        generation: parent.generation + 1,
+        x: pt.x, y: pt.y,
+        age: 0,
+        biomass: 0.14
+      });
+      this._newPlants.push(p);
+      this.stats.noteBirth('plant');
+      return p;
+    }
+
+    nearbyFreeSpot(x, y, radius, plantable) {
+      const env = this.env;
+      for (let i = 0; i < 14; i++) {
+        const a = this.rng.next() * Math.PI * 2;
+        const r = radius * (0.35 + this.rng.next() * 0.65);
+        const nx = U.clamp(x + Math.cos(a) * r, 4, env.W - 4);
+        const ny = U.clamp(y + Math.sin(a) * r, 4, env.H - 4);
+        const ok = plantable ? env.plantable(nx, ny) : env.passable(nx, ny);
+        if (ok) return { x: nx, y: ny };
+      }
+      return null;
+    }
+
+    /* ---------- 死亡 ---------- */
+
+    kill(o, cause) {
+      if (!o.alive) return;
+      o.alive = false;
+      o.deathCause = cause;
+      o.deathDay = this.day;
+
+      if (o.kind === 'plant') {
+        this.env.addFert(o.x, o.y, o.biomass * 0.30 + 0.02);
+        this.stats.noteDeath('plant');
+        return;
+      }
+
+      if (o.kind === 'decomposer') {
+        this.env.addFert(o.x, o.y, 0.05);
+        this.stats.noteDeath(o.kind);
+        return;
+      }
+
+      /* 只有動物才計入「動物死因」表。植物的死亡（被啃食、衰老）數量級
+         完全不同，混進來會讓那張表完全誤導人（實測 衰老 90,131 幾乎全是植物）。 */
+      this.deaths[cause] = (this.deaths[cause] || 0) + 1;
+
+      /* 動物屍體 → 分解者的食物 → 土壤養分 */
+      const sizeGene = o.genes.size !== undefined ? o.genes.size : 0.5;
+      const bio = 0.22 + sizeGene * 0.85 + (o.energy / Math.max(1, o.maxEnergy)) * 0.35;
+      this.carcasses.push({
+        x: o.x, y: o.y,
+        biomass: bio,
+        gone: false,
+        age: 0,
+        hue: o.spHue
+      });
+      if (this.carcasses.length > 170) {
+        const oldest = this.carcasses.shift();
+        if (oldest && !oldest.gone) {
+          oldest.gone = true;
+          this.env.addFert(oldest.x, oldest.y, oldest.biomass * 0.3);
+        }
+      }
+      this.stats.noteDeath(o.kind);
+    }
+
+    updateCarcasses(dt) {
+      for (let i = this.carcasses.length - 1; i >= 0; i--) {
+        const k = this.carcasses[i];
+        if (k.gone) { this.carcasses.splice(i, 1); continue; }
+        k.age += dt;
+        k.biomass -= (0.012 + k.biomass * 0.006) * dt;
+        if (k.biomass <= 0.02) {
+          k.gone = true;
+          this.env.addFert(k.x, k.y, 0.045);
+        }
+      }
+    }
+
+    /* ---------- 推進 ---------- */
+
+    step(dt) {
+      this.day += dt;
+      this._born.plant = 0;
+      this._born.herbivore = 0;
+      this._born.carnivore = 0;
+      this._born.decomposer = 0;
+      const s = this.season.at(this.day);
+      this.seasonState = s;
+
+      this.events.update(dt, this);
+      const em = this.events.mods;
+
+      this.envState = {
+        temperature: U.clamp01(s.temp + em.temp),
+        rain: U.clamp01(s.rain + em.rain),
+        light: s.light,
+        growth: Math.max(0.04, s.growth + em.growth),
+        repro: Math.max(0.06, s.repro + em.repro),
+        evap: em.evap
+      };
+
+      /* 環境壓力（0–1）：離舒適溫度越遠、越乾旱，壓力越大。
+         壓力會同時提高代謝負擔與突變率（見 effectiveMutationRate）。 */
+      const tempDev = Math.abs(this.envState.temperature - 0.55) / 0.45;
+      const dry = Math.max(0, 1 - this.envState.rain);
+      this.stressLevel = U.clamp01(tempDev * 0.7 + dry * 0.45);
+
+      this.env.update(dt, this.envState);
+      this.buildGrids();
+
+      const plants = this.plants;
+      for (let i = 0; i < plants.length; i++) {
+        const p = plants[i];
+        if (p.alive) Behavior.updatePlant(this, p, dt);
+      }
+      if (this._newPlants.length) {
+        for (let i = 0; i < this._newPlants.length; i++) plants.push(this._newPlants[i]);
+        this._newPlants.length = 0;
+      }
+
+      const animals = this.animals;
+      const n = animals.length;
+      for (let i = 0; i < n; i++) {
+        const a = animals[i];
+        if (a.alive) Behavior.updateAnimal(this, a, dt);
+      }
+
+      this.updateCarcasses(dt);
+      this.compact();
+      this.updatePop();
+      this.seedBank(dt);
+      this.immigration(dt);
+      this.checkSpeciation();
+      this.updateSpeciesStats();
+      this.stats.sample(this, false);
+    }
+
+    /* 實際使用的突變率：基礎值 ×（壓力誘發加成）。
+       面板上顯示的滑桿是「基礎突變率」，這裡再加上環境壓力的倍率。 */
+    effectiveMutationRate() {
+      const base = this.cfg.mutationRate || 0;
+      if (this.cfg.stressMutation === false) return base;
+      const stress = this.stressLevel || 0;
+      return base * (1 + 1.8 * stress);
+    }
+
+    /* 遷入：某類動物完全消失後，邊界偶爾會有新的族群遷入，
+       形成一條新的血脈（舊物種的滅絕紀錄仍然保留）。 */
+    immigration(dt) {
+      const kinds = ['herbivore', 'carnivore', 'decomposer'];
+      for (let i = 0; i < kinds.length; i++) {
+        const kind = kinds[i];
+        if (this.pop[kind] >= 4) continue;
+        if (this.day - (this.lastImmigration[kind] || -1e9) < 90) continue;
+        /* 完全歸零時提高遷入機率，避免使用者只看到一片空白的草原 */
+        const chance = this.pop[kind] === 0 ? 0.30 : 0.10;
+        if (this.rng.next() > chance * dt) continue;
+        this.lastImmigration[kind] = this.day;
+
+        const g = Genome.randomGenome(this.rng, kind, 0.085);
+        const sp = this.species.create({
+          kind: kind,
+          genome: g.genes,
+          refGenome: g.genes,
+          day: this.day,
+          generation: this.generation,
+          tag: '遷入'
+        });
+
+        /* 遷入的族群必須落在同一小塊區域（半徑 50）。舊版把 5–8 隻
+           隨機撒在整張地圖上，牠們永遠遇不到彼此，於是「遷入 → 滅絕 →
+           再遷入」無限循環，族群永遠回不來。 */
+        const n = 9 + this.rng.int(5);
+        const spots = this.clusterSpots(n, 50, kind !== 'decomposer');
+        for (let k = 0; k < n; k++) {
+          const pt = spots[k];
+          const cg = Genome.randomGenome(this.rng, kind, 0.06);
+          const fresh = Organism.createAnimal(this, {
+            kind: kind,
+            speciesId: sp.id,
+            genes: cg.genes,
+            alleles: cg.alleles,
+            mutations: [],
+            generation: 0,
+            x: pt.x, y: pt.y,
+            age: 0,
+            energy: 0.85,
+            hydration: 0.95
+          });
+          /* 這批個體來自同一群，彼此的基因差異要小：
+             直接沿用群體的基因（個體差異靠突變慢慢產生） */
+          this.animals.push(fresh);
+        }
+        this.updatePop();
+        this.addJournal('event',
+          '「' + sp.name + '」從世界邊界遷入，取代了消失的' + KIND_LABEL[kind], this.day);
+      }
+    }
+
+    /* 土壤種子庫：生產者數量過低時，少量種子萌發，
+       避免生態系因單一災難完全歸零（也讓植物能重新佔領裸地）。 */
+    seedBank(dt) {
+      if (this.pop.plant >= 80) return;
+      if (this.plants.length + this._newPlants.length >= this.caps.plant) return;
+      if (this.rng.next() > 0.32 * dt) return;
+      const pt = this.randomLandPoint(true);
+      if (!pt) return;
+
+      const living = this.plants;
+      if (living.length) {
+        const donor = living[this.rng.int(living.length)];
+        const g = Genome.inheritGenome(this.rng, 'plant', donor, donor, {
+          mutationRate: this.effectiveMutationRate(),
+          mutationStrength: this.cfg.mutationStrength
+        });
+        this._newPlants.push(Organism.createPlant(this, {
+          speciesId: donor.speciesId,
+          genes: g.genes,
+          alleles: g.alleles,
+          mutations: g.mutations,
+          generation: donor.generation + 1,
+          x: pt.x, y: pt.y,
+          age: 0,
+          biomass: 0.2
+        }));
+        this.stats.noteBirth('plant');
+        return;
+      }
+
+      const sp = this.species.get(this.founders.plant.id);
+      if (!sp) return;
+      if (sp.extinctDay) {
+        sp.extinctDay = 0;
+        sp.originDay = this.day;
+        sp.peakPop = 0;
+        this.addJournal('event', '土壤種子庫萌發，植物重新出現', this.day);
+      }
+      const g = Genome.randomGenome(this.rng, 'plant', this.cfg.founderSpread);
+      this._newPlants.push(Organism.createPlant(this, {
+        speciesId: sp.id,
+        genes: g.genes,
+        alleles: g.alleles,
+        mutations: [],
+        generation: 0,
+        x: pt.x, y: pt.y,
+        age: 0,
+        biomass: 0.24
+      }));
+      this.stats.noteBirth('plant');
+    }
+
+    compact() {
+      let w = 0;
+      const plants = this.plants;
+      for (let i = 0; i < plants.length; i++) {
+        if (plants[i].alive) plants[w++] = plants[i];
+      }
+      plants.length = w;
+
+      w = 0;
+      const animals = this.animals;
+      for (let i = 0; i < animals.length; i++) {
+        if (animals[i].alive) animals[w++] = animals[i];
+      }
+      animals.length = w;
+    }
+
+    updatePop() {
+      let plant = 0;
+      for (let i = 0; i < this.plants.length; i++) if (this.plants[i].alive) plant++;
+      this.pop.plant = plant;
+      const p = { herbivore: 0, carnivore: 0, decomposer: 0 };
+      for (let i = 0; i < this.animals.length; i++) {
+        const a = this.animals[i];
+        if (a.alive) p[a.kind] = (p[a.kind] || 0) + 1;
+      }
+      this.pop.herbivore = p.herbivore;
+      this.pop.carnivore = p.carnivore;
+      this.pop.decomposer = p.decomposer;
+    }
+
+    /* ---------- 物種與分化 ---------- */
+
+    updateSpeciesStats() {
+      const counts = new Map();
+      /* 每隻個體的基因平均每 6 天重算一次：物種面板顯示的是
+         「現在的族群」而不是創始時的基因快照。 */
+      if (this._lastGeneAvgDay === undefined) this._lastGeneAvgDay = -1e9;
+      const withGenes = (this.day - this._lastGeneAvgDay) >= 6;
+      const sums = withGenes ? new Map() : null;
+
+      const add = (o) => {
+        const id = o.speciesId;
+        counts.set(id, (counts.get(id) || 0) + 1);
+        if (!sums) return;
+        let s = sums.get(id);
+        if (!s) { s = {}; sums.set(id, s); }
+        const g = o.genes;
+        for (const k in g) {
+          const v = g[k];
+          if (typeof v === 'number') s[k] = (s[k] || 0) + v;
+        }
+      };
+
+      for (let i = 0; i < this.animals.length; i++) {
+        const a = this.animals[i];
+        if (a.alive) add(a);
+      }
+      for (let i = 0; i < this.plants.length; i++) {
+        const p = this.plants[i];
+        if (p.alive) add(p);
+      }
+      this.speciesCounts = counts;
+
+      const list = this.species.list;
+      for (let i = 0; i < list.length; i++) {
+        const sp = list[i];
+        const n = counts.get(sp.id) || 0;
+        sp.pop = n;
+        if (n > sp.peakPop) sp.peakPop = n;
+        if (n === 0 && !sp.extinctDay) {
+          if (sp.peakPop > 0 || this.day - sp.originDay > 3) {
+            this.species.markExtinct(sp.id, this.day);
+            this.addJournal('extinct', '「' + sp.name + '」滅絕（生存 ' +
+              Math.round(this.day - sp.originDay) + ' 天）', this.day);
+            this.stats.markExtinct(this.day, sp);
+          }
+        }
+      }
+
+      if (sums && sums.size) {
+        this._lastGeneAvgDay = this.day;
+        const reg = this.species;
+        sums.forEach(function (s, id) {
+          const n = counts.get(id) || 0;
+          if (!n) return;
+          const avg = {};
+          for (const k in s) avg[k] = s[k] / n;
+          reg.updateLive(id, n, avg);
+        });
+      }
+
+      /* 族群健康度診斷（與基因平均同樣每 6 天重算一次） */
+      if (withGenes) {
+        let hN = 0, hE = 0, hA = 0, hR = 0, cE = 0, cN = 0;
+        for (let i = 0; i < this.animals.length; i++) {
+          const a = this.animals[i];
+          if (!a.alive) continue;
+          const frac = a.energy / Math.max(1, a.maxEnergy);
+          if (a.kind === 'herbivore') {
+            hN++;
+            hE += frac;
+            if (a.age >= a.adultAge) {
+              hA++;
+              if (frac >= 0.62 && a.reproCd <= 0) hR++;
+            }
+          } else if (a.kind === 'carnivore') {
+            cN++;
+            cE += frac;
+          }
+        }
+        let massSum = 0;
+        let massN = 0;
+        for (let i = 0; i < this.plants.length; i++) {
+          const p = this.plants[i];
+          if (!p.alive) continue;
+          massSum += p.biomass;
+          massN++;
+        }
+        this.diag = {
+          herb: hN,
+          herbEnergy: hN ? hE / hN : 0,
+          herbAdult: hA,
+          herbReady: hR,
+          carn: cN,
+          carnEnergy: cN ? cE / cN : 0,
+          plantMass: massN ? massSum / massN : 0
+        };
+      }
+    }
+
+    /* 以空間分群 + 基因差異判斷族群是否已分化 */
+    checkSpeciation() {
+      if (this.day < this.nextSpeciationCheck) return;
+      this.nextSpeciationCheck = this.day + 20;
+
+      const bySpecies = new Map();
+      for (let i = 0; i < this.animals.length; i++) {
+        const a = this.animals[i];
+        if (!a.alive) continue;
+        let arr = bySpecies.get(a.speciesId);
+        if (!arr) { arr = []; bySpecies.set(a.speciesId, arr); }
+        arr.push(a);
+      }
+
+      const threshold = this.cfg.speciationThreshold;
+
+      bySpecies.forEach((members, sid) => {
+        /* 要求更大的族群才檢查分化：分化會讓兩群互不交配，等於把育種群
+           切小。族群太小就被切分，結果是每個分支都找不到配偶——
+           實測 8,000 天內產生 156 個「出現即滅絕」的物種，就是這樣來的。 */
+        if (members.length < 60) return;
+        const sp = this.species.get(sid);
+        if (!sp) return;
+        if (this.day - sp.originDay < 200) return;
+        if ((this.speciesCooldown[sid] || 0) > this.day) return;
+
+        const split = this.kmeansSplit(members, 8);
+        if (!split) return;
+
+        const kind = sp.kind;
+        const genesA = [];
+        for (let i = 0; i < split.a.length; i++) genesA.push(split.a[i].genes);
+        const genesB = [];
+        for (let i = 0; i < split.b.length; i++) genesB.push(split.b[i].genes);
+        const avgA = Genome.averageGenes(kind, genesA);
+        const avgB = Genome.averageGenes(kind, genesB);
+        const distance = Genome.genomeDistance(kind, avgA, avgB);
+
+        if (distance < threshold) return;
+
+        const target = split.a.length <= split.b.length
+          ? { members: split.a, genes: avgA }
+          : { members: split.b, genes: avgB };
+        this.speciate(sp, target, distance);
+      });
+    }
+
+    /* 以位置做二分群（k-means，最遠點起始），
+       兩群若空間上相距夠遠且基因已明顯不同，才算分化。
+       若兩群混居、持續有基因交流，基因差異自然上不去。 */
+    kmeansSplit(members, iterations) {
+      const n = members.length;
+      if (n < 60) return null;
+
+      let a = members[0];
+      let bestD = -1;
+      for (let i = 1; i < n; i++) {
+        const d = U.dist2(a.x, a.y, members[i].x, members[i].y);
+        if (d > bestD) { bestD = d; a = members[i]; }
+      }
+      let b = members[0];
+      bestD = -1;
+      for (let i = 0; i < n; i++) {
+        const d = U.dist2(a.x, a.y, members[i].x, members[i].y);
+        if (d > bestD) { bestD = d; b = members[i]; }
+      }
+      if (bestD < 90 * 90) return null;
+
+      let ax = a.x, ay = a.y, bx = b.x, by = b.y;
+      let ca = null;
+      let cb = null;
+
+      for (let it = 0; it < (iterations || 8); it++) {
+        ca = [];
+        cb = [];
+        let sax = 0, say = 0, sbx = 0, sby = 0;
+        for (let i = 0; i < n; i++) {
+          const m = members[i];
+          const da = U.dist2(m.x, m.y, ax, ay);
+          const db = U.dist2(m.x, m.y, bx, by);
+          if (da <= db) { ca.push(m); sax += m.x; say += m.y; }
+          else { cb.push(m); sbx += m.x; sby += m.y; }
+        }
+        if (!ca.length || !cb.length) return null;
+        ax = sax / ca.length;
+        ay = say / ca.length;
+        bx = sbx / cb.length;
+        by = sby / cb.length;
+      }
+
+      if (ca.length < 20 || cb.length < 20) return null;
+      if (U.dist2(ax, ay, bx, by) < 100 * 100) return null;
+
+      return { a: ca, b: cb };
+    }
+
+    speciate(parentSpecies, targetCluster, distance) {
+      const genes = [];
+      for (let i = 0; i < targetCluster.members.length; i++) genes.push(targetCluster.members[i].genes);
+      const avg = Genome.averageGenes(parentSpecies.kind, genes);
+
+      const sp = this.species.create({
+        kind: parentSpecies.kind,
+        genome: avg,
+        refGenome: parentSpecies.genes,
+        parentId: parentSpecies.id,
+        day: this.day,
+        generation: this.generation,
+        tag: '地理隔離'
+      });
+
+      for (let i = 0; i < targetCluster.members.length; i++) {
+        const m = targetCluster.members[i];
+        m.speciesId = sp.id;
+        /* 顏色跟著新物種走（渲染器以 speciesId 快取顏色） */
+        m.spHue = sp.hue;
+      }
+
+      this.speciesCooldown[parentSpecies.id] = this.day + 400;
+      this.speciesCooldown[sp.id] = this.day + 400;
+
+      this.addJournal('speciation',
+        parentSpecies.name + ' 的一支族群（' + targetCluster.members.length +
+        ' 隻）因地理隔離分化為「' + sp.name +
+        '」（基因差異 ' + U.fmtNum(distance, 3) + '）', this.day);
+      this.stats.markSpeciation(this.day, sp);
+      return sp;
+    }
+
+    /* ---------- 紀錄 ---------- */
+
+    addJournal(type, text, day) {
+      this.journal.push({ type: type, text: text, day: day === undefined ? this.day : day });
+      if (this.journal.length > 220) this.journal.shift();
+    }
+
+    organismById(id) {
+      for (let i = 0; i < this.animals.length; i++) {
+        if (this.animals[i].id === id && this.animals[i].alive) return this.animals[i];
+      }
+      for (let i = 0; i < this.plants.length; i++) {
+        if (this.plants[i].id === id && this.plants[i].alive) return this.plants[i];
+      }
+      return null;
+    }
+
+    findAt(x, y, maxDist) {
+      let best = null;
+      let bestD = maxDist * maxDist;
+      for (let i = 0; i < this.animals.length; i++) {
+        const a = this.animals[i];
+        if (!a.alive) continue;
+        const d2 = U.dist2(x, y, a.x, a.y);
+        if (d2 < bestD) { bestD = d2; best = a; }
+      }
+      for (let i = 0; i < this.plants.length; i++) {
+        const p = this.plants[i];
+        if (!p.alive) continue;
+        const d2 = U.dist2(x, y, p.x, p.y);
+        if (d2 < bestD) { bestD = d2; best = p; }
+      }
+      if (best) return best;
+
+      /* 手指點擊很粗：附近沒有就直接選最近的動物（其次植物），
+         這樣在密集的草叢裡點也一定選得到東西。 */
+      const limit2 = maxDist * 2.2 * maxDist * 2.2;
+      let fallback = null;
+      let fallbackD = limit2;
+      for (let i = 0; i < this.animals.length; i++) {
+        const a = this.animals[i];
+        if (!a.alive) continue;
+        const d2 = U.dist2(x, y, a.x, a.y);
+        if (d2 < fallbackD) { fallbackD = d2; fallback = a; }
+      }
+      if (fallback) return fallback;
+      for (let i = 0; i < this.plants.length; i++) {
+        const p = this.plants[i];
+        if (!p.alive) continue;
+        const d2 = U.dist2(x, y, p.x, p.y);
+        if (d2 < fallbackD) { fallbackD = d2; fallback = p; }
+      }
+      return fallback;
+    }
+  }
+
+  window.WORLD_DEFAULTS = DEFAULTS;
+  window.SpatialGrid = SpatialGrid;
+  window.World = World;
+})();
+</script>
+
+
+<script>
+/* ============================================================
+   12 · 渲染器（Canvas 2D）
+   地形快取在離屏畫布，生物每幀重繪。相機自動縮放至整個世界。
+   ============================================================ */
+(function () {
+  'use strict';
+
+  function hsl2rgb(h, s, l) {
+    h = ((h % 360) + 360) % 360 / 360;
+    s = s / 100;
+    l = l / 100;
+    if (s === 0) {
+      const v = Math.round(l * 255);
+      return [v, v, v];
+    }
+    const q = l < 0.5 ? l * (1 + s) : l + s - l * s;
+    const p = 2 * l - q;
+    const hue = function (t) {
+      if (t < 0) t += 1;
+      if (t > 1) t -= 1;
+      if (t < 1 / 6) return p + (q - p) * 6 * t;
+      if (t < 1 / 2) return q;
+      if (t < 2 / 3) return p + (q - p) * (2 / 3 - t) * 6;
+      return p;
+    };
+    return [
+      Math.round(hue(h + 1 / 3) * 255),
+      Math.round(hue(h) * 255),
+      Math.round(hue(h - 1 / 3) * 255)
+    ];
+  }
+
+  class Renderer {
+    constructor(canvas) {
+      this.canvas = canvas;
+      this.ctx = canvas.getContext('2d');
+      this.dpr = Math.min(2, window.devicePixelRatio || 1);
+      this.cssW = 0;
+      this.cssH = 0;
+      this.scale = 1;
+      this.ox = 0;
+      this.oy = 0;
+      this.world = null;
+      this.terrain = null;
+      this.terrainEnv = null;
+      this.terrainAge = 0;
+      this.sparkle = null;
+      this.hueCache = {};
+      this.resize();
+    }
+
+    resize() {
+      const rect = this.canvas.getBoundingClientRect();
+      const w = Math.max(1, Math.round(rect.width));
+      const h = Math.max(1, Math.round(rect.height));
+      this.dpr = Math.min(2, window.devicePixelRatio || 1);
+      this.cssW = w;
+      this.cssH = h;
+      this.canvas.width = Math.round(w * this.dpr);
+      this.canvas.height = Math.round(h * this.dpr);
+    }
+
+    setWorld(world) {
+      this.world = world;
+      this.terrain = null;
+      this.terrainEnv = null;
+      this.terrainAge = 0;
+      this.sparkle = null;
+      this.hueCache = {};
+    }
+
+    buildTerrain(world) {
+      const env = world.env;
+      const S = 2;
+      const w = env.cols * S;
+      const h = env.rows * S;
+      const cv = document.createElement('canvas');
+      cv.width = w;
+      cv.height = h;
+      const g = cv.getContext('2d');
+      const img = g.createImageData(w, h);
+      const data = img.data;
+
+      for (let cy = 0; cy < env.rows; cy++) {
+        for (let cx = 0; cx < env.cols; cx++) {
+          const i = cy * env.cols + cx;
+          const t = env.type[i];
+          const f = env.fert[i];
+          const wt = env.water[i];
+          let rgb;
+          if (t === 0) {
+            rgb = hsl2rgb(202, 44, 13 + wt * 11);
+          } else if (t === 1) {
+            rgb = hsl2rgb(88 + f * 20, 30, 16 + f * 14);
+          } else if (t === 2) {
+            rgb = hsl2rgb(34, 26, 17 + f * 11);
+          } else if (t === 3) {
+            rgb = hsl2rgb(146, 32, 12 + f * 11);
+          } else {
+            rgb = hsl2rgb(210, 9, 26 + env.elev[i] * 22);
+          }
+          const dry = t !== 0 && wt < 0.25 ? (0.25 - wt) * 60 : 0;
+          const r = Math.min(255, rgb[0] + dry * 0.9);
+          const gg = Math.min(255, rgb[1] + dry * 0.6);
+          const b = Math.min(255, rgb[2]);
+          for (let sy = 0; sy < S; sy++) {
+            for (let sx = 0; sx < S; sx++) {
+              const px = ((cy * S + sy) * w + (cx * S + sx)) * 4;
+              data[px] = r;
+              data[px + 1] = gg;
+              data[px + 2] = b;
+              data[px + 3] = 255;
+            }
+          }
+        }
+      }
+      g.putImageData(img, 0, 0);
+      this.terrain = cv;
+      this.terrainEnv = env;
+      this.terrainAge = 0;
+
+      /* 預先計算水面反光點，避免每幀掃描整張地圖 */
+      const sparkle = [];
+      for (let i = 0; i < env.n; i += 5) {
+        if (env.type[i] !== 0) continue;
+        const c = env.cellCenter(i);
+        sparkle.push(c.x, c.y);
+      }
+      this.sparkle = sparkle;
+    }
+
+    draw(world, selected, opts) {
+      if (!world) return;
+      const ctx = this.ctx;
+      const W = this.cssW;
+      const H = this.cssH;
+
+      ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+      ctx.clearRect(0, 0, W, H);
+      ctx.fillStyle = '#05090c';
+      ctx.fillRect(0, 0, W, H);
+
+      const s = Math.min(W / world.W, H / world.H) * 0.99;
+      const ox = (W - world.W * s) / 2;
+      const oy = (H - world.H * s) / 2;
+      this.scale = s;
+      this.ox = ox;
+      this.oy = oy;
+
+      if (!this.terrain || this.terrainEnv !== world.env) this.buildTerrain(world);
+      this.terrainAge++;
+      if (this.terrainAge > 220) this.buildTerrain(world);
+
+      ctx.save();
+      ctx.translate(ox, oy);
+      ctx.scale(s, s);
+
+      ctx.imageSmoothingEnabled = true;
+      ctx.drawImage(this.terrain, 0, 0, world.W, world.H);
+
+      /* 水域高光 */
+      if (this.sparkle && this.sparkle.length) {
+        ctx.globalAlpha = 0.12;
+        ctx.strokeStyle = '#7fd6ff';
+        ctx.lineWidth = 0.7;
+        ctx.beginPath();
+        for (let i = 0; i < this.sparkle.length; i += 2) {
+          const x = this.sparkle[i];
+          const y = this.sparkle[i + 1];
+          ctx.moveTo(x - 1.6, y);
+          ctx.lineTo(x + 1.6, y);
+        }
+        ctx.stroke();
+        ctx.globalAlpha = 1;
+      }
+
+      /* 屍體 */
+      for (let i = 0; i < world.carcasses.length; i++) {
+        const k = world.carcasses[i];
+        if (k.gone) continue;
+        const r = 1.6 + k.biomass * 1.6;
+        ctx.fillStyle = 'rgba(150,140,125,0.55)';
+        ctx.beginPath();
+        ctx.arc(k.x, k.y, r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      /* 植物：顏色字串快取，避免每幀重建上千個 hsl 字串 */
+      for (let i = 0; i < world.plants.length; i++) {
+        const p = world.plants[i];
+        if (!p.alive) continue;
+        const b = p.biomass;
+        const tier = b < 0.30 ? 0 : (b < 0.62 ? 1 : 2);
+        if (p._tier !== tier) {
+          p._tier = tier;
+          p._col = U.hsl(p.spHue, 58, 34 + tier * 11);
+        }
+        ctx.fillStyle = p._col;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, 1.8 + b * 2.6, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      /* 動物 */
+      const hueCache = this.hueCache;
+      for (let i = 0; i < world.animals.length; i++) {
+        const a = world.animals[i];
+        if (!a.alive) continue;
+        const e = a.energy / Math.max(1, a.maxEnergy);
+        const size = a.genes.size !== undefined ? a.genes.size : 0.5;
+        ctx.globalAlpha = 0.55 + 0.45 * U.clamp01(e);
+
+        let col = hueCache[a.speciesId];
+        if (!col) {
+          col = {
+            herb: U.hsl(a.spHue, 70, 62),
+            carn: U.hsl(a.spHue, 74, 56),
+            dec: U.hsl(a.spHue, 55, 70)
+          };
+          hueCache[a.speciesId] = col;
+        }
+
+        if (a.kind === 'herbivore') {
+          const r = 3.4 + size * 2.6;
+          ctx.fillStyle = col.herb;
+          ctx.beginPath();
+          ctx.arc(a.x, a.y, r, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = 'rgba(255,255,255,0.55)';
+          ctx.beginPath();
+          ctx.arc(a.x + Math.cos(a.dir) * r * 0.45, a.y + Math.sin(a.dir) * r * 0.45, r * 0.28, 0, Math.PI * 2);
+          ctx.fill();
+        } else if (a.kind === 'carnivore') {
+          const r = 4.4 + size * 3.4;
+          ctx.fillStyle = col.carn;
+          ctx.beginPath();
+          ctx.moveTo(a.x + Math.cos(a.dir) * r, a.y + Math.sin(a.dir) * r);
+          ctx.lineTo(a.x + Math.cos(a.dir + 2.4) * r * 0.8, a.y + Math.sin(a.dir + 2.4) * r * 0.8);
+          ctx.lineTo(a.x + Math.cos(a.dir - 2.4) * r * 0.8, a.y + Math.sin(a.dir - 2.4) * r * 0.8);
+          ctx.closePath();
+          ctx.fill();
+        } else {
+          const r = 2.6 + size * 2;
+          ctx.strokeStyle = col.dec;
+          ctx.lineWidth = 1.4;
+          ctx.beginPath();
+          ctx.arc(a.x, a.y, r, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+
+        if (a.state === 'flee' || a.state === 'hunt') {
+          ctx.globalAlpha = 0.5;
+          ctx.strokeStyle = a.state === 'flee' ? '#8fe8ff' : '#ff9a7a';
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.arc(a.x, a.y, 7 + size * 3, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+      }
+      ctx.globalAlpha = 1;
+
+      /* 選取個體 */
+      if (selected && selected.alive) {
+        const pulse = 1 + Math.sin((performance.now() / 260)) * 0.14;
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.arc(selected.x, selected.y, (9 + (selected.genes.size || 0.5) * 5) * pulse, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.strokeStyle = 'rgba(255,255,255,0.35)';
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.arc(selected.x, selected.y, (9 + (selected.genes.size || 0.5) * 5) * pulse, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
+      ctx.restore();
+
+      /* 邊界框 */
+      ctx.strokeStyle = 'rgba(60,90,110,0.45)';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(ox + 0.5, oy + 0.5, world.W * s - 1, world.H * s - 1);
+    }
+
+    toWorld(clientX, clientY) {
+      const rect = this.canvas.getBoundingClientRect();
+      const x = (clientX - rect.left - this.ox) / (this.scale || 1);
+      const y = (clientY - rect.top - this.oy) / (this.scale || 1);
+      return { x: x, y: y };
+    }
+  }
+
+  window.Renderer = Renderer;
+})();
+</script>
+
+<script>
+/* ============================================================
+   13 · 極簡折線圖
+   多序列、自動縮放、支援高解析螢幕
+   ============================================================ */
+(function () {
+  'use strict';
+
+  function fitCanvas(canvas) {
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const rect = canvas.getBoundingClientRect();
+    const w = Math.max(1, Math.round(rect.width));
+    const h = Math.max(1, Math.round(rect.height));
+    if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
+      canvas.width = Math.round(w * dpr);
+      canvas.height = Math.round(h * dpr);
+    }
+    const ctx = canvas.getContext('2d');
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    return { ctx: ctx, w: w, h: h };
+  }
+
+  function drawChart(canvas, series, opts) {
+    if (!canvas) return;
+    const options = opts || {};
+    const f = fitCanvas(canvas);
+    const ctx = f.ctx;
+    const w = f.w;
+    const h = f.h;
+
+    ctx.clearRect(0, 0, w, h);
+    ctx.fillStyle = options.bg || '#0a1218';
+    ctx.fillRect(0, 0, w, h);
+
+    const pad = { l: 2, r: 2, t: 8, b: 8 };
+    const plotW = w - pad.l - pad.r;
+    const plotH = h - pad.t - pad.b;
+
+    let min = options.min !== undefined ? options.min : Infinity;
+    let max = options.max !== undefined ? options.max : -Infinity;
+    let count = 0;
+
+    for (let i = 0; i < series.length; i++) {
+      const data = series[i].data || [];
+      if (data.length > count) count = data.length;
+      for (let j = 0; j < data.length; j++) {
+        const v = data[j];
+        if (!isFinite(v)) continue;
+        if (v < min) min = v;
+        if (v > max) max = v;
+      }
+    }
+
+    if (!isFinite(min) || !isFinite(max)) { min = 0; max = 1; }
+    if (options.zero !== false) min = Math.min(0, min);
+    if (max - min < 1e-6) max = min + 1;
+
+    const range = max - min;
+    const xAt = function (i) {
+      if (count <= 1) return pad.l;
+      return pad.l + (i / (count - 1)) * plotW;
+    };
+    const yAt = function (v) {
+      const t = (v - min) / range;
+      return pad.t + (1 - U.clamp01(t)) * plotH;
+    };
+
+    /* 網格 */
+    ctx.strokeStyle = 'rgba(70,100,120,0.16)';
+    ctx.lineWidth = 1;
+    for (let g = 0; g <= 3; g++) {
+      const y = pad.t + (g / 3) * plotH;
+      ctx.beginPath();
+      ctx.moveTo(pad.l, y);
+      ctx.lineTo(pad.l + plotW, y);
+      ctx.stroke();
+    }
+
+    for (let s = 0; s < series.length; s++) {
+      const ser = series[s];
+      const data = ser.data || [];
+      if (!data.length) continue;
+
+      if (ser.fill) {
+        ctx.beginPath();
+        ctx.moveTo(xAt(0), yAt(data[0]));
+        for (let i = 1; i < data.length; i++) ctx.lineTo(xAt(i), yAt(data[i]));
+        ctx.lineTo(xAt(data.length - 1), pad.t + plotH);
+        ctx.lineTo(xAt(0), pad.t + plotH);
+        ctx.closePath();
+        ctx.fillStyle = ser.fill;
+        ctx.fill();
+      }
+
+      ctx.beginPath();
+      ctx.strokeStyle = ser.color || '#35d39a';
+      ctx.lineWidth = ser.width || 1.6;
+      ctx.lineJoin = 'round';
+      for (let i = 0; i < data.length; i++) {
+        const x = xAt(i);
+        const y = yAt(data[i]);
+        if (i === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+    }
+
+    /* 最後一點標記 */
+    for (let s = 0; s < series.length; s++) {
+      const ser = series[s];
+      const data = ser.data || [];
+      if (!data.length) continue;
+      const v = data[data.length - 1];
+      ctx.fillStyle = ser.color || '#35d39a';
+      ctx.beginPath();
+      ctx.arc(xAt(data.length - 1), yAt(v), 2.2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  window.drawChart = drawChart;
+})();
+</script>
+
+
+<script>
+/* ============================================================
+   14 · 介面層
+   HUD、五個面板、生物檢視器、控制列。
+   面板以事件委派處理點擊，動態區塊單獨更新以免打斷操作。
+   ============================================================ */
+(function () {
+  'use strict';
+
+  const SPEEDS = [1, 2, 5, 10, 50, 100];
+
+  const KIND_EMOJI = { plant: '🌱', herbivore: '🐇', carnivore: '🦊', decomposer: '🍄' };
+
+  const STATE_LABEL = {
+    idle: '待機', rest: '休息', flee: '逃跑', graze: '進食', forage: '覓食',
+    drink: '飲水', mate: '求偶', hunt: '追捕', eat: '進食', scavenge: '尋腐',
+    decompose: '分解', patrol: '巡邏', wander: '遊走', grow: '生長', migrate: '遷移'
+  };
+
+  const DEATH_LABEL = {
+    age: '衰老', starvation: '飢餓', dehydration: '缺水', predation: '被捕食',
+    temperature: '溫度', disease: '疾病', fire: '火災', eaten: '被啃食'
+  };
+
+  function $(id) { return document.getElementById(id); }
+
+  class UI {
+    constructor(app) {
+      this.app = app;
+      this.tab = '';
+      this.sheetOpen = false;
+      this.geneKind = 'herbivore';
+      this.geneKey = 'speed';
+      this.lastHud = 0;
+      this.lastInsp = 0;
+      this.lastPanel = 0;
+      this.hintHidden = false;
+
+      this.settings = {
+        seed: app.world.cfg.seed,
+        mutationRate: app.world.cfg.mutationRate,
+        mutationStrength: app.world.cfg.mutationStrength,
+        speciationThreshold: app.world.cfg.speciationThreshold,
+        events: app.world.cfg.events,
+        stressMutation: app.world.cfg.stressMutation !== false
+      };
+
+      this.buildHud();
+      this.buildSpeedButtons();
+      this.bind();
+      this.updateHud(true);
+    }
+
+    /* ---------- 建構 ---------- */
+
+    buildHud() {
+      const hud = $('hud');
+      const items = [
+        { k: 'plant', icon: '🌱' },
+        { k: 'herb', icon: '🐇' },
+        { k: 'carn', icon: '🦊' },
+        { k: 'dec', icon: '🍄' },
+        { k: 'species', icon: '🌳' },
+        { k: 'extinct', icon: '💀' }
+      ];
+      let html = '';
+      for (let i = 0; i < items.length; i++) {
+        html += '<div class="chip">' + items[i].icon +
+          ' <b id="hud-' + items[i].k + '">0</b></div>';
+      }
+      hud.innerHTML = html;
+    }
+
+    buildSpeedButtons() {
+      const wrap = $('speeds');
+      let html = '';
+      for (let i = 0; i < SPEEDS.length; i++) {
+        html += '<button class="btn speed" data-speed="' + SPEEDS[i] + '">' + SPEEDS[i] + '×</button>';
+      }
+      wrap.innerHTML = html;
+      this.syncSpeed();
+    }
+
+    syncSpeed() {
+      const btns = document.querySelectorAll('.speed');
+      for (let i = 0; i < btns.length; i++) {
+        btns[i].classList.toggle('active', Number(btns[i].dataset.speed) === this.app.speed);
+      }
+    }
+
+    bind() {
+      const self = this;
+
+      $('btnPlay').addEventListener('click', function () { self.app.toggle(); });
+      $('btnStep').addEventListener('click', function () { self.app.stepOnce(); });
+      $('btnReset').addEventListener('click', function () { self.app.reset(); });
+
+      $('speeds').addEventListener('click', function (e) {
+        const b = e.target.closest('[data-speed]');
+        if (!b) return;
+        self.app.setSpeed(Number(b.dataset.speed));
+        self.syncSpeed();
+      });
+
+      $('tabs').addEventListener('click', function (e) {
+        const b = e.target.closest('[data-tab]');
+        if (!b) return;
+        self.openTab(b.dataset.tab);
+      });
+
+      $('sheetGrip').addEventListener('click', function () { self.closeSheet(); });
+
+      $('panelBody').addEventListener('click', function (e) {
+        const b = e.target.closest('[data-act]');
+        if (!b) return;
+        self.action(b.dataset.act, b);
+      });
+
+      $('panelBody').addEventListener('input', function (e) {
+        const t = e.target;
+        if (!t || !t.dataset || !t.dataset.setting) return;
+        self.applySetting(t.dataset.setting, Number(t.value));
+      });
+
+      $('inspector').addEventListener('click', function (e) {
+        if (e.target.closest('[data-act="closeInsp"]')) self.clearSelection();
+      });
+
+      const canvas = $('world');
+      let downX = 0;
+      let downY = 0;
+      let downT = 0;
+      let handled = 0;
+
+      const handle = function (clientX, clientY) {
+        const now = Date.now();
+        if (now - handled < 350) return;
+        handled = now;
+        self.pickAt(clientX, clientY);
+      };
+
+      canvas.addEventListener('pointerdown', function (e) {
+        downX = e.clientX;
+        downY = e.clientY;
+        downT = Date.now();
+      });
+
+      canvas.addEventListener('pointerup', function (e) {
+        /* downT 為 0 代表沒有收到 pointerdown（某些環境只派送 pointerup），
+           這種情況直接用放開的位置做命中判定。 */
+        if (downT) {
+          if (Date.now() - downT > 900) return;
+          if (U.dist(downX, downY, e.clientX, e.clientY) > 22) return;
+        }
+        handle(e.clientX, e.clientY);
+      });
+
+      /* 觸控與滑鼠的備援：某些環境不會派送 pointer 事件 */
+      canvas.addEventListener('touchend', function (e) {
+        const t = (e.changedTouches && e.changedTouches[0]);
+        if (!t) return;
+        handle(t.clientX, t.clientY);
+      }, { passive: true });
+
+      canvas.addEventListener('click', function (e) {
+        handle(e.clientX, e.clientY);
+      });
+    }
+
+    pickAt(clientX, clientY) {
+      const renderer = this.app.renderer;
+      const world = this.app.world;
+      const p = renderer.toWorld(clientX, clientY);
+      /* 允許的點擊半徑換算成世界座標（手指比滑鼠粗） */
+      const tol = 26 / Math.max(0.15, renderer.scale || 1);
+      const hit = world.findAt(p.x, p.y, tol);
+      if (hit) {
+        this.app.selected = hit;
+        this.selectOrganism(hit);
+      } else {
+        this.clearSelection();
+      }
+    }
+
+    /* ---------- 控制 ---------- */
+
+    applySetting(key, value) {
+      const w = this.app.world;
+      if (key === 'mutationRate') {
+        w.cfg.mutationRate = value;
+        this.settings.mutationRate = value;
+      } else if (key === 'mutationStrength') {
+        w.cfg.mutationStrength = value;
+        this.settings.mutationStrength = value;
+      } else if (key === 'speciationThreshold') {
+        w.cfg.speciationThreshold = value;
+        this.settings.speciationThreshold = value;
+      }
+      const out = $('val-' + key);
+      if (out) out.textContent = value.toFixed(3);
+    }
+
+    action(name, btn) {
+      const w = this.app.world;
+      if (name === 'randomSeed') {
+        const s = Math.floor(Math.random() * 999999) + 1;
+        this.settings.seed = s;
+        const input = $('seedInput');
+        if (input) input.value = String(s);
+      } else if (name === 'newWorld') {
+        const input = $('seedInput');
+        let s = parseInt(input ? input.value : '', 10);
+        if (!isFinite(s) || s <= 0) s = Math.floor(Math.random() * 999999) + 1;
+        this.settings.seed = s;
+        if (input) input.value = String(s);
+        this.app.newWorld(s);
+      } else if (name === 'toggleEvents') {
+        this.settings.events = !this.settings.events;
+        w.events.enabled = this.settings.events;
+        w.cfg.events = this.settings.events;
+        if (btn) btn.classList.toggle('active', this.settings.events);
+        if (btn) btn.textContent = this.settings.events ? '🎲 隨機事件：開' : '🎲 隨機事件：關';
+      } else if (name === 'toggleStressMutation') {
+        this.settings.stressMutation = !this.settings.stressMutation;
+        w.cfg.stressMutation = this.settings.stressMutation;
+        if (btn) btn.classList.toggle('active', this.settings.stressMutation);
+        if (btn) btn.textContent = this.settings.stressMutation ? '🧪 壓力誘發突變：開' : '🧪 壓力誘發突變：關';
+      } else if (name === 'geneKind') {
+        this.geneKind = btn.dataset.kind;
+        const keys = Genome.geneKeys(this.geneKind);
+        if (keys.indexOf(this.geneKey) < 0) this.geneKey = keys[0];
+        this.renderGenePanel();
+      } else if (name === 'geneKey') {
+        this.geneKey = btn.dataset.key;
+        this.renderGenePanel();
+      } else if (name === 'closeInsp') {
+        this.clearSelection();
+      }
+    }
+
+    selectOrganism(o) {
+      this.showInspector();
+      this.updateInspector(true);
+      if (!this.hintHidden) {
+        this.hintHidden = true;
+        const h = $('hint');
+        if (h) h.classList.add('gone');
+      }
+    }
+
+    clearSelection() {
+      this.app.selected = null;
+      const box = $('inspector');
+      if (box) box.classList.add('hidden');
+    }
+
+    showInspector() {
+      const box = $('inspector');
+      if (box) box.classList.remove('hidden');
+    }
+
+    /* ---------- 分頁 ---------- */
+
+    openTab(name) {
+      if (this.tab === name && this.sheetOpen) {
+        this.closeSheet();
+        return;
+      }
+      this.tab = name;
+      this.sheetOpen = true;
+      const sheet = $('sheet');
+      sheet.classList.add('open');
+      const tabs = document.querySelectorAll('.tab');
+      for (let i = 0; i < tabs.length; i++) {
+        tabs[i].classList.toggle('active', tabs[i].dataset.tab === name);
+      }
+      const body = $('panelBody');
+      if (body) body.scrollTop = 0;
+      this.renderPanel(true);
+      if (body) body.scrollTop = 0;
+    }
+
+    closeSheet() {
+      this.sheetOpen = false;
+      $('sheet').classList.remove('open');
+      const tabs = document.querySelectorAll('.tab');
+      for (let i = 0; i < tabs.length; i++) tabs[i].classList.remove('active');
+    }
+
+    renderPanel(full) {
+      const body = $('panelBody');
+      const w = this.app.world;
+
+      if (this.tab === 'world') {
+        if (full) body.innerHTML = this.worldPanelHTML(w);
+        this.updateWorldDynamic();
+      } else if (this.tab === 'genes') {
+        if (full) {
+          body.innerHTML =
+            '<div class="panel-head"><h2>🧬 基因與演化</h2>' +
+            '<p class="muted">基因平均值由族群中每個個體的基因實際加權平均而來。' +
+            '右側數值為與第 0 代相比的變化。</p></div>' +
+            '<div class="seg" id="geneKindSeg"></div>' +
+            '<div class="seg wrap" id="geneKeySeg" style="margin-top:7px"></div>' +
+            '<div id="geneBody"></div>';
+          this.renderGeneSelectors();
+        }
+        this.renderGeneBody();
+      } else if (this.tab === 'data') {
+        if (full) {
+          body.innerHTML =
+            '<div class="panel-head"><h2>📊 即時數據</h2>' +
+            '<p class="muted">所有曲線都由模擬結果累積，每 4 天取樣一次。</p></div>' +
+            '<div class="section-title">族群數量</div>' +
+            '<canvas class="chart" id="popChart"></canvas>' +
+            '<div class="chart-legend">' +
+            '<span><i style="background:#4ade80"></i>植物 ÷5</span>' +
+            '<span><i style="background:#f4b73f"></i>草食動物</span>' +
+            '<span><i style="background:#f06a6a"></i>肉食動物</span>' +
+            '<span><i style="background:#a78bfa"></i>分解者</span>' +
+            '</div>' +
+            '<div class="section-title">物種數 / 累積滅絕</div>' +
+            '<canvas class="chart" id="spChart"></canvas>' +
+            '<div class="chart-legend">' +
+            '<span><i style="background:#4fd1c5"></i>現存物種</span>' +
+            '<span><i style="background:#f06a6a"></i>累積滅絕</span>' +
+            '</div>' +
+            '<div class="section-title">平均速度：草食 vs 肉食（共同演化）</div>' +
+            '<canvas class="chart" id="speedChart"></canvas>' +
+            '<div class="chart-legend">' +
+            '<span><i style="background:#f4b73f"></i>草食動物</span>' +
+            '<span><i style="background:#f06a6a"></i>肉食動物</span>' +
+            '</div>' +
+            '<div id="dataBody"></div>';
+        }
+        this.renderDataBody();
+        this.drawCharts();
+      } else if (this.tab === 'species') {
+        if (full) {
+          body.innerHTML =
+            '<div class="panel-head"><h2>🌳 物種</h2>' +
+            '<p class="muted">同一族群若被山地、水域長期隔離，基因差異超過門檻就會分化為新物種。</p></div>' +
+            '<div id="speciesBody"></div>';
+        }
+        this.renderSpeciesBody();
+      } else if (this.tab === 'tree') {
+        if (full) {
+          body.innerHTML =
+            '<div class="panel-head"><h2>🔬 演化樹</h2>' +
+            '<p class="muted">由物種的祖先關係自動生成，紀錄出現與滅絕的時間。</p></div>' +
+            '<div id="treeBody"></div>';
+        }
+        this.renderTreeBody();
+      }
+    }
+
+    /* ---------- 世界面板 ---------- */
+
+    worldPanelHTML(w) {
+      const s = this.settings;
+      return '' +
+        '<div class="panel-head"><h2>🌍 世界設定</h2>' +
+        '<p class="muted">相同 Seed 會重現相同的初始世界與隨機序列。改變設定後按「開始新世界」生效。</p></div>' +
+        '<div class="field"><label>世界種子 Seed</label><div class="row">' +
+        '<input class="input" id="seedInput" inputmode="numeric" value="' + U.escapeHtml(String(s.seed)) + '">' +
+        '<button class="btn small" data-act="randomSeed">🎲</button>' +
+        '<button class="btn small primary" data-act="newWorld">開始新世界</button>' +
+        '</div></div>' +
+        '<div class="slider"><label>突變率 <b id="val-mutationRate">' + s.mutationRate.toFixed(3) + '</b></label>' +
+        '<input type="range" min="0" max="0.12" step="0.005" value="' + s.mutationRate + '" data-setting="mutationRate"></div>' +
+        '<div class="slider"><label>突變強度 <b id="val-mutationStrength">' + s.mutationStrength.toFixed(3) + '</b></label>' +
+        '<input type="range" min="0.005" max="0.15" step="0.005" value="' + s.mutationStrength + '" data-setting="mutationStrength"></div>' +
+        '<div class="slider"><label>物種分化門檻 <b id="val-speciationThreshold">' + s.speciationThreshold.toFixed(3) + '</b></label>' +
+        '<input type="range" min="0.01" max="0.10" step="0.005" value="' + s.speciationThreshold + '" data-setting="speciationThreshold"></div>' +
+        '<div class="row" style="margin:10px 0 4px">' +
+        '<button class="btn small ' + (s.events ? 'active' : '') + '" data-act="toggleEvents">' +
+        (s.events ? '🎲 隨機事件：開' : '🎲 隨機事件：關') + '</button>' +
+        '<button class="btn small ' + (s.stressMutation ? 'active' : '') + '" data-act="toggleStressMutation">' +
+        (s.stressMutation ? '🧪 壓力誘發突變：開' : '🧪 壓力誘發突變：關') + '</button></div>' +
+        '<div class="section-title">環境狀態</div>' +
+        '<div class="grid3" id="envStats"></div>' +
+        '<div class="section-title">族群健康診斷</div>' +
+        '<div class="grid3" id="diagStats"></div>' +
+        '<div class="gen-table" id="diagTable"></div>' +
+        '<div class="section-title">進行中的事件</div>' +
+        '<div id="eventList" class="event-list"></div>' +
+        '<div class="section-title">地形</div>' +
+        '<div class="legend">' +
+        '<span><i style="background:#1f4a63"></i>水域</span>' +
+        '<span><i style="background:#3c5a3a"></i>草地</span>' +
+        '<span><i style="background:#4a3a2a"></i>土地</span>' +
+        '<span><i style="background:#2f5a4a"></i>森林</span>' +
+        '<span><i style="background:#5a6470"></i>山地</span>' +
+        '</div>' +
+        '<div class="section-title">事件與演化日誌</div>' +
+        '<div id="journal" class="journal"></div>';
+    }
+
+    updateWorldDynamic() {
+      const w = this.app.world;
+      const st = w.envState;
+
+      const env = $('envStats');
+      if (env) {
+        const cards = [
+          { k: '溫度', v: U.pct(st.temperature) },
+          { k: '降雨', v: U.pct(st.rain) },
+          { k: '光照', v: U.pct(st.light) },
+          { k: '土壤肥力', v: U.fmtNum(w.env.avgFertility, 2) },
+          { k: '土壤水分', v: U.fmtNum(w.env.avgWater, 2) },
+          { k: '季節', v: w.seasonState.icon + ' ' + w.seasonState.name }
+        ];
+        let html = '';
+        for (let i = 0; i < cards.length; i++) {
+          html += '<div class="kv"><div class="k">' + cards[i].k + '</div><div class="v">' + cards[i].v + '</div></div>';
+        }
+        env.innerHTML = html;
+      }
+
+      const diag = $('diagStats');
+      if (diag) {
+        const d = w.diag || {};
+        const hs = w.huntStat || { attempts: 0, kills: 0 };
+        const killRate = hs.attempts ? (hs.kills / hs.attempts) : 0;
+        const cards = [
+          { k: '🐇 平均能量', v: U.pct(d.herbEnergy || 0) },
+          { k: '🐇 成年 / 可繁殖', v: (d.herbAdult || 0) + ' / ' + (d.herbReady || 0) },
+          { k: '🌱 平均生物量', v: U.fmtNum(d.plantMass || 0, 2) },
+          { k: '🦊 平均能量', v: U.pct(d.carnEnergy || 0) },
+          { k: '🦊 撲擊 / 捕獲', v: U.fmtInt(hs.attempts) + ' / ' + U.fmtInt(hs.kills) },
+          { k: '🦊 捕獲率', v: hs.attempts ? U.pct(killRate) : '—' },
+          { k: '繁殖嘗試', v: U.fmtInt(w.reproStat.attempts) },
+          { k: '成功產子', v: U.fmtInt(w.reproStat.success) }
+        ];
+        let html = '';
+        for (let i = 0; i < cards.length; i++) {
+          html += '<div class="kv"><div class="k">' + cards[i].k + '</div><div class="v">' + cards[i].v + '</div></div>';
+        }
+        diag.innerHTML = html;
+      }
+
+      const dt = $('diagTable');
+      if (dt) {
+        const rs = w.reproStat;
+        const rows = [
+          ['沒有配偶（範圍內無適齡異性）', rs.noMate],
+          ['往相親對象靠近中', rs.courtship],
+          ['冷卻中', rs.blockedCd],
+          ['未成年', rs.blockedAge],
+          ['能量不足（兔 < 62%、狐 < 55%）', rs.blockedEnergy],
+          ['缺水（< 32%）', rs.blockedWater],
+          ['生育力低（老年）', rs.blockedFert]
+        ];
+        let html = '';
+        for (let i = 0; i < rows.length; i++) {
+          html += '<div class="gr"><span>' + rows[i][0] + '</span><b>' + U.fmtInt(rows[i][1]) + '</b></div>';
+        }
+        dt.innerHTML = html;
+      }
+
+      const evBox = $('eventList');
+      if (evBox) {
+        const list = w.events.activeList();
+        if (!list.length) {
+          evBox.innerHTML = '<div class="event-item"><span>目前無事件</span><span class="num">平靜</span></div>';
+        } else {
+          let html = '';
+          for (let i = 0; i < list.length; i++) {
+            const ev = list[i];
+            html += '<div class="event-item"><span>' + ev.icon + ' ' + ev.name +
+              (ev.target ? '（' + KIND_LABEL[ev.target] + '）' : '') +
+              '</span><span class="num">剩 ' + Math.ceil(ev.remaining) + ' 天</span></div>';
+          }
+          evBox.innerHTML = html;
+        }
+      }
+
+      const jb = $('journal');
+      if (jb) {
+        const items = w.journal.slice(-14).reverse();
+        let html = '';
+        for (let i = 0; i < items.length; i++) {
+          const j = items[i];
+          html += '<div class="jitem ' + j.type + '"><span class="when">Day ' +
+            Math.round(j.day) + '</span> ' + U.escapeHtml(j.text) + '</div>';
+        }
+        jb.innerHTML = html || '<div class="jitem">尚無紀錄</div>';
+      }
+    }
+
+    /* ---------- 基因面板 ---------- */
+
+    renderGeneSelectors() {
+      const kinds = ['herbivore', 'carnivore', 'plant', 'decomposer'];
+      let html = '';
+      for (let i = 0; i < kinds.length; i++) {
+        const k = kinds[i];
+        html += '<button class="btn small ' + (this.geneKind === k ? 'active' : '') +
+          '" data-act="geneKind" data-kind="' + k + '">' + KIND_EMOJI[k] + ' ' + KIND_LABEL[k] + '</button>';
+      }
+      const seg = $('geneKindSeg');
+      if (seg) seg.innerHTML = html;
+
+      const keys = Genome.geneKeys(this.geneKind);
+      let khtml = '';
+      for (let i = 0; i < keys.length; i++) {
+        const key = keys[i];
+        khtml += '<button class="btn small ' + (this.geneKey === key ? 'active' : '') +
+          '" data-act="geneKey" data-key="' + key + '">' + Genome.geneLabel(this.geneKind, key) + '</button>';
+      }
+      const kseg = $('geneKeySeg');
+      if (kseg) kseg.innerHTML = khtml;
+    }
+
+    renderGenePanel() {
+      this.renderGeneSelectors();
+      this.renderGeneBody();
+    }
+
+    renderGeneBody() {
+      const box = $('geneBody');
+      if (!box) return;
+      const w = this.app.world;
+      const kind = this.geneKind;
+      const key = this.geneKey;
+      const avg = w.stats.avgGenes(w, kind);
+      const keys = Genome.geneKeys(kind);
+
+      const first = w.stats.geneHistory.length ? w.stats.geneHistory[0][kind] : null;
+      const noPop = avg.count === 0;
+      const avgText = noPop ? '—' : U.fmtNum(avg.genes[key], 3);
+      const diffText = noPop ? '—' : U.fmtSigned(
+        (avg.genes[key] || 0) - (first ? (first[key] || 0) : (avg.genes[key] || 0)), 3);
+
+      let html = '<div class="grid3" style="margin-top:12px">' +
+        '<div class="kv"><div class="k">族群數量</div><div class="v">' + U.fmtInt(avg.count) + '</div></div>' +
+        '<div class="kv"><div class="k">' + Genome.geneLabel(kind, key) + ' 平均</div><div class="v">' +
+        avgText + '</div></div>' +
+        '<div class="kv"><div class="k">與第 0 代差</div><div class="v">' + diffText +
+        '</div></div></div>';
+      if (noPop) {
+        html += '<p class="muted" style="margin-top:8px">' + KIND_LABEL[kind] +
+          ' 目前沒有存活個體，平均值沒有意義（等牠們重新遷入或從種子庫萌發後就會恢復）。</p>';
+      }
+
+      /* 變異程度：個體之間的差異（σ）與個體內部的差異（雜合度） */
+      const sdVal = avg.sd ? (avg.sd[key] || 0) : 0;
+      const hetVal = avg.het ? (avg.het[key] || 0) : 0;
+      html += '<div class="grid3" style="margin-top:7px">' +
+        '<div class="kv"><div class="k">' + Genome.geneLabel(kind, key) + ' 標準差 σ</div>' +
+        '<div class="v">' + (noPop ? '—' : U.fmtNum(sdVal, 3)) + '</div></div>' +
+        '<div class="kv"><div class="k">雜合度（個體內變異）</div><div class="v">' +
+        (noPop ? '—' : U.fmtNum(hetVal, 3)) + '</div></div>' +
+        '<div class="kv"><div class="k">有效突變率</div><div class="v">' +
+        U.fmtNum(w.effectiveMutationRate() * 100, 2) + '%</div></div>' +
+        '</div>';
+
+      html += '<div class="section-title">基因平均（族群實際值）</div><div class="bars">';
+      for (let i = 0; i < keys.length; i++) {
+        const k = keys[i];
+        const v = avg.genes[k] || 0;
+        const base = first ? (first[k] || 0) : v;
+        const d = v - base;
+        const cls = d > 0.004 ? 'mut-up' : (d < -0.004 ? 'mut-down' : '');
+        html += '<div class="bar-row"><div class="name">' + Genome.geneLabel(kind, k) + '</div>' +
+          '<div class="bar-track"><div class="bar-fill" style="width:' + (v * 100).toFixed(1) + '%"></div>' +
+          '<div class="bar-mid"></div></div>' +
+          '<div class="val ' + cls + '">' + v.toFixed(3) + '</div></div>';
+      }
+      html += '</div>';
+
+      /* 基因頻率分佈 */
+      const hist = this.histogram(kind, key);
+      html += '<div class="section-title">基因頻率分佈：' + Genome.geneLabel(kind, key) + '</div>';
+      html += '<div class="hist">';
+      const maxBin = Math.max(1, Math.max.apply(null, hist.bins));
+      const labels = ['0-.2', '.2-.4', '.4-.6', '.6-.8', '.8-1'];
+      for (let i = 0; i < 5; i++) {
+        const hgt = Math.round((hist.bins[i] / maxBin) * 100);
+        html += '<div class="hist-col"><div class="hist-val">' + hist.bins[i] + '</div>' +
+          '<div class="hist-bar-wrap"><div class="hist-bar" style="height:' + hgt + '%"></div></div>' +
+          '<div class="hist-lab">' + labels[i] + '</div></div>';
+      }
+      html += '</div>';
+
+      /* 演化觀察模式 */
+      const series = w.stats.geneByGeneration(kind, key);
+      const delta = w.stats.geneDelta(kind, key, 40);
+      html += '<div class="section-title">演化觀察：' + Genome.geneLabel(kind, key) + ' 隨世代變化</div>';
+      html += '<div class="grid3">' +
+        '<div class="kv"><div class="k">第 0 代平均</div><div class="v">' +
+        (series.length ? series[0].value.toFixed(3) : '—') + '</div></div>' +
+        '<div class="kv"><div class="k">目前族群平均</div><div class="v">' +
+        (avg.genes[key] || 0).toFixed(3) + '</div></div>' +
+        '<div class="kv"><div class="k">近 40 代趨勢</div><div class="v" style="color:' +
+        (delta > 0.004 ? '#35d39a' : (delta < -0.004 ? '#f06a6a' : '#dce8f0')) + '">' +
+        U.fmtSigned(delta, 3) + '</div></div></div>';
+      html += '<canvas class="chart" id="obsChart"></canvas>';
+      html += '<div class="gen-table">';
+      if (!series.length) {
+        html += '<div class="gr"><span>尚無資料</span><span></span></div>';
+      } else {
+        const step = Math.max(1, Math.ceil(series.length / 9));
+        for (let i = 0; i < series.length; i += step) {
+          const s = series[i];
+          html += '<div class="gr"><span>第 ' + s.gen + ' 代（Day ' + Math.round(s.day) + '）</span><b>' +
+            s.value.toFixed(3) + '</b></div>';
+        }
+        const lastS = series[series.length - 1];
+        html += '<div class="gr"><span>第 ' + lastS.gen + ' 代（最新）</span><b>' + lastS.value.toFixed(3) + '</b></div>';
+      }
+      html += '</div>';
+      html += '<p class="muted" style="margin-top:10px">這些數值不是被設定的，而是每一代「存活下來並成功繁殖的個體」基因平均的結果。</p>';
+
+      /* 遺傳變異：σ 是個體之間的差異，雜合度是個體內兩個等位基因的差異。
+         兩條線都往上＝族群的遺傳多樣性在增加；掉到 0 附近＝族群被固定。 */
+      html += '<div class="section-title">遺傳變異：' + Genome.geneLabel(kind, key) + '</div>';
+      html += '<div class="chart-legend">' +
+        '<span><i style="background:#4fd1c5"></i>標準差 σ（個體之間）</span>' +
+        '<span><i style="background:#a78bfa"></i>雜合度（個體內）</span>' +
+        '</div>';
+      html += '<canvas class="chart" id="varChart"></canvas>';
+      html += '<p class="muted" style="margin-top:6px">σ 與雜合度都由實際基因組計算。' +
+        'σ 高＝個體彼此差異大；雜合度高＝每個個體身上還帶著不同的等位基因。</p>';
+
+      box.innerHTML = html;
+
+      const cv = $('obsChart');
+      if (cv && series.length) {
+        drawChart(cv, [{
+          data: series.map(function (s) { return s.value; }),
+          color: '#35d39a',
+          width: 1.8,
+          fill: 'rgba(53,211,154,0.10)'
+        }], { min: 0, max: 1, zero: false });
+      }
+
+      const vc = $('varChart');
+      if (vc) {
+        drawChart(vc, [
+          { data: w.stats.sdSeries(kind, key), color: '#4fd1c5', width: 1.6 },
+          { data: w.stats.hetSeries(kind, key), color: '#a78bfa', width: 1.6 }
+        ], { zero: true });
+      }
+    }
+
+    histogram(kind, key) {
+      const w = this.app.world;
+      const bins = [0, 0, 0, 0, 0];
+      const list = kind === 'plant' ? w.plants : w.animals;
+      for (let i = 0; i < list.length; i++) {
+        const o = list[i];
+        if (!o.alive || o.kind !== kind) continue;
+        const v = o.genes[key] !== undefined ? o.genes[key] : 0.5;
+        let b = Math.floor(v * 5);
+        if (b < 0) b = 0;
+        if (b > 4) b = 4;
+        bins[b]++;
+      }
+      return { bins: bins };
+    }
+
+    /* ---------- 數據面板 ---------- */
+
+    drawCharts() {
+      const w = this.app.world;
+      const h = w.stats.history;
+
+      const pop = $('popChart');
+      if (pop) {
+        drawChart(pop, [
+          { data: h.map(function (e) { return e.plant / 5; }), color: '#4ade80', width: 1.3 },
+          { data: h.map(function (e) { return e.herb; }), color: '#f4b73f', width: 1.7 },
+          { data: h.map(function (e) { return e.carn; }), color: '#f06a6a', width: 1.7 },
+          { data: h.map(function (e) { return e.dec; }), color: '#a78bfa', width: 1.3 }
+        ], { zero: true });
+      }
+
+      const sp = $('spChart');
+      if (sp) {
+        drawChart(sp, [
+          { data: h.map(function (e) { return e.species; }), color: '#4fd1c5', width: 1.7 },
+          { data: h.map(function (e) { return e.extinct; }), color: '#f06a6a', width: 1.4 }
+        ], { zero: true });
+      }
+
+      const spd = $('speedChart');
+      if (spd) {
+        drawChart(spd, [
+          { data: h.map(function (e) { return (e.genes.herbivore && e.genes.herbivore.speed) || 0; }), color: '#f4b73f', width: 1.7 },
+          { data: h.map(function (e) { return (e.genes.carnivore && e.genes.carnivore.speed) || 0; }), color: '#f06a6a', width: 1.7 }
+        ], { min: 0, max: 1, zero: false });
+      }
+    }
+
+    renderDataBody() {
+      const w = this.app.world;
+      const st = w.stats;
+
+      const box = $('dataBody');
+      if (!box) return;
+
+      const d = w.deaths;
+      let causes = '';
+      const order = ['age', 'starvation', 'dehydration', 'predation', 'temperature', 'disease', 'fire', 'eaten'];
+      for (let i = 0; i < order.length; i++) {
+        const k = order[i];
+        const v = d[k] || 0;
+        if (!v) continue;
+        causes += '<div class="gr"><span>' + (DEATH_LABEL[k] || k) + '</span><b>' + U.fmtInt(v) + '</b></div>';
+      }
+
+      const living = w.species.living();
+      const extinct = w.species.extinctList();
+
+      let html = '<div class="section-title">族群現況</div><div class="grid2">';
+      const cards = [
+        { k: '🌱 植物', v: U.fmtInt(w.pop.plant) + ' / ' + U.fmtInt(w.caps.plant) },
+        { k: '🐇 草食動物', v: U.fmtInt(w.pop.herbivore) + ' / ' + U.fmtInt(w.caps.herbivore) },
+        { k: '🦊 肉食動物', v: U.fmtInt(w.pop.carnivore) + ' / ' + U.fmtInt(w.caps.carnivore) },
+        { k: '🍄 分解者', v: U.fmtInt(w.pop.decomposer) + ' / ' + U.fmtInt(w.caps.decomposer) },
+        { k: '🌳 現存物種', v: U.fmtInt(living.length) },
+        { k: '💀 滅絕物種', v: U.fmtInt(extinct.length) },
+        { k: '🧬 最高世代', v: U.fmtInt(w.generation) },
+        { k: '🌍 世界天數', v: U.fmtInt(w.day) }
+      ];
+      for (let i = 0; i < cards.length; i++) {
+        html += '<div class="kv"><div class="k">' + cards[i].k + '</div><div class="v">' + cards[i].v + '</div></div>';
+      }
+      html += '</div>';
+
+      html += '<div class="section-title">出生 / 死亡統計</div><div class="gen-table">';
+      const kinds = ['plant', 'herbivore', 'carnivore', 'decomposer'];
+      for (let i = 0; i < kinds.length; i++) {
+        const k = kinds[i];
+        html += '<div class="gr"><span>' + KIND_EMOJI[k] + ' ' + KIND_LABEL[k] + ' 出生</span><b>' +
+          U.fmtInt(st.births[k] || 0) + '</b></div>';
+        html += '<div class="gr"><span>' + KIND_EMOJI[k] + ' ' + KIND_LABEL[k] + ' 死亡</span><b>' +
+          U.fmtInt(st.deathCount[k] || 0) + '</b></div>';
+      }
+      html += '</div>';
+
+      html += '<div class="section-title">動物死因</div><div class="gen-table">' +
+        (causes || '<div class="gr"><span>尚無資料</span><span></span></div>') + '</div>';
+
+      box.innerHTML = html;
+    }
+
+    /* ---------- 物種面板 ---------- */
+
+    renderSpeciesBody() {
+      const box = $('speciesBody');
+      if (!box) return;
+      const w = this.app.world;
+      const list = w.species.list.slice().sort(function (a, b) {
+        const ea = a.extinctDay ? 1 : 0;
+        const eb = b.extinctDay ? 1 : 0;
+        if (ea !== eb) return ea - eb;
+        return b.pop - a.pop;
+      });
+
+      if (!list.length) {
+        box.innerHTML = '<p class="muted">尚無物種。</p>';
+        return;
+      }
+
+      let html = '';
+      for (let i = 0; i < list.length; i++) {
+        const sp = list[i];
+        const parent = sp.parentId ? w.species.get(sp.parentId) : null;
+        const keys = Genome.geneKeys(sp.kind).slice(0, 4);
+        let tags = '';
+        for (let k = 0; k < keys.length; k++) {
+          const key = keys[k];
+          tags += '<span class="gtag">' + Genome.geneLabel(sp.kind, key) + ' ' +
+            (sp.genes[key] !== undefined ? sp.genes[key].toFixed(2) : '—') + '</span>';
+        }
+        const live = !sp.extinctDay;
+        html += '<div class="sp-card' + (live ? '' : ' extinct') + '" style="border-left-color:' +
+          U.hsl(sp.hue, 62, 62) + '">' +
+          '<div class="sp-top"><div class="sp-name">' + KIND_EMOJI[sp.kind] + ' ' + U.escapeHtml(sp.name) +
+          ' <span class="sp-meta">#' + sp.id + '</span></div>' +
+          '<div class="sp-pop">' + (live ? U.fmtInt(sp.pop) + ' 隻' : '已滅絕') + '</div></div>' +
+          '<div class="sp-meta">' + KIND_LABEL[sp.kind] +
+          (parent ? ' · 祖先：' + U.escapeHtml(parent.name) : ' · 創始物種') +
+          ' · 出現於第 ' + sp.originGeneration + ' 代 / Day ' + Math.round(sp.originDay) +
+          (sp.extinctDay ? ' · 滅絕於 Day ' + Math.round(sp.extinctDay) : '') +
+          ' · 族群峰值 ' + U.fmtInt(sp.peakPop) +
+          (sp.tag ? ' · ' + sp.tag : '') + '</div>' +
+          '<div class="sp-genes">' + tags + '</div></div>';
+      }
+      box.innerHTML = html;
+    }
+
+    /* ---------- 演化樹 ---------- */
+
+    renderTreeBody() {
+      const box = $('treeBody');
+      if (!box) return;
+      const w = this.app.world;
+      const byParent = new Map();
+      for (let i = 0; i < w.species.list.length; i++) {
+        const sp = w.species.list[i];
+        const pid = sp.parentId || 0;
+        if (!byParent.has(pid)) byParent.set(pid, []);
+        byParent.get(pid).push(sp);
+      }
+      byParent.forEach(function (arr) {
+        arr.sort(function (a, b) { return a.originDay - b.originDay; });
+      });
+
+      const build = function (pid, depth) {
+        const arr = byParent.get(pid) || [];
+        if (!arr.length) return '';
+        let html = '<ul>';
+        for (let i = 0; i < arr.length; i++) {
+          const sp = arr[i];
+          const live = !sp.extinctDay;
+          html += '<li><span class="tnode' + (live ? '' : ' dead') + '">' +
+            '<span class="dot" style="background:' + U.hsl(sp.hue, 62, 62) + '"></span>' +
+            U.escapeHtml(sp.name) +
+            ' <span class="pop">' + (live ? U.fmtInt(sp.pop) : '†') + '</span></span>';
+          if (depth < 7) html += build(sp.id, depth + 1);
+          html += '</li>';
+        }
+        return html + '</ul>';
+      };
+
+      let html = '<div class="tree">' + build(0, 0) + '</div>';
+
+      html += '<div class="section-title">演化大事記</div><div class="journal">';
+      const items = w.journal.filter(function (j) {
+        return j.type === 'speciation' || j.type === 'extinct';
+      }).slice(-30).reverse();
+      if (!items.length) {
+        html += '<div class="jitem">尚未發生分化或滅絕。讓模擬跑久一點，或把分化門檻調低。</div>';
+      } else {
+        for (let i = 0; i < items.length; i++) {
+          const j = items[i];
+          html += '<div class="jitem ' + j.type + '"><span class="when">Day ' +
+            Math.round(j.day) + '</span> ' + U.escapeHtml(j.text) + '</div>';
+        }
+      }
+      html += '</div>';
+
+      html += '<div class="section-title">物種統計</div><div class="gen-table">';
+      html += '<div class="gr"><span>現存物種</span><b>' + w.species.living().length + '</b></div>';
+      html += '<div class="gr"><span>滅絕物種</span><b>' + w.species.extinctList().length + '</b></div>';
+      html += '<div class="gr"><span>累積分化事件</span><b>' +
+        w.stats.speciesLog.filter(function (e) { return e.type === 'speciation'; }).length + '</b></div>';
+      html += '<div class="gr"><span>基因差異門檻</span><b>' + w.cfg.speciationThreshold.toFixed(3) + '</b></div>';
+      html += '</div>';
+
+      box.innerHTML = html;
+    }
+
+    /* ---------- HUD ---------- */
+
+    updateHud() {
+      const w = this.app.world;
+      const set = function (id, v) {
+        const el = $(id);
+        if (el) el.textContent = v;
+      };
+      set('hud-plant', U.fmtInt(w.pop.plant));
+      set('hud-herb', U.fmtInt(w.pop.herbivore));
+      set('hud-carn', U.fmtInt(w.pop.carnivore));
+      set('hud-dec', U.fmtInt(w.pop.decomposer));
+      set('hud-species', U.fmtInt(w.species.living().length));
+      set('hud-extinct', U.fmtInt(w.species.extinctList().length));
+
+      const clock = $('clock');
+      if (clock) {
+        clock.textContent = 'Day ' + U.fmtInt(w.day) + ' · 🧬 ' + U.fmtInt(w.generation) +
+          ' · ' + w.seasonState.icon + w.seasonState.name +
+          (this.app.playing ? '' : ' · 暫停');
+      }
+
+      const play = $('btnPlay');
+      if (play) play.textContent = this.app.playing ? '⏸ 暫停' : '▶ 開始';
+
+      const banner = $('banner');
+      if (banner) {
+        const list = w.events.activeList();
+        if (!list.length) {
+          banner.classList.add('hidden');
+          banner.innerHTML = '';
+        } else {
+          let html = '';
+          for (let i = 0; i < list.length; i++) {
+            const ev = list[i];
+            html += '<div class="event-pill ' + ev.tone + '">' + ev.icon + ' ' + ev.name +
+              ' ' + Math.ceil(ev.remaining) + '天</div>';
+          }
+          banner.innerHTML = html;
+          banner.classList.remove('hidden');
+        }
+      }
+    }
+
+    /* ---------- 檢視器 ---------- */
+
+    updateInspector(force) {
+      const box = $('inspector');
+      if (!box || box.classList.contains('hidden')) return;
+      const o = this.app.selected;
+      if (!o) { box.classList.add('hidden'); return; }
+
+      const w = this.app.world;
+
+      if (!o.alive) {
+        box.innerHTML = '<div class="insp-head"><div><div class="insp-title">💀 個體 #' + o.id + '</div>' +
+          '<div class="insp-sub">已死亡 · 死因：' + (DEATH_LABEL[o.deathCause] || o.deathCause || '未知') +
+          ' · 存活 ' + Math.round((o.deathDay || w.day) - o.birthDay) + ' 天</div></div>' +
+          '<button class="insp-close" data-act="closeInsp">✕</button></div>' +
+          '<p class="muted" style="margin-top:8px">點擊世界中的其他生物可繼續觀察。</p>';
+        return;
+      }
+
+      const sp = w.species.get(o.speciesId);
+      const isPlant = o.kind === 'plant';
+      const ePct = isPlant ? o.biomass : o.energy / Math.max(1, o.maxEnergy);
+      const scrollTop = box.scrollTop;
+
+      let html = '<div class="insp-head"><div>' +
+        '<div class="insp-title">' + KIND_EMOJI[o.kind] + ' 個體 #' + o.id + '</div>' +
+        '<div class="insp-sub">' + U.escapeHtml(sp ? sp.name : '未知物種') +
+        ' · 年齡 ' + o.age.toFixed(1) + ' / ' + Math.round(o.maxAge) +
+        ' · 第 ' + o.generation + ' 代</div></div>' +
+        '<button class="insp-close" data-act="closeInsp">✕</button></div>';
+
+      html += '<div class="insp-stats">';
+      if (isPlant) {
+        html += '<div><span>生物量</span><b>' + o.biomass.toFixed(2) + '</b></div>';
+        html += '<div><span>上限</span><b>' + o.maxBiomass.toFixed(2) + '</b></div>';
+        html += '<div><span>生長率</span><b>' + o.growthRate.toFixed(3) + '</b></div>';
+        html += '<div><span>狀態</span><b>' + (STATE_LABEL[o.state] || o.state) + '</b></div>';
+        html += '<div><span>位置</span><b>' + Math.round(o.x) + ',' + Math.round(o.y) + '</b></div>';
+        html += '<div><span>世代</span><b>' + o.generation + '</b></div>';
+      } else {
+        html += '<div><span>能量</span><b>' + Math.round(ePct * 100) + '%</b></div>';
+        html += '<div><span>水分</span><b>' + Math.round(o.hydration) + '%</b></div>';
+        html += '<div><span>狀態</span><b>' + (STATE_LABEL[o.state] || o.state) + '</b></div>';
+        html += '<div><span>性別</span><b>' + (o.sex === 'F' ? '♀' : '♂') + '</b></div>';
+        html += '<div><span>父親</span><b>' + (o.fatherId ? '#' + o.fatherId : '—') + '</b></div>';
+        html += '<div><span>母親</span><b>' + (o.motherId ? '#' + o.motherId : '—') + '</b></div>';
+      }
+      html += '</div>';
+
+      if (o.alleles) {
+        html += '<div class="insp-mut"><b>基因型：</b>雜合度 ' +
+          U.fmtNum(Genome.heterozygosity(o.kind, o.alleles), 3) +
+          '（0 = 兩個等位基因完全相同，1 = 差異最大）</div>';
+      }
+
+      const keys = Genome.geneKeys(o.kind);
+      html += '<div class="bars">';
+      for (let i = 0; i < keys.length; i++) {
+        const k = keys[i];
+        const v = o.genes[k] !== undefined ? o.genes[k] : 0;
+        html += '<div class="bar-row"><div class="name">' + Genome.geneLabel(o.kind, k) + '</div>' +
+          '<div class="bar-track"><div class="bar-fill" style="width:' + (v * 100).toFixed(1) + '%"></div>' +
+          '<div class="bar-mid"></div></div>' +
+          '<div class="val">' + v.toFixed(2) + '</div></div>';
+      }
+      html += '</div>';
+
+      html += '<div class="insp-mut"><b>突變：</b>';
+      if (o.mutations && o.mutations.length) {
+        let parts = [];
+        for (let i = 0; i < o.mutations.length; i++) {
+          const m = o.mutations[i];
+          const cls = m.delta > 0 ? 'mut-up' : 'mut-down';
+          parts.push('<span class="' + cls + '">🧬 ' + Genome.geneLabel(o.kind, m.gene) + ' ' +
+            U.fmtSigned(m.delta, 2) +
+            (m.cls === 'large' ? ' ⚡大幅' : (m.cls === 'mid' ? ' •中度' : '')) + '</span>');
+        }
+        html += parts.join(' · ');
+      } else {
+        html += '無（基因直接遺傳自父母）';
+      }
+      html += '</div>';
+
+      box.innerHTML = html;
+      box.scrollTop = scrollTop;
+    }
+
+    /* ---------- 每幀 ---------- */
+
+    tick(now) {
+      if (now - this.lastHud > 200) {
+        this.lastHud = now;
+        this.updateHud();
+      }
+      if (now - this.lastInsp > 240) {
+        this.lastInsp = now;
+        this.updateInspector();
+      }
+      if (this.sheetOpen && now - this.lastPanel > 700) {
+        this.lastPanel = now;
+        this.renderPanel(false);
+      }
+    }
+  }
+
+  window.UI = UI;
+  window.UI_SPEEDS = SPEEDS;
+})();
+</script>
+
+<script>
+/* ============================================================
+   15 · 主程式
+   建立世界、驅動模擬迴圈
+   ============================================================ */
+(function () {
+  'use strict';
+
+  const canvas = document.getElementById('world');
+  const renderer = new Renderer(canvas);
+
+  const app = {
+    world: null,
+    renderer: renderer,
+    playing: false,
+    speed: 1,
+    selected: null,
+    ui: null,
+
+    toggle() {
+      this.playing = !this.playing;
+      if (this.ui) this.ui.updateHud();
+    },
+
+    setSpeed(s) {
+      this.speed = s;
+      if (this.ui) this.ui.updateHud();
+    },
+
+    stepOnce() {
+      this.playing = false;
+      this.world.step(1);
+      if (this.ui) this.ui.updateHud();
+    },
+
+    newWorld(seed) {
+      const ui = this.ui;
+      const settings = ui ? ui.settings : {};
+      this.selected = null;
+      this.world = new World({
+        seed: seed,
+        mutationRate: settings.mutationRate,
+        mutationStrength: settings.mutationStrength,
+        speciationThreshold: settings.speciationThreshold,
+        events: settings.events,
+        stressMutation: settings.stressMutation
+      });
+      renderer.setWorld(this.world);
+      if (ui) {
+        ui.settings.seed = seed;
+        ui.clearSelection();
+        ui.lastHud = 0;
+        ui.lastPanel = 0;
+        ui.renderPanel(true);
+        ui.updateHud();
+      }
+      this.playing = true;
+    },
+
+    reset() {
+      const seed = this.world.cfg.seed;
+      this.newWorld(seed);
+    }
+  };
+
+  app.world = new World({ seed: 847291 });
+  renderer.setWorld(app.world);
+
+  const ui = new UI(app);
+  app.ui = ui;
+
+  window.addEventListener('resize', function () { renderer.resize(); });
+  window.addEventListener('orientationchange', function () {
+    setTimeout(function () { renderer.resize(); }, 220);
+  });
+  if (window.ResizeObserver) {
+    const ro = new ResizeObserver(function () { renderer.resize(); });
+    ro.observe(canvas);
+  }
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden) app.playing = false;
+  });
+
+  let last = performance.now();
+
+  function frame(now) {
+    const realDt = Math.min(0.12, Math.max(0, (now - last) / 1000));
+    last = now;
+
+    if (app.playing) {
+      const daysPerSec = 4 * app.speed;
+      let want = daysPerSec * realDt;
+      const maxDt = app.speed <= 2 ? 0.5 : (app.speed <= 10 ? 1 : 2.5);
+      const budgetStart = performance.now();
+      let steps = 0;
+      while (want > 1e-6 && steps < 48) {
+        const dt = Math.min(want, maxDt);
+        app.world.step(dt);
+        want -= dt;
+        steps++;
+        if (performance.now() - budgetStart > 12) break;
+      }
+    }
+
+    renderer.draw(app.world, app.selected);
+    ui.tick(now);
+    requestAnimationFrame(frame);
+  }
+
+  requestAnimationFrame(frame);
+
+  window.__app = app;
+})();
+</script>
+
+</body>
+</html>

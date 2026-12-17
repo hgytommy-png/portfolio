@@ -1,0 +1,760 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>電子木魚 Pro</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+            touch-action: manipulation;
+        }
+
+        body {
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            background: linear-gradient(135deg, #0d0d1a 0%, #0a0f1e 50%, #060d1a 100%);
+            font-family: 'Microsoft JhengHei', 'PingFang TC', sans-serif;
+            overflow: hidden;
+            position: relative;
+            -webkit-user-select: none;
+            user-select: none;
+        }
+
+        .bg-decoration {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 0;
+        }
+
+        .lotus {
+            position: absolute;
+            opacity: 0.03;
+            animation: float 10s ease-in-out infinite;
+        }
+
+        .lotus:nth-child(1) { top: 10%; left: 10%; font-size: 80px; animation-delay: 0s; }
+        .lotus:nth-child(2) { top: 20%; right: 15%; font-size: 60px; animation-delay: 3s; }
+        .lotus:nth-child(3) { bottom: 20%; left: 15%; font-size: 70px; animation-delay: 6s; }
+        .lotus:nth-child(4) { bottom: 10%; right: 10%; font-size: 90px; animation-delay: 9s; }
+
+        @keyframes float {
+            0%, 100% { transform: translateY(0) rotate(0deg); }
+            50% { transform: translateY(-20px) rotate(5deg); }
+        }
+
+        .container {
+            position: relative;
+            z-index: 1;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 25px;
+        }
+
+        .title {
+            color: #c9b896;
+            font-size: 2.2rem;
+            letter-spacing: 10px;
+            text-shadow: 0 0 15px rgba(201, 184, 150, 0.15);
+            font-weight: 300;
+        }
+
+        .stats {
+            display: flex;
+            gap: 30px;
+            align-items: center;
+        }
+
+        .merit-counter {
+            color: #b8a88a;
+            font-size: 1rem;
+            letter-spacing: 3px;
+            padding: 12px 35px;
+            border: 1px solid rgba(184, 168, 138, 0.2);
+            border-radius: 50px;
+            background: rgba(255, 255, 255, 0.03);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            transition: all 0.4s ease;
+        }
+
+        .merit-counter.special {
+            color: #d4af37;
+            border-color: rgba(212, 175, 55, 0.4);
+            box-shadow: 0 0 40px rgba(212, 175, 55, 0.15);
+        }
+
+        .merit-number {
+            font-size: 1.8rem;
+            font-weight: bold;
+            color: #d4af37;
+            margin: 0 5px;
+        }
+
+        .combo-display {
+            color: #8a7a5c;
+            font-size: 0.9rem;
+            letter-spacing: 2px;
+            opacity: 0;
+            transition: opacity 0.3s;
+        }
+
+        .combo-display.active {
+            opacity: 1;
+        }
+
+        .combo-number {
+            color: #d4af37;
+            font-size: 1.3rem;
+            font-weight: bold;
+        }
+
+        .wooden-fish-container {
+            position: relative;
+            cursor: pointer;
+            padding: 20px;
+        }
+
+        .wooden-fish {
+            width: 180px;
+            height: 180px;
+            transition: transform 0.08s ease;
+            filter: drop-shadow(0 8px 25px rgba(0, 0, 0, 0.6));
+        }
+
+        .wooden-fish.hit {
+            animation: fishHit 0.25s ease;
+        }
+
+        @keyframes fishHit {
+            0% { transform: scale(1); }
+            25% { transform: scale(0.93) translateY(6px); }
+            55% { transform: scale(1.01) translateY(-2px); }
+            100% { transform: scale(1); }
+        }
+
+        .mallet {
+            position: absolute;
+            width: 70px;
+            height: 105px;
+            top: -20px;
+            right: -10px;
+            transform-origin: bottom left;
+            transition: transform 0.08s ease;
+            pointer-events: none;
+        }
+
+        .mallet.strike {
+            animation: malletStrike 0.25s ease;
+        }
+
+        @keyframes malletStrike {
+            0% { transform: rotate(0deg); }
+            25% { transform: rotate(-50deg); }
+            55% { transform: rotate(-35deg); }
+            100% { transform: rotate(0deg); }
+        }
+
+        .particle {
+            position: absolute;
+            pointer-events: none;
+            opacity: 0;
+            font-size: 18px;
+            color: #d4af37;
+            font-weight: bold;
+            white-space: nowrap;
+            text-shadow: 0 0 10px rgba(212, 175, 55, 0.3);
+        }
+
+        .particle.show {
+            animation: particleFloat 1.2s ease-out forwards;
+        }
+
+        @keyframes particleFloat {
+            0% {
+                opacity: 1;
+                transform: translateY(0) scale(0.8);
+            }
+            100% {
+                opacity: 0;
+                transform: translateY(-120px) scale(1.3);
+            }
+        }
+
+        .special-effect {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 100;
+            display: none;
+        }
+
+        .special-effect.active {
+            display: block;
+            animation: specialFlash 2.5s ease-out;
+        }
+
+        @keyframes specialFlash {
+            0% {
+                background: radial-gradient(circle, rgba(212, 175, 55, 0.25) 0%, transparent 70%);
+            }
+            100% {
+                background: radial-gradient(circle, rgba(212, 175, 55, 0) 0%, transparent 70%);
+            }
+        }
+
+        .buddha-light {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 280px;
+            height: 280px;
+            border-radius: 50%;
+            background: radial-gradient(circle, rgba(212, 175, 55, 0.15) 0%, transparent 70%);
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        .buddha-light.active {
+            animation: buddhaGlow 2.5s ease-out;
+        }
+
+        @keyframes buddhaGlow {
+            0% { opacity: 0; transform: translate(-50%, -50%) scale(0.5); }
+            50% { opacity: 1; transform: translate(-50%, -50%) scale(1.3); }
+            100% { opacity: 0; transform: translate(-50%, -50%) scale(1.6); }
+        }
+
+        .falling-lotus {
+            position: fixed;
+            font-size: 28px;
+            pointer-events: none;
+            z-index: 99;
+            opacity: 0;
+        }
+
+        .falling-lotus.active {
+            animation: fallDown 4s ease-in forwards;
+        }
+
+        @keyframes fallDown {
+            0% {
+                opacity: 1;
+                transform: translateY(-100px) rotate(0deg);
+            }
+            100% {
+                opacity: 0;
+                transform: translateY(100vh) rotate(720deg);
+            }
+        }
+
+        .ripple {
+            position: absolute;
+            border: 2px solid rgba(212, 175, 55, 0.3);
+            border-radius: 50%;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            pointer-events: none;
+            opacity: 0;
+        }
+
+        .ripple.active {
+            animation: rippleExpand 0.8s ease-out forwards;
+        }
+
+        @keyframes rippleExpand {
+            0% {
+                width: 0;
+                height: 0;
+                opacity: 0.6;
+            }
+            100% {
+                width: 300px;
+                height: 300px;
+                opacity: 0;
+            }
+        }
+
+        .hint {
+            color: rgba(184, 168, 138, 0.35);
+            font-size: 0.85rem;
+            margin-top: 15px;
+            letter-spacing: 3px;
+        }
+
+        .save-indicator {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            color: rgba(184, 168, 138, 0.25);
+            font-size: 0.75rem;
+            letter-spacing: 1px;
+            opacity: 0;
+            transition: opacity 0.5s;
+        }
+
+        .save-indicator.show {
+            opacity: 1;
+        }
+
+        .unlock-hint {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            color: rgba(184, 168, 138, 0.6);
+            font-size: 1rem;
+            letter-spacing: 3px;
+            pointer-events: none;
+            opacity: 0;
+            transition: opacity 0.5s;
+            z-index: 200;
+        }
+
+        .unlock-hint.show {
+            opacity: 1;
+        }
+
+        @media (max-width: 600px) {
+            .title { font-size: 1.6rem; letter-spacing: 6px; }
+            .wooden-fish { width: 140px; height: 140px; }
+            .mallet { width: 55px; height: 82px; top: -15px; right: -5px; }
+            .stats { flex-direction: column; gap: 15px; }
+        }
+    </style>
+</head>
+<body>
+    <div class="bg-decoration">
+        <div class="lotus">🪷</div>
+        <div class="lotus">🪷</div>
+        <div class="lotus">🪷</div>
+        <div class="lotus">🪷</div>
+    </div>
+
+    <div class="special-effect" id="specialEffect"></div>
+    <div class="unlock-hint" id="unlockHint">點擊任意處啟動音效</div>
+
+    <div class="container">
+        <h1 class="title">電子木魚</h1>
+        
+        <div class="stats">
+            <div class="merit-counter" id="meritCounter">
+                功德：<span class="merit-number" id="meritNumber">0</span>
+            </div>
+            <div class="combo-display" id="comboDisplay">
+                連擊 <span class="combo-number" id="comboNumber">0</span>
+            </div>
+        </div>
+
+        <div class="wooden-fish-container" id="fishContainer">
+            <svg class="wooden-fish" id="woodenFish" viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg">
+                <defs>
+                    <linearGradient id="woodGradient" x1="0%" y1="0%" x2="100%" y2="100%">
+                        <stop offset="0%" style="stop-color:#6b3410;stop-opacity:1" />
+                        <stop offset="40%" style="stop-color:#8b4513;stop-opacity:1" />
+                        <stop offset="100%" style="stop-color:#4a2511;stop-opacity:1" />
+                    </linearGradient>
+                    <radialGradient id="highlight" cx="35%" cy="30%" r="45%">
+                        <stop offset="0%" style="stop-color:#a0522d;stop-opacity:0.5" />
+                        <stop offset="100%" style="stop-color:#6b3410;stop-opacity:0" />
+                    </radialGradient>
+                </defs>
+                
+                <ellipse cx="100" cy="110" rx="80" ry="70" fill="url(#woodGradient)" />
+                <ellipse cx="100" cy="110" rx="80" ry="70" fill="url(#highlight)" />
+                <path d="M 40 80 Q 100 60 160 80 Q 100 100 40 80" fill="#3d1f0f" />
+                <circle cx="70" cy="85" r="8" fill="#2d1810" />
+                <circle cx="72" cy="83" r="3" fill="#5c3a1e" />
+                <path d="M 60 120 Q 80 110 100 120 Q 120 110 140 120" 
+                      stroke="#4a2511" stroke-width="2" fill="none" opacity="0.4"/>
+                <path d="M 70 135 Q 85 125 100 135 Q 115 125 130 135" 
+                      stroke="#4a2511" stroke-width="2" fill="none" opacity="0.4"/>
+                <path d="M 170 100 Q 190 80 185 110 Q 190 140 170 120" 
+                      fill="url(#woodGradient)" stroke="#3d1f0f" stroke-width="1"/>
+                <path d="M 30 100 Q 100 130 170 100" 
+                      stroke="#3d1f0f" stroke-width="2" fill="none" opacity="0.25"/>
+            </svg>
+
+            <svg class="mallet" id="mallet" viewBox="0 0 80 120" xmlns="http://www.w3.org/2000/svg">
+                <defs>
+                    <linearGradient id="malletGradient" x1="0%" y1="0%" x2="100%" y2="0%">
+                        <stop offset="0%" style="stop-color:#a0522d;stop-opacity:1" />
+                        <stop offset="100%" style="stop-color:#6b3410;stop-opacity:1" />
+                    </linearGradient>
+                </defs>
+                <rect x="35" y="40" width="10" height="60" rx="5" fill="#4a2511" />
+                <ellipse cx="40" cy="35" rx="20" ry="25" fill="url(#malletGradient)" />
+                <ellipse cx="40" cy="35" rx="15" ry="20" fill="#a0522d" opacity="0.4" />
+            </svg>
+
+            <div class="buddha-light" id="buddhaLight"></div>
+            <div class="ripple" id="ripple"></div>
+        </div>
+
+        <p class="hint">點擊敲擊 · 空白鍵快捷</p>
+    </div>
+
+    <div class="save-indicator" id="saveIndicator">已自動儲存</div>
+
+    <script>
+        let merit = parseInt(localStorage.getItem('merit')) || 0;
+        let combo = 0;
+        let comboTimer = null;
+        let lastHitTime = 0;
+        let audioUnlocked = false;
+        
+        const fishContainer = document.getElementById('fishContainer');
+        const woodenFish = document.getElementById('woodenFish');
+        const mallet = document.getElementById('mallet');
+        const meritNumber = document.getElementById('meritNumber');
+        const meritCounter = document.getElementById('meritCounter');
+        const comboDisplay = document.getElementById('comboDisplay');
+        const comboNumber = document.getElementById('comboNumber');
+        const specialEffect = document.getElementById('specialEffect');
+        const buddhaLight = document.getElementById('buddhaLight');
+        const ripple = document.getElementById('ripple');
+        const saveIndicator = document.getElementById('saveIndicator');
+        const unlockHint = document.getElementById('unlockHint');
+
+        meritNumber.textContent = merit;
+
+        const AudioContext = window.AudioContext || window.webkitAudioContext;
+        const audioContext = new AudioContext();
+
+        // 顯示解鎖提示
+        if (audioContext.state === 'suspended') {
+            unlockHint.classList.add('show');
+        }
+
+        // 解鎖音訊
+        async function unlockAudio() {
+            if (audioContext.state === 'suspended') {
+                await audioContext.resume();
+            }
+            if (!audioUnlocked) {
+                audioUnlocked = true;
+                unlockHint.classList.remove('show');
+            }
+        }
+
+        // 木質敲擊噪音
+        function createWoodNoise(duration, velocity) {
+            const bufferSize = Math.floor(audioContext.sampleRate * duration * 0.3);
+            const buffer = audioContext.createBuffer(1, bufferSize, audioContext.sampleRate);
+            const data = buffer.getChannelData(0);
+            
+            for (let i = 0; i < bufferSize; i++) {
+                data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / bufferSize, 4);
+            }
+            
+            const noise = audioContext.createBufferSource();
+            noise.buffer = buffer;
+            
+            const noiseFilter = audioContext.createBiquadFilter();
+            noiseFilter.type = 'bandpass';
+            noiseFilter.frequency.value = 800 + (velocity * 600);
+            noiseFilter.Q.value = 2;
+            
+            const noiseGain = audioContext.createGain();
+            noiseGain.gain.setValueAtTime(0.15 * velocity, audioContext.currentTime);
+            noiseGain.gain.exponentialRampToValueAtTime(0.001, audioContext.currentTime + duration);
+            
+            noise.connect(noiseFilter);
+            noiseFilter.connect(noiseGain);
+            noiseGain.connect(audioContext.destination);
+            
+            noise.start(audioContext.currentTime);
+        }
+
+        // 主音效：空腔共鳴 + 木頭敲擊
+        function playWoodenFishSound(velocity) {
+            const now = audioContext.currentTime;
+            const baseFreq = 280 + (velocity * 120);
+            
+            // 1. 空腔低頻共振（triangle 更像木頭）
+            const bodyOsc = audioContext.createOscillator();
+            const bodyGain = audioContext.createGain();
+            const bodyFilter = audioContext.createBiquadFilter();
+            
+            bodyFilter.type = 'bandpass';
+            bodyFilter.frequency.value = baseFreq;
+            bodyFilter.Q.value = 8;
+            
+            bodyOsc.type = 'triangle';
+            bodyOsc.frequency.setValueAtTime(baseFreq, now);
+            bodyOsc.frequency.exponentialRampToValueAtTime(baseFreq * 0.6, now + 0.15);
+            
+            bodyGain.gain.setValueAtTime(0.18 * velocity, now);
+            bodyGain.gain.exponentialRampToValueAtTime(0.001, now + 0.35);
+            
+            bodyOsc.connect(bodyFilter);
+            bodyFilter.connect(bodyGain);
+            bodyGain.connect(audioContext.destination);
+            
+            bodyOsc.start(now);
+            bodyOsc.stop(now + 0.35);
+
+            // 2. 高頻諧波
+            const harmonic = audioContext.createOscillator();
+            const harmonicGain = audioContext.createGain();
+            
+            harmonic.type = 'sine';
+            harmonic.frequency.setValueAtTime(baseFreq * 2.3, now);
+            harmonic.frequency.exponentialRampToValueAtTime(baseFreq * 1.8, now + 0.1);
+            
+            harmonicGain.gain.setValueAtTime(0.12 * velocity, now);
+            harmonicGain.gain.exponentialRampToValueAtTime(0.001, now + 0.2);
+            
+            harmonic.connect(harmonicGain);
+            harmonicGain.connect(audioContext.destination);
+            
+            harmonic.start(now);
+            harmonic.stop(now + 0.2);
+
+            // 3. 木質敲擊噪音
+            createWoodNoise(0.06, velocity);
+
+            // 4. 空腔尾音
+            const tailOsc = audioContext.createOscillator();
+            const tailGain = audioContext.createGain();
+            const tailFilter = audioContext.createBiquadFilter();
+            
+            tailFilter.type = 'lowpass';
+            tailFilter.frequency.value = baseFreq * 0.8;
+            
+            tailOsc.type = 'triangle';
+            tailOsc.frequency.setValueAtTime(baseFreq * 0.5, now + 0.05);
+            tailOsc.frequency.exponentialRampToValueAtTime(baseFreq * 0.3, now + 0.4);
+            
+            tailGain.gain.setValueAtTime(0, now);
+            tailGain.gain.linearRampToValueAtTime(0.08 * velocity, now + 0.05);
+            tailGain.gain.exponentialRampToValueAtTime(0.001, now + 0.5);
+            
+            tailOsc.connect(tailFilter);
+            tailFilter.connect(tailGain);
+            tailGain.connect(audioContext.destination);
+            
+            tailOsc.start(now);
+            tailOsc.stop(now + 0.5);
+        }
+
+        // 連擊音效
+        function playComboSound(comboCount) {
+            if (comboCount < 10) return;
+            
+            const now = audioContext.currentTime;
+            const osc = audioContext.createOscillator();
+            const gain = audioContext.createGain();
+            
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(523 + (comboCount * 10), now);
+            osc.frequency.exponentialRampToValueAtTime(523, now + 0.1);
+            
+            gain.gain.setValueAtTime(0.12, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.3);
+            
+            osc.connect(gain);
+            gain.connect(audioContext.destination);
+            
+            osc.start(now);
+            osc.stop(now + 0.3);
+        }
+
+        function createParticle(x, y, text, velocity) {
+            const particle = document.createElement('div');
+            particle.className = 'particle';
+            particle.textContent = text;
+            particle.style.left = x + 'px';
+            particle.style.top = y + 'px';
+            
+            const scale = 0.8 + (velocity * 0.4);
+            particle.style.fontSize = (16 + velocity * 8) + 'px';
+            
+            document.body.appendChild(particle);
+            
+            const randomX = (Math.random() - 0.5) * 50 * velocity;
+            particle.style.transform = `translateX(${randomX}px)`;
+            
+            requestAnimationFrame(() => {
+                particle.classList.add('show');
+            });
+            
+            setTimeout(() => {
+                particle.remove();
+            }, 1200);
+        }
+
+        function createFallingLotus() {
+            const lotus = document.createElement('div');
+            lotus.className = 'falling-lotus';
+            lotus.textContent = '🪷';
+            lotus.style.left = Math.random() * window.innerWidth + 'px';
+            lotus.style.fontSize = (20 + Math.random() * 25) + 'px';
+            document.body.appendChild(lotus);
+            
+            requestAnimationFrame(() => {
+                lotus.classList.add('active');
+            });
+            
+            setTimeout(() => {
+                lotus.remove();
+            }, 4000);
+        }
+
+        function triggerSpecialEffect(level) {
+            specialEffect.classList.add('active');
+            buddhaLight.classList.add('active');
+            meritCounter.classList.add('special');
+            
+            const lotusCount = level === 'hundred' ? 8 : level === 'combo50' ? 5 : 12;
+            for (let i = 0; i < lotusCount; i++) {
+                setTimeout(() => createFallingLotus(), i * 150);
+            }
+            
+            const now = audioContext.currentTime;
+            const bell = audioContext.createOscillator();
+            const bellGain = audioContext.createGain();
+            
+            bell.type = 'sine';
+            bell.frequency.setValueAtTime(880, now);
+            bell.frequency.exponentialRampToValueAtTime(440, now + 1);
+            
+            bellGain.gain.setValueAtTime(0.2, now);
+            bellGain.gain.exponentialRampToValueAtTime(0.001, now + 1.5);
+            
+            bell.connect(bellGain);
+            bellGain.connect(audioContext.destination);
+            
+            bell.start(now);
+            bell.stop(now + 1.5);
+            
+            setTimeout(() => {
+                specialEffect.classList.remove('active');
+                buddhaLight.classList.remove('active');
+                meritCounter.classList.remove('special');
+            }, 2500);
+        }
+
+        function saveMerit() {
+            localStorage.setItem('merit', merit);
+            saveIndicator.classList.add('show');
+            setTimeout(() => {
+                saveIndicator.classList.remove('show');
+            }, 2000);
+        }
+
+        async function hitWoodenFish(e) {
+            await unlockAudio();
+
+            let velocity;
+            if (e && e.clientX) {
+                const rect = fishContainer.getBoundingClientRect();
+                const centerX = rect.left + rect.width / 2;
+                const dist = Math.abs(e.clientX - centerX) / (rect.width / 2);
+                velocity = Math.max(0.5, 1 - dist * 0.3);
+            } else {
+                velocity = 0.7 + Math.random() * 0.3;
+            }
+
+            const now = Date.now();
+            if (now - lastHitTime < 800) {
+                combo++;
+            } else {
+                combo = 1;
+            }
+            lastHitTime = now;
+            
+            comboNumber.textContent = combo;
+            comboDisplay.classList.add('active');
+            
+            clearTimeout(comboTimer);
+            comboTimer = setTimeout(() => {
+                combo = 0;
+                comboDisplay.classList.remove('active');
+            }, 1000);
+
+            playWoodenFishSound(velocity);
+            playComboSound(combo);
+
+            woodenFish.classList.remove('hit');
+            mallet.classList.remove('strike');
+            ripple.classList.remove('active');
+            
+            requestAnimationFrame(() => {
+                woodenFish.classList.add('hit');
+                mallet.classList.add('strike');
+                if (velocity > 0.85) {
+                    ripple.classList.add('active');
+                }
+            });
+
+            merit++;
+            meritNumber.textContent = merit;
+
+            if (navigator.vibrate && velocity > 0.8) {
+                navigator.vibrate(15 + velocity * 15);
+            }
+
+            const rect = fishContainer.getBoundingClientRect();
+            const centerX = rect.left + rect.width / 2;
+            const centerY = rect.top;
+            
+            const texts = ['功德 +1', '善哉', '阿彌陀佛', '福報 +1', '🙏', '嗡'];
+            const randomText = texts[Math.floor(Math.random() * texts.length)];
+            createParticle(centerX, centerY, randomText, velocity);
+
+            if (merit % 100 === 0) {
+                triggerSpecialEffect('hundred');
+            } else if (combo === 50) {
+                triggerSpecialEffect('combo50');
+            } else if (combo === 10) {
+                const texts = ['十連擊！', '精進！', '善哉善哉'];
+                createParticle(centerX, centerY - 50, texts[Math.floor(Math.random() * texts.length)], 1.2);
+            }
+
+            if (merit % 10 === 0) {
+                saveMerit();
+            }
+
+            setTimeout(() => {
+                woodenFish.classList.remove('hit');
+                mallet.classList.remove('strike');
+            }, 250);
+        }
+
+        // pointerdown 支援所有輸入裝置
+        fishContainer.addEventListener('pointerdown', (e) => {
+            e.preventDefault();
+            hitWoodenFish(e);
+        });
+
+        document.addEventListener('keydown', (e) => {
+            if (e.code === 'Space') {
+                e.preventDefault();
+                hitWoodenFish();
+            }
+        });
+
+        // iPhone Safari 首次觸控解鎖
+        document.body.addEventListener('touchstart', async () => {
+            await unlockAudio();
+        }, { once: true });
+
+        window.addEventListener('beforeunload', saveMerit);
+    </script>
+</body>
+</html>
