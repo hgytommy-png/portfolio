@@ -1,0 +1,87 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500" role="img" aria-label="夜宅 3D 封面">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="48%" r="80%">
+      <stop offset="0" stop-color="#14202a"/>
+      <stop offset=".55" stop-color="#0a1118"/>
+      <stop offset="1" stop-color="#04070a"/>
+    </radialGradient>
+    <linearGradient id="floor" x1="0" y1="332" x2="0" y2="500" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#111920"/>
+      <stop offset="1" stop-color="#04070a"/>
+    </linearGradient>
+    <radialGradient id="spot" cx="50%" cy="50%" r="50%">
+      <stop offset="0" stop-color="#ffe1ab" stop-opacity=".4"/>
+      <stop offset=".6" stop-color="#ffe1ab" stop-opacity=".12"/>
+      <stop offset="1" stop-color="#ffe1ab" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="lampGlow" cx="50%" cy="50%" r="50%">
+      <stop offset="0" stop-color="#ffd79a" stop-opacity=".55"/>
+      <stop offset="1" stop-color="#ffd79a" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="cone" x1="0" y1="138" x2="0" y2="340" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#ffd79a" stop-opacity=".22"/>
+      <stop offset="1" stop-color="#ffd79a" stop-opacity="0"/>
+    </linearGradient>
+    <radialGradient id="vig" cx="50%" cy="46%" r="76%">
+      <stop offset=".58" stop-color="#000" stop-opacity="0"/>
+      <stop offset="1" stop-color="#000" stop-opacity=".62"/>
+    </radialGradient>
+  </defs>
+
+  <rect width="800" height="500" fill="url(#bg)"/>
+
+  <path d="M0 0H800L460 208H340Z" fill="#070b0f"/>
+  <path d="M0 0L340 208V332L0 500Z" fill="#0d141b"/>
+  <path d="M800 0L460 208V332L800 500Z" fill="#0b1117"/>
+  <path d="M0 500L340 332H460L800 500Z" fill="url(#floor)"/>
+  <rect x="340" y="208" width="120" height="124" fill="#0b1117"/>
+
+  <g fill="none" stroke="#1a2630" stroke-width="2" opacity=".8">
+    <path d="M56 34V472M112 68V444M168 103V417M224 137V389M280 171V362"/>
+    <path d="M744 34V472M688 68V444M632 103V417M576 137V389M520 171V362"/>
+  </g>
+
+  <g fill="none" stroke="#1e2b35" stroke-width="2.5" opacity=".8">
+    <path d="M0 420L340 322M800 420L460 322"/>
+    <path d="M0 446L340 326M800 446L460 326"/>
+    <path d="M340 322H460"/>
+  </g>
+
+  <g fill="none" stroke="#243440" stroke-width="3" opacity=".6">
+    <path d="M0 0L340 208H460L800 0"/>
+    <path d="M0 500L340 332H460L800 500"/>
+    <path d="M340 208V332M460 208V332"/>
+  </g>
+
+  <rect x="378" y="244" width="44" height="88" rx="3" fill="#05090c" stroke="#27343d" stroke-width="3"/>
+  <rect x="384" y="250" width="32" height="76" fill="#070c10"/>
+  <circle cx="410" cy="292" r="2.6" fill="#c8a45c"/>
+  <rect x="380" y="328" width="40" height="3" fill="#ffcf8a" opacity=".65"/>
+
+  <path d="M400 0V126" stroke="#1e2a33" stroke-width="3"/>
+  <path d="M372 138L428 138L520 322H280Z" fill="url(#cone)"/>
+  <path d="M372 138H428L416 108H384Z" fill="#0b1116" stroke="#2a3945" stroke-width="2"/>
+  <ellipse cx="400" cy="152" rx="70" ry="42" fill="url(#lampGlow)"/>
+  <circle cx="400" cy="146" r="8" fill="#ffd79a"/>
+
+  <ellipse cx="400" cy="288" rx="152" ry="114" fill="url(#spot)"/>
+
+  <g fill="#010305">
+    <circle cx="367" cy="266" r="7.5"/>
+    <path d="M359 272Q367 268 375 272L381 332H353Z"/>
+    <circle cx="437" cy="302" r="5.2"/>
+    <path d="M431 307Q437 304 443 307L446 332H428Z"/>
+  </g>
+
+  <g transform="translate(710 472) rotate(-28)">
+    <rect x="-15" y="-44" width="30" height="96" rx="10" fill="#12161a" stroke="#3d4b56" stroke-width="3"/>
+    <rect x="-21" y="-54" width="42" height="18" rx="6" fill="#1d252c" stroke="#3d4b56" stroke-width="3"/>
+    <rect x="-13" y="-58" width="26" height="6" rx="3" fill="#ffe2a8"/>
+  </g>
+
+  <text x="52" y="96" font-family="ui-monospace,'SF Mono',Menlo,monospace" font-size="14" letter-spacing="5" fill="#6d8b9e">NIGHT HOUSE · THREE.JS</text>
+  <text x="52" y="188" font-family="'PingFang TC','Noto Sans TC',sans-serif" font-size="96" font-weight="800" letter-spacing="6" fill="#eaf0f4">夜宅 3D</text>
+  <text x="56" y="238" font-family="'PingFang TC','Noto Sans TC',sans-serif" font-size="25" letter-spacing="9" fill="#9fb8c8">無聲逃生 · 第一人稱</text>
+
+  <rect width="800" height="500" fill="url(#vig)"/>
+</svg>

@@ -18,7 +18,7 @@ window.GAMES = [
   { title: "貓咪大戰爭 v2", tags: ["塔防", "策略"], path: "作品/cat-war/", cover: "作品/cat-war/cover.svg", note: "點貓出擊，撐過 20 波。" },
   { title: "塵埃混戰", tags: ["動作", "生存"], path: "作品/ink-dust/", cover: "作品/ink-dust/cover.svg", note: "水墨風波次混戰，升級再戰。" },
   { title: "夜宅：無聲逃生", tags: ["恐怖", "潛行"], path: "作品/night-manor/", cover: "作品/night-manor/cover.svg", note: "關燈潛行，躲開屋裡的東西。" },
-  { title: "夜宅 3D", tags: ["恐怖", "潛行"], path: "作品/night-manor-3d/", note: "夜宅的 3D 版：無聲逃生。" },
+  { title: "夜宅 3D", tags: ["恐怖", "潛行"], path: "作品/night-manor-3d/", cover: "作品/night-manor-3d/cover.svg", note: "夜宅的 3D 版：無聲逃生。" },
   { title: "方舟 2D：孤島", tags: ["生存", "冒險"], path: "作品/ark-island/", cover: "作品/ark-island/cover.svg", note: "在孤島採集、馴養，對抗巨獸。" },
   { title: "Pocket Shooter", tags: ["射擊", "太空"], path: "作品/pocket-shooter/", cover: "作品/pocket-shooter/cover.svg", note: "星際戰機射擊，守住三條戰線。" },
   { title: "時光穿梭機", tags: ["模擬", "科幻"], path: "作品/time-machine/", cover: "作品/time-machine/cover.svg", note: "輸入秒數穿越時空，注意能量。" },
