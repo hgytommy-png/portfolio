@@ -218,6 +218,10 @@ function startGallery() {
     a.className = 'card';
     // 同一分頁開啟：按瀏覽器返回鍵就能回到作品集（篩選與捲動位置會保留）
     a.href = g.url || g.path;
+    a.addEventListener('pointerdown', () => {
+      lastY = Math.round(scrollY);
+      saveScroll();
+    }, { passive: true });
 
     if (g.cover) {
       const img = document.createElement('img');
@@ -347,14 +351,20 @@ function startGallery() {
   }
 
   // 回頂部按鈕：捲過第一排才出現
+  let lastY = 0;
   let lastSave = 0;
+  const saveScroll = () => {
+    try { sessionStorage.setItem(SCROLL_KEY, String(lastY)); } catch (e) {}
+  };
   addEventListener('scroll', () => {
     toTop.classList.toggle('show', scrollY > 560);
+    lastY = Math.round(scrollY);
     const now = performance.now();
     if (now - lastSave < 200) return;
     lastSave = now;
-    try { sessionStorage.setItem(SCROLL_KEY, String(Math.round(scrollY))); } catch (e) {}
+    saveScroll();
   }, { passive: true });
+  addEventListener('pagehide', saveScroll);
 
   toTop.addEventListener('click', () => {
     const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -364,6 +374,7 @@ function startGallery() {
   // 回來時（不管是返回鍵還是重新整理）：回到剛才的捲動位置（等卡片畫好、圖片也到位再捲）
   let savedScroll = 0;
   try { savedScroll = Number(sessionStorage.getItem(SCROLL_KEY) || 0); } catch (e) {}
+  lastY = Math.round(savedScroll) || 0;
 
   render();
 
