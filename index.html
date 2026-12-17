@@ -347,14 +347,13 @@ function startGallery() {
   }
 
   // 回頂部按鈕：捲過第一排才出現
-  let scrollFrame = 0;
+  let lastSave = 0;
   addEventListener('scroll', () => {
-    if (scrollFrame) return;
-    scrollFrame = requestAnimationFrame(() => {
-      scrollFrame = 0;
-      toTop.classList.toggle('show', scrollY > 560);
-      try { sessionStorage.setItem(SCROLL_KEY, String(Math.round(scrollY))); } catch (e) {}
-    });
+    toTop.classList.toggle('show', scrollY > 560);
+    const now = performance.now();
+    if (now - lastSave < 200) return;
+    lastSave = now;
+    try { sessionStorage.setItem(SCROLL_KEY, String(Math.round(scrollY))); } catch (e) {}
   }, { passive: true });
 
   toTop.addEventListener('click', () => {
@@ -367,7 +366,7 @@ function startGallery() {
   if (nav && nav.type === 'back_forward') {
     let y = 0;
     try { y = Number(sessionStorage.getItem(SCROLL_KEY) || 0); } catch (e) {}
-    if (y > 0) requestAnimationFrame(() => window.scrollTo(0, y));
+    if (y > 0) window.scrollTo(0, y);
   }
 
   render();
