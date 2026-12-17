@@ -64,7 +64,7 @@
 
   <text x="56" y="150" font-family="'PingFang TC','Noto Sans TC',sans-serif" font-size="92" font-weight="800" fill="#fdf6e6">方舟 2D</text>
   <text x="60" y="216" font-family="'PingFang TC','Noto Sans TC',sans-serif" font-size="42" letter-spacing="16" fill="#ffd89a">孤島</text>
-  <text x="60" y="262" font-family="'PingFang TC','Noto Sans TC',sans-serif" font-size="20" letter-spacing="4" fill="#cfe4f2" opacity=".85">採集 · 製作 · 馴養生物</text>
+  <text x="60" y="72" font-family="'PingFang TC','Noto Sans TC',sans-serif" font-size="20" letter-spacing="4" fill="#cfe4f2" opacity=".9">採集 · 製作 · 馴養生物</text>
 
   <rect width="800" height="500" fill="url(#vig)"/>
 </svg>

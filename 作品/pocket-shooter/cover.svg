@@ -41,11 +41,11 @@
   </g>
 
   <g fill="#ffd34d">
-    <rect x="366" y="64" width="8" height="44" rx="4"/>
-    <rect x="369" y="132" width="8" height="44" rx="4"/>
-    <rect x="398" y="96" width="8" height="40" rx="4"/>
-    <rect x="250" y="92" width="8" height="40" rx="4"/>
-    <rect x="546" y="100" width="8" height="40" rx="4"/>
+    <rect x="248" y="240" width="8" height="40" rx="4"/>
+    <rect x="398" y="232" width="8" height="34" rx="4"/>
+    <rect x="544" y="244" width="8" height="38" rx="4"/>
+    <rect x="300" y="260" width="6" height="22" rx="3" opacity=".6"/>
+    <rect x="492" y="258" width="6" height="22" rx="3" opacity=".6"/>
   </g>
 
   <g transform="translate(400 392)">
