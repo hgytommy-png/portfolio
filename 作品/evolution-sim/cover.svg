@@ -1,0 +1,62 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500" role="img" aria-label="生態演化模擬器 封面">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="40%" r="82%">
+      <stop offset="0" stop-color="#13402c"/>
+      <stop offset=".55" stop-color="#0b2418"/>
+      <stop offset="1" stop-color="#04100a"/>
+    </radialGradient>
+    <radialGradient id="vig" cx="50%" cy="46%" r="76%">
+      <stop offset=".62" stop-color="#000" stop-opacity="0"/>
+      <stop offset="1" stop-color="#000" stop-opacity=".5"/>
+    </radialGradient>
+    <linearGradient id="tree" x1="0" y1="1" x2="0" y2="0">
+      <stop offset="0" stop-color="#b6a878"/>
+      <stop offset="1" stop-color="#f5efd6"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="800" height="500" fill="url(#bg)"/>
+
+  <g fill="none" stroke="#7fe3a4" opacity=".12" stroke-width="14">
+    <path d="M150 500Q236 360 180 210Q140 100 220 20"/>
+    <path d="M190 500Q276 360 220 210Q180 100 260 20"/>
+  </g>
+
+  <g fill="none" stroke="url(#tree)" stroke-linecap="round">
+    <path d="M400 494V410" stroke-width="24"/>
+    <path d="M400 432Q332 396 292 366" stroke-width="13"/>
+    <path d="M400 432Q468 396 508 366" stroke-width="13"/>
+    <path d="M298 372Q262 340 230 324" stroke-width="8"/>
+    <path d="M298 372Q318 334 310 300" stroke-width="8"/>
+    <path d="M502 372Q538 340 570 324" stroke-width="8"/>
+    <path d="M502 372Q482 334 490 300" stroke-width="8"/>
+    <path d="M400 410Q378 372 366 348" stroke-width="8"/>
+    <path d="M400 410Q422 372 434 348" stroke-width="8"/>
+  </g>
+
+  <g>
+    <circle cx="228" cy="320" r="18" fill="#f5d76e"/>
+    <circle cx="310" cy="294" r="15" fill="#7fe3a4"/>
+    <circle cx="366" cy="342" r="14" fill="#7fd8ff"/>
+    <circle cx="434" cy="342" r="14" fill="#ff9fb8"/>
+    <circle cx="490" cy="294" r="15" fill="#7fe3a4"/>
+    <circle cx="572" cy="320" r="18" fill="#f5d76e"/>
+    <circle cx="400" cy="402" r="19" fill="#f5efd6"/>
+  </g>
+
+  <rect y="466" width="800" height="34" fill="#04120a"/>
+  <g fill="#0c2a1b">
+    <ellipse cx="96" cy="456" rx="24" ry="20"/>
+    <ellipse cx="82" cy="432" rx="6" ry="18"/>
+    <ellipse cx="110" cy="432" rx="6" ry="18"/>
+    <path d="M142 450Q176 410 210 450Z"/>
+    <rect x="168" y="448" width="16" height="22"/>
+    <path d="M700 400L736 466H664Z"/>
+    <rect x="694" y="456" width="12" height="16"/>
+  </g>
+
+  <text x="400" y="96" text-anchor="middle" font-family="'PingFang TC','Noto Sans TC',sans-serif" font-size="66" font-weight="800" letter-spacing="8" fill="#f5efd6">生態演化模擬器</text>
+  <text x="400" y="136" text-anchor="middle" font-family="'PingFang TC','Noto Sans TC',sans-serif" font-size="22" letter-spacing="6" fill="#9fe0b8">基因 · 家譜 · 演化樹</text>
+
+  <rect width="800" height="500" fill="url(#vig)"/>
+</svg>

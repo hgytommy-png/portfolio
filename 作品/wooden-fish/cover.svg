@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500" role="img" aria-label="電子木魚 Pro 封面">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2e1c12"/>
+      <stop offset=".6" stop-color="#1c110b"/>
+      <stop offset="1" stop-color="#0d0806"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="50%" cy="50%" r="50%">
+      <stop offset="0" stop-color="#ffd58a" stop-opacity=".5"/>
+      <stop offset="1" stop-color="#ffd58a" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="wood" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#e0a35e"/>
+      <stop offset=".5" stop-color="#c1813f"/>
+      <stop offset="1" stop-color="#8e5a28"/>
+    </linearGradient>
+    <linearGradient id="wood2" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#d39552"/>
+      <stop offset="1" stop-color="#74451d"/>
+    </linearGradient>
+    <radialGradient id="vig" cx="50%" cy="46%" r="76%">
+      <stop offset=".62" stop-color="#000" stop-opacity="0"/>
+      <stop offset="1" stop-color="#000" stop-opacity=".5"/>
+    </radialGradient>
+  </defs>
+
+  <rect width="800" height="500" fill="url(#bg)"/>
+
+  <g stroke="#4a2c16" fill="none" opacity=".5">
+    <path d="M-20 90Q240 60 820 110" stroke-width="4"/>
+    <path d="M-20 180Q300 150 820 196" stroke-width="3"/>
+    <path d="M-20 300Q260 280 820 320" stroke-width="4"/>
+    <path d="M-20 420Q320 396 820 438" stroke-width="3"/>
+  </g>
+
+  <g fill="none" stroke="#ffd58a" opacity=".35" stroke-width="3">
+    <path d="M300 274Q400 218 500 274"/>
+    <path d="M256 266Q400 180 544 266"/>
+    <path d="M212 258Q400 144 588 258"/>
+  </g>
+
+  <path d="M232 396L306 252" stroke="#8a5a2c" stroke-width="16" stroke-linecap="round"/>
+  <path d="M232 396L306 252" stroke="#c89150" stroke-width="6" stroke-linecap="round" opacity=".7"/>
+  <circle cx="318" cy="236" r="34" fill="#d09a56" stroke="#f3c580" stroke-width="5"/>
+
+  <g transform="translate(400 334)">
+    <circle r="190" fill="url(#glow)"/>
+    <path d="M-142 6Q-152 -88 -62 -106Q0 -122 62 -106Q152 -88 142 6Q134 96 0 112Q-134 96 -142 6Z" fill="url(#wood)" stroke="#f3c580" stroke-width="6"/>
+    <path d="M-116 -14Q-120 -74 -52 -88Q0 -98 52 -88Q120 -74 116 -14Q110 54 0 68Q-110 54 -116 -14Z" fill="url(#wood2)" opacity=".9"/>
+    <path d="M-62 22Q-30 -6 0 4Q30 14 62 0" fill="none" stroke="#3a2110" stroke-width="10" stroke-linecap="round"/>
+    <path d="M-78 -48Q0 -70 78 -48" fill="none" stroke="#f5d49a" stroke-width="5" stroke-linecap="round" opacity=".6"/>
+  </g>
+
+  <text x="628" y="198" text-anchor="middle" transform="rotate(8 628 198)" font-family="'PingFang TC','Noto Sans TC',sans-serif" font-size="34" font-weight="700" fill="#ffe1a1">功德 +1</text>
+
+  <text x="400" y="100" text-anchor="middle" font-family="'PingFang TC','Noto Sans TC',sans-serif" font-size="72" font-weight="800" letter-spacing="8" fill="#ffe3ad">電子木魚</text>
+  <g transform="translate(676 80)">
+    <rect x="-36" y="-28" width="72" height="56" rx="14" fill="#c8842f"/>
+    <text x="0" y="14" text-anchor="middle" font-family="'Avenir Next',Helvetica,Arial,sans-serif" font-size="34" font-weight="800" fill="#fff6e1">Pro</text>
+  </g>
+  <text x="400" y="142" text-anchor="middle" font-family="'PingFang TC','Noto Sans TC',sans-serif" font-size="22" letter-spacing="6" fill="#d8a769">點擊敲擊 · 共鳴音效</text>
+
+  <rect width="800" height="500" fill="url(#vig)"/>
+</svg>

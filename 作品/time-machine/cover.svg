@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500" role="img" aria-label="時光穿梭機 封面">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="46%" r="80%">
+      <stop offset="0" stop-color="#0d3444"/>
+      <stop offset=".55" stop-color="#06202c"/>
+      <stop offset="1" stop-color="#020a10"/>
+    </radialGradient>
+    <radialGradient id="core" cx="50%" cy="50%" r="50%">
+      <stop offset="0" stop-color="#eafff8" stop-opacity=".95"/>
+      <stop offset=".35" stop-color="#5af0dc" stop-opacity=".5"/>
+      <stop offset="1" stop-color="#34d0c0" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="vig" cx="50%" cy="46%" r="76%">
+      <stop offset=".6" stop-color="#000" stop-opacity="0"/>
+      <stop offset="1" stop-color="#000" stop-opacity=".55"/>
+    </radialGradient>
+  </defs>
+
+  <rect width="800" height="500" fill="url(#bg)"/>
+
+  <g fill="none" stroke="#4de3cf" stroke-linecap="round" transform="translate(0 24)">
+    <g opacity=".22">
+      <circle cx="400" cy="258" r="236" stroke-width="1.5"/>
+      <circle cx="400" cy="258" r="200" stroke-width="2"/>
+      <circle cx="400" cy="258" r="160" stroke-width="1.5"/>
+    </g>
+    <circle cx="400" cy="258" r="120" stroke-width="2.5" opacity=".5"/>
+    <circle cx="400" cy="258" r="78" stroke-width="3" opacity=".7"/>
+    <g opacity=".32" stroke-dasharray="4 14">
+      <circle cx="400" cy="258" r="216" stroke-width="4"/>
+      <circle cx="400" cy="258" r="178" stroke-width="4"/>
+      <circle cx="400" cy="258" r="140" stroke-width="4"/>
+    </g>
+  </g>
+
+  <circle cx="400" cy="282" r="120" fill="url(#core)"/>
+
+  <g transform="translate(400 282)">
+    <g stroke="#eafff8" stroke-linecap="round" stroke-width="7">
+      <path d="M0 -156V-134M0 134V156M-156 0H-134M134 0H156"/>
+    </g>
+    <g stroke="#7fe8da" stroke-linecap="round" stroke-width="4" opacity=".7">
+      <path d="M-90 -90L-74 -74M90 90L74 74M-90 90L-74 74M90 -90L74 -74"/>
+    </g>
+    <path d="M0 0V-84" stroke="#eafff8" stroke-width="8" stroke-linecap="round"/>
+    <path d="M0 0L52 34" stroke="#ffc15a" stroke-width="8" stroke-linecap="round"/>
+    <circle r="11" fill="#ffc15a"/>
+  </g>
+
+  <text x="400" y="94" text-anchor="middle" font-family="'PingFang TC','Noto Sans TC',sans-serif" font-size="74" font-weight="800" letter-spacing="12" fill="#eafff8">時光穿梭機</text>
+  <text x="400" y="134" text-anchor="middle" font-family="ui-monospace,'SF Mono',Menlo,monospace" font-size="16" letter-spacing="5" fill="#9fe8e0">QUANTUM TEMPORAL DISPLACER</text>
+
+  <text x="400" y="476" text-anchor="middle" font-family="ui-monospace,'SF Mono',Menlo,monospace" font-size="34" font-weight="700" letter-spacing="8" fill="#ffc15a">00:05:00</text>
+
+  <rect width="800" height="500" fill="url(#vig)"/>
+</svg>

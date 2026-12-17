@@ -1,0 +1,80 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500" role="img" aria-label="貓咪大戰爭 v2 封面">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fff7ef"/>
+      <stop offset=".6" stop-color="#ffe3ee"/>
+      <stop offset="1" stop-color="#ffd0e2"/>
+    </linearGradient>
+    <linearGradient id="ground" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#c79ae8"/>
+      <stop offset="1" stop-color="#8f63c2"/>
+    </linearGradient>
+    <radialGradient id="vig" cx="50%" cy="46%" r="76%">
+      <stop offset=".62" stop-color="#5b1e3c" stop-opacity="0"/>
+      <stop offset="1" stop-color="#5b1e3c" stop-opacity=".22"/>
+    </radialGradient>
+  </defs>
+
+  <rect width="800" height="500" fill="url(#bg)"/>
+
+  <g fill="#ffffff" opacity=".55">
+    <circle cx="110" cy="250" r="10"/>
+    <circle cx="70" cy="336" r="6"/>
+    <circle cx="700" cy="250" r="10"/>
+    <circle cx="742" cy="336" r="6"/>
+    <circle cx="120" cy="150" r="5"/>
+    <circle cx="680" cy="160" r="5"/>
+  </g>
+
+  <g transform="translate(400 322)">
+    <path d="M-105 -60L-138 -168L-46 -110Z" fill="#fffaf5" stroke="#c2688f" stroke-width="8" stroke-linejoin="round"/>
+    <path d="M105 -60L138 -168L46 -110Z" fill="#fffaf5" stroke="#c2688f" stroke-width="8" stroke-linejoin="round"/>
+    <path d="M-96 -78L-116 -136L-66 -108Z" fill="#ffc1d6"/>
+    <path d="M96 -78L116 -136L66 -108Z" fill="#ffc1d6"/>
+    <ellipse rx="132" ry="112" fill="#fffaf5" stroke="#c2688f" stroke-width="8"/>
+    <ellipse cx="-48" cy="-12" rx="13" ry="19" fill="#3d1c2e"/>
+    <ellipse cx="48" cy="-12" rx="13" ry="19" fill="#3d1c2e"/>
+    <circle cx="-44" cy="-19" r="5" fill="#fff"/>
+    <circle cx="52" cy="-19" r="5" fill="#fff"/>
+    <ellipse cx="-84" cy="26" rx="18" ry="11" fill="#ffb1c9" opacity=".85"/>
+    <ellipse cx="84" cy="26" rx="18" ry="11" fill="#ffb1c9" opacity=".85"/>
+    <path d="M-7 20H7L0 30Z" fill="#e5809b"/>
+    <path d="M-22 42Q-10 54 0 42Q10 54 22 42" fill="none" stroke="#c2688f" stroke-width="5" stroke-linecap="round"/>
+    <path d="M-72 30L-118 22M-72 44L-118 50M72 30L118 22M72 44L118 50" stroke="#c2688f" stroke-width="4" stroke-linecap="round" fill="none"/>
+  </g>
+
+  <rect y="420" width="800" height="80" fill="url(#ground)"/>
+  <path d="M0 420H800" stroke="#ffffff" stroke-opacity=".6" stroke-width="4"/>
+
+  <g fill="#fffaf5" stroke="#8f63c2" stroke-width="8" stroke-linejoin="round">
+    <g transform="translate(128 442) scale(.55)">
+      <path d="M-60 -20L-74 -70L-26 -48Z"/>
+      <path d="M60 -20L74 -70L26 -48Z"/>
+      <circle r="52"/>
+    </g>
+    <g transform="translate(252 448) scale(.55)">
+      <path d="M-60 -20L-74 -70L-26 -48Z"/>
+      <path d="M60 -20L74 -70L26 -48Z"/>
+      <circle r="52"/>
+    </g>
+    <g transform="translate(548 448) scale(.55)">
+      <path d="M-60 -20L-74 -70L-26 -48Z"/>
+      <path d="M60 -20L74 -70L26 -48Z"/>
+      <circle r="52"/>
+    </g>
+    <g transform="translate(672 442) scale(.55)">
+      <path d="M-60 -20L-74 -70L-26 -48Z"/>
+      <path d="M60 -20L74 -70L26 -48Z"/>
+      <circle r="52"/>
+    </g>
+  </g>
+
+  <text x="400" y="100" text-anchor="middle" font-family="'PingFang TC','Noto Sans TC',sans-serif" font-size="74" font-weight="800" letter-spacing="6" fill="#5e2545">貓咪大戰爭</text>
+  <g transform="translate(670 60)">
+    <rect x="-34" y="-30" width="68" height="60" rx="18" fill="#34c7a5"/>
+    <text x="0" y="17" text-anchor="middle" font-family="'Avenir Next',Helvetica,Arial,sans-serif" font-size="40" font-weight="800" fill="#ffffff">v2</text>
+  </g>
+  <text x="400" y="144" text-anchor="middle" font-family="'PingFang TC','Noto Sans TC',sans-serif" font-size="22" letter-spacing="5" fill="#b0527c">塔防 · 點貓出擊</text>
+
+  <rect width="800" height="500" fill="url(#vig)"/>
+</svg>

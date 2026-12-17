@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500" role="img" aria-label="塵埃混戰 封面">
+  <defs>
+    <radialGradient id="paper" cx="46%" cy="40%" r="90%">
+      <stop offset="0" stop-color="#faf5e9"/>
+      <stop offset=".7" stop-color="#efe6d2"/>
+      <stop offset="1" stop-color="#dfd3bb"/>
+    </radialGradient>
+    <radialGradient id="ink" cx="50%" cy="50%" r="50%">
+      <stop offset="0" stop-color="#121212"/>
+      <stop offset=".64" stop-color="#1a1a1a" stop-opacity=".96"/>
+      <stop offset="1" stop-color="#1a1a1a" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="wash" cx="50%" cy="50%" r="50%">
+      <stop offset="0" stop-color="#2a2a2a" stop-opacity=".3"/>
+      <stop offset="1" stop-color="#2a2a2a" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="vig" cx="50%" cy="46%" r="76%">
+      <stop offset=".64" stop-color="#3a2c18" stop-opacity="0"/>
+      <stop offset="1" stop-color="#3a2c18" stop-opacity=".3"/>
+    </radialGradient>
+  </defs>
+
+  <rect width="800" height="500" fill="url(#paper)"/>
+
+  <ellipse cx="560" cy="268" rx="300" ry="240" fill="url(#wash)"/>
+  <ellipse cx="240" cy="430" rx="260" ry="120" fill="url(#wash)"/>
+
+  <circle cx="548" cy="264" r="198" fill="url(#ink)"/>
+  <path d="M400 392C462 346 516 358 612 296C592 388 522 428 446 460Z" fill="#161616" opacity=".92"/>
+  <g fill="#161616">
+    <circle cx="326" cy="172" r="14"/>
+    <circle cx="360" cy="120" r="7"/>
+    <circle cx="730" cy="420" r="18"/>
+    <circle cx="692" cy="468" r="9"/>
+    <circle cx="288" cy="424" r="8"/>
+  </g>
+
+  <g fill="none" stroke="#1b1b1b" stroke-linecap="round" opacity=".9">
+    <path d="M322 332Q418 302 502 320" stroke-width="9"/>
+    <path d="M340 384Q438 360 542 376" stroke-width="5"/>
+  </g>
+
+  <g font-family="'Songti TC','Noto Serif TC',serif" font-size="86" font-weight="900" text-anchor="middle" fill="#121212">
+    <text x="148" y="152">塵</text>
+    <text x="148" y="250">埃</text>
+    <text x="148" y="348">混</text>
+    <text x="148" y="446">戰</text>
+  </g>
+
+  <g transform="translate(692 76)">
+    <rect x="-36" y="-36" width="72" height="72" rx="6" fill="#b3271e"/>
+    <rect x="-30" y="-30" width="60" height="60" rx="3" fill="none" stroke="#f6e9dc" stroke-width="3" opacity=".85"/>
+    <text x="0" y="16" text-anchor="middle" font-family="'Songti TC','Noto Serif TC',serif" font-size="42" font-weight="900" fill="#f6e9dc">塵</text>
+  </g>
+
+  <text x="60" y="62" font-family="'PingFang TC','Noto Sans TC',sans-serif" font-size="22" letter-spacing="6" fill="#4a3d2c">水墨風 · 波次混戰</text>
+
+  <rect width="800" height="500" fill="url(#vig)"/>
+</svg>

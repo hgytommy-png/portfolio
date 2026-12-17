@@ -1,0 +1,69 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500" role="img" aria-label="Pocket Shooter 封面">
+  <defs>
+    <linearGradient id="space" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#08031f"/>
+      <stop offset=".5" stop-color="#12093a"/>
+      <stop offset="1" stop-color="#1e0b38"/>
+    </linearGradient>
+    <radialGradient id="nebula" cx="50%" cy="50%" r="50%">
+      <stop offset="0" stop-color="#7a3cff" stop-opacity=".4"/>
+      <stop offset="1" stop-color="#7a3cff" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="vig" cx="50%" cy="46%" r="76%">
+      <stop offset=".6" stop-color="#000" stop-opacity="0"/>
+      <stop offset="1" stop-color="#000" stop-opacity=".55"/>
+    </radialGradient>
+  </defs>
+
+  <rect width="800" height="500" fill="url(#space)"/>
+  <ellipse cx="560" cy="180" rx="300" ry="220" fill="url(#nebula)"/>
+  <ellipse cx="180" cy="380" rx="260" ry="200" fill="url(#nebula)" opacity=".6"/>
+
+  <g fill="#ffffff" opacity=".85">
+    <circle cx="64" cy="60" r="1.6"/>
+    <circle cx="148" cy="110" r="1.2"/>
+    <circle cx="236" cy="52" r="1.6"/>
+    <circle cx="318" cy="150" r="1.2"/>
+    <circle cx="476" cy="60" r="1.4"/>
+    <circle cx="540" cy="196" r="1.2"/>
+    <circle cx="620" cy="90" r="1.6"/>
+    <circle cx="708" cy="180" r="1.2"/>
+    <circle cx="756" cy="60" r="1.6"/>
+    <circle cx="92" cy="220" r="1.2"/>
+    <circle cx="680" cy="290" r="1.4"/>
+    <circle cx="120" cy="330" r="1.2"/>
+  </g>
+
+  <g fill="#ff5c7a">
+    <path d="M250 196L268 224L232 224Z"/>
+    <path d="M400 186L420 216L380 216Z"/>
+    <path d="M548 200L566 228L530 228Z"/>
+  </g>
+
+  <g fill="#ffd34d">
+    <rect x="366" y="64" width="8" height="44" rx="4"/>
+    <rect x="369" y="132" width="8" height="44" rx="4"/>
+    <rect x="398" y="96" width="8" height="40" rx="4"/>
+    <rect x="250" y="92" width="8" height="40" rx="4"/>
+    <rect x="546" y="100" width="8" height="40" rx="4"/>
+  </g>
+
+  <g transform="translate(400 392)">
+    <g fill="#35e0ff">
+      <rect x="-4" y="-108" width="8" height="40"/>
+      <rect x="-16" y="-86" width="32" height="44"/>
+      <rect x="-44" y="-58" width="88" height="16"/>
+      <rect x="-58" y="-42" width="16" height="40"/>
+      <rect x="42" y="-42" width="16" height="40"/>
+      <rect x="-12" y="-42" width="24" height="72"/>
+    </g>
+    <rect x="-8" y="-74" width="16" height="26" fill="#ffd34d"/>
+    <rect x="-22" y="30" width="12" height="16" fill="#ffb347"/>
+    <rect x="10" y="30" width="12" height="16" fill="#ffb347"/>
+  </g>
+
+  <text x="400" y="112" text-anchor="middle" font-family="ui-monospace,'SF Mono',Menlo,monospace" font-size="62" font-weight="800" letter-spacing="8" fill="#eaf7ff">POCKET SHOOTER</text>
+  <text x="400" y="152" text-anchor="middle" font-family="'PingFang TC','Noto Sans TC',sans-serif" font-size="22" letter-spacing="8" fill="#7fd8ff">星際防線 · 三條戰線</text>
+
+  <rect width="800" height="500" fill="url(#vig)"/>
+</svg>

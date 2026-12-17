@@ -1,0 +1,70 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500" role="img" aria-label="方舟 2D：孤島 封面">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="330" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#0a2740"/>
+      <stop offset=".5" stop-color="#1d5878"/>
+      <stop offset=".82" stop-color="#d9793f"/>
+      <stop offset="1" stop-color="#ffd07a"/>
+    </linearGradient>
+    <linearGradient id="sea" x1="0" y1="330" x2="0" y2="500" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#f3b066"/>
+      <stop offset=".22" stop-color="#2b6d8a"/>
+      <stop offset="1" stop-color="#0b2c44"/>
+    </linearGradient>
+    <radialGradient id="sunG" cx="50%" cy="50%" r="50%">
+      <stop offset="0" stop-color="#fff3c2"/>
+      <stop offset=".6" stop-color="#ffbd57"/>
+      <stop offset="1" stop-color="#ff8a3d"/>
+    </radialGradient>
+    <radialGradient id="sunGlow" cx="50%" cy="50%" r="50%">
+      <stop offset="0" stop-color="#ffb657" stop-opacity=".55"/>
+      <stop offset="1" stop-color="#ffb657" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="vig" cx="50%" cy="46%" r="76%">
+      <stop offset=".64" stop-color="#000" stop-opacity="0"/>
+      <stop offset="1" stop-color="#000" stop-opacity=".5"/>
+    </radialGradient>
+  </defs>
+
+  <rect width="800" height="330" fill="url(#sky)"/>
+  <circle cx="560" cy="302" r="168" fill="url(#sunGlow)"/>
+  <circle cx="560" cy="302" r="72" fill="url(#sunG)"/>
+
+  <g fill="#1b4a63" opacity=".5">
+    <ellipse cx="150" cy="96" rx="120" ry="14"/>
+    <ellipse cx="620" cy="150" rx="150" ry="12"/>
+    <ellipse cx="330" cy="180" rx="90" ry="9"/>
+  </g>
+
+  <rect y="330" width="800" height="170" fill="url(#sea)"/>
+  <g fill="#ffd89a" opacity=".45">
+    <rect x="516" y="342" width="98" height="4" rx="2"/>
+    <rect x="536" y="360" width="62" height="4" rx="2"/>
+    <rect x="548" y="380" width="38" height="4" rx="2"/>
+    <rect x="538" y="402" width="56" height="4" rx="2"/>
+    <rect x="556" y="428" width="24" height="4" rx="2"/>
+  </g>
+
+  <path d="M118 344Q190 300 256 318Q320 262 396 304Q458 260 522 302Q584 292 678 344Z" fill="#102434"/>
+
+  <g fill="#0a1c28">
+    <path d="M316 322Q310 282 296 258" fill="none" stroke="#0a1c28" stroke-width="12" stroke-linecap="round"/>
+    <path d="M296 258Q268 244 244 252Q272 228 296 258Q290 232 306 216Q314 242 296 258Q322 238 340 248Q318 250 296 258Q312 264 324 276Q302 270 296 258Z"/>
+    <path d="M460 330Q458 296 446 274" fill="none" stroke="#0a1c28" stroke-width="10" stroke-linecap="round"/>
+    <path d="M446 274Q422 262 402 268Q426 248 446 274Q440 250 454 236Q460 258 446 274Q468 256 486 264Q466 268 446 274Z"/>
+  </g>
+
+  <path d="M396 306Q404 290 420 294Q424 282 436 286Q430 298 438 308Z" fill="#0a1c28"/>
+
+  <g fill="none" stroke="#0a1c28" stroke-width="4" stroke-linecap="round" opacity=".85">
+    <path d="M196 118Q206 108 216 118"/>
+    <path d="M252 92Q260 84 268 92"/>
+    <path d="M392 132Q400 124 408 132"/>
+  </g>
+
+  <text x="56" y="150" font-family="'PingFang TC','Noto Sans TC',sans-serif" font-size="92" font-weight="800" fill="#fdf6e6">方舟 2D</text>
+  <text x="60" y="216" font-family="'PingFang TC','Noto Sans TC',sans-serif" font-size="42" letter-spacing="16" fill="#ffd89a">孤島</text>
+  <text x="60" y="262" font-family="'PingFang TC','Noto Sans TC',sans-serif" font-size="20" letter-spacing="4" fill="#cfe4f2" opacity=".85">採集 · 製作 · 馴養生物</text>
+
+  <rect width="800" height="500" fill="url(#vig)"/>
+</svg>
