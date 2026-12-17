@@ -145,7 +145,12 @@
   .msg{min-height:18px; margin:8px 0 0; font-size:13px; color:#e0655f}
   .msg.ok{color:#3fae7a}
 
-  .admin{margin-top:28px; padding:18px; border:1px solid var(--line); border-radius:var(--radius); background:var(--panel)}
+  .admin{margin-top:24px; padding:18px; border:1px solid var(--line); border-radius:var(--radius); background:var(--panel); order:2}
+  .wrap{display:flex; flex-direction:column}
+  .wrap > header{order:1}
+  .wrap > .controls{order:3}
+  .wrap > .grid{order:4}
+  .wrap > footer{order:5}
   .admin-head{display:flex; align-items:center; justify-content:space-between; gap:10px}
   .admin h2{margin:2px 0 0; font-size:22px}
   .admin h3{margin:24px 0 8px; font-size:14px; color:var(--muted); letter-spacing:.08em}

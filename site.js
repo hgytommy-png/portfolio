@@ -289,8 +289,15 @@
       del.className = 'pill thin';
       del.textContent = '刪除';
       del.setAttribute('aria-label', '刪除 ' + (g.title || ''));
+      let armed = 0;
       del.addEventListener('click', () => {
-        if (!confirm('要從作品集刪除「' + (g.title || '未命名') + '」嗎？（遊戲檔案不會被刪）')) return;
+        const now = Date.now();
+        if (now - armed > 4000) {
+          armed = now;
+          del.textContent = '再按一次';
+          del.classList.add('solid');
+          return;
+        }
         const next = currentGames().filter((_, i) => i !== index);
         saveWorks(next);
       });
