@@ -8,7 +8,7 @@
 <title>作品集 · 程式遊戲</title>
 <style>
   :root{
-    color-scheme: light dark;
+    color-scheme: dark;
     --bg:#0b0d10;
     --panel:#14171c;
     --line:#242a32;
@@ -19,11 +19,18 @@
     --radius:18px;
   }
   @media (prefers-color-scheme: light){
-    :root{
+    :root:not([data-theme]){
+      color-scheme: light;
       --bg:#f6f7f9; --panel:#fff; --line:#e3e7ed; --text:#11161c;
       --muted:#5b6672; --accent:#0b66c3; --shadow:0 10px 26px rgba(18,28,45,.09);
     }
   }
+  :root[data-theme="light"]{
+    color-scheme: light;
+    --bg:#f6f7f9; --panel:#fff; --line:#e3e7ed; --text:#11161c;
+    --muted:#5b6672; --accent:#0b66c3; --shadow:0 10px 26px rgba(18,28,45,.09);
+  }
+  :root[data-theme="dark"]{ color-scheme: dark; }
   *{box-sizing:border-box}
   html{-webkit-text-size-adjust:100%}
   body{
@@ -104,6 +111,56 @@
   .empty code{font-size:13px; background:var(--line); border-radius:5px; padding:1px 5px}
   footer{margin-top:40px; border-top:1px solid var(--line); padding-top:16px; font-size:13px; color:var(--muted)}
 
+  [hidden]{display:none!important}
+  .topbar{display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:6px}
+  .top-actions{display:flex; gap:8px}
+  .pill{
+    display:inline-flex; align-items:center; gap:5px; padding:8px 12px; border-radius:999px;
+    border:1px solid var(--line); background:var(--panel); color:var(--text);
+    font:inherit; font-size:13px; font-weight:600; cursor:pointer; white-space:nowrap;
+    -webkit-tap-highlight-color:transparent; touch-action:manipulation;
+    transition:transform .12s ease, border-color .15s ease, background .15s ease;
+  }
+  .pill:hover{border-color:var(--muted)}
+  .pill:active{transform:scale(.93)}
+  .pill.solid{background:var(--text); border-color:var(--text); color:var(--bg)}
+  .pill.thin{padding:5px 10px; font-size:12px}
+
+  dialog{
+    border:1px solid var(--line); border-radius:16px; padding:18px;
+    background:var(--panel); color:var(--text); width:min(340px, 92vw);
+    box-shadow:var(--shadow);
+  }
+  dialog::backdrop{background:rgba(0,0,0,.6)}
+  dialog h2{margin:0 0 4px; font-size:18px}
+  .field{display:flex; flex-direction:column; gap:6px; margin-top:10px; font-size:12.5px; color:var(--muted)}
+  .field input{
+    width:100%; border:1px solid var(--line); border-radius:10px; padding:10px 12px;
+    background:var(--bg); color:var(--text); font:inherit; font-size:15px;
+    -webkit-appearance:none; appearance:none;
+    transition:border-color .16s ease, box-shadow .16s ease;
+  }
+  .field input:focus{outline:none; border-color:var(--accent); box-shadow:0 0 0 3px color-mix(in srgb, var(--accent) 26%, transparent)}
+  .row{display:flex; justify-content:flex-end; gap:8px; margin-top:16px}
+  .msg{min-height:18px; margin:8px 0 0; font-size:13px; color:#e0655f}
+  .msg.ok{color:#3fae7a}
+
+  .admin{margin-top:28px; padding:18px; border:1px solid var(--line); border-radius:var(--radius); background:var(--panel)}
+  .admin-head{display:flex; align-items:center; justify-content:space-between; gap:10px}
+  .admin h2{margin:2px 0 0; font-size:22px}
+  .admin h3{margin:24px 0 8px; font-size:14px; color:var(--muted); letter-spacing:.08em}
+  .stats{display:grid; grid-template-columns:repeat(4, 1fr); gap:8px}
+  .stat{border:1px solid var(--line); border-radius:12px; padding:10px 6px; text-align:center}
+  .stat span{display:block; font-size:11px; color:var(--muted)}
+  .stat b{display:block; margin-top:3px; font-size:19px; font-variant-numeric:tabular-nums}
+  .hint{margin:8px 0 0; font-size:12.5px; color:var(--muted)}
+  .hint code{font-size:12px; background:var(--line); border-radius:5px; padding:1px 5px}
+  .work-list{list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:6px}
+  .work-list li{display:flex; align-items:center; gap:8px; border:1px solid var(--line); border-radius:10px; padding:8px 10px; font-size:13.5px}
+  .work-list li b{flex:1; min-width:0; font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+  .add-work{margin-top:10px; border:1px dashed var(--line); border-radius:12px; padding:10px 12px}
+  .add-work summary{cursor:pointer; font-size:13.5px; -webkit-user-select:none; user-select:none}
+
   .to-top{
     position:fixed; z-index:50;
     right:calc(16px + env(safe-area-inset-right));
@@ -127,7 +184,13 @@
 <body>
 <div class="wrap">
   <header>
-    <p class="eyebrow">Portfolio</p>
+    <div class="topbar">
+      <p class="eyebrow">Portfolio</p>
+      <div class="top-actions">
+        <button type="button" class="pill" id="themeBtn" aria-label="切換日夜">☾ 夜</button>
+        <button type="button" class="pill" id="loginBtn">作者登入</button>
+      </div>
+    </div>
     <h1>作品集</h1>
     <p class="lede" id="lede" aria-live="polite">程式遊戲</p>
   </header>
@@ -142,10 +205,73 @@
 
   <main class="grid" id="grid"></main>
 
+  <section class="admin" id="admin" hidden aria-label="作者面板">
+    <div class="admin-head">
+      <div>
+        <p class="eyebrow">Author</p>
+        <h2 id="whoami">作者面板</h2>
+      </div>
+      <button type="button" class="pill" id="logoutBtn">登出</button>
+    </div>
+
+    <h3>瀏覽統計</h3>
+    <div class="stats">
+      <div class="stat"><span>今日</span><b id="stToday">–</b></div>
+      <div class="stat"><span>本週</span><b id="stWeek">–</b></div>
+      <div class="stat"><span>本月</span><b id="stMonth">–</b></div>
+      <div class="stat"><span>總計</span><b id="stTotal">–</b></div>
+    </div>
+    <p class="hint" id="statsHint">正在讀取瀏覽次數…</p>
+
+    <h3>作品管理</h3>
+    <ul class="work-list" id="workList"></ul>
+    <details class="add-work">
+      <summary>＋ 新增作品</summary>
+      <form id="workForm" novalidate>
+        <label class="field">名稱<input id="wTitle" required autocomplete="off"></label>
+        <label class="field">網址（資料夾路徑，或 https 外部連結）<input id="wPath" required autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="作品/tetris/"></label>
+        <label class="field">一句話簡介<input id="wNote" autocomplete="off"></label>
+        <label class="field">類型（用逗號分開）<input id="wTags" autocomplete="off" placeholder="策略, 戰棋"></label>
+        <label class="field">封面圖（可省略）<input id="wCover" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="作品/tetris/cover.svg"></label>
+        <label class="field">年份（可省略）<input id="wYear" inputmode="numeric" autocomplete="off"></label>
+        <p class="msg" id="workMsg" role="status"></p>
+        <div class="row"><button type="submit" class="pill solid">新增</button></div>
+      </form>
+    </details>
+
+    <h3>新增作者帳號</h3>
+    <ul class="work-list" id="authorList"></ul>
+    <form id="authorForm" novalidate>
+      <label class="field">帳號（3～64 個英文字母、數字、_ . -）<input id="aName" required autocomplete="off" autocapitalize="none" spellcheck="false"></label>
+      <label class="field">密碼（至少 6 個字）<input id="aPass" type="password" required autocomplete="new-password"></label>
+      <p class="msg" id="authorMsg" role="status"></p>
+      <div class="row"><button type="submit" class="pill solid">建立帳號</button></div>
+    </form>
+
+    <h3>GitHub 同步</h3>
+    <p class="hint">沒有 token 時，變更只留在這台裝置（草稿）。在 GitHub 建一個 fine-grained token（只給這個 repo 的 Contents 讀寫）貼在這裡，變更就會 commit 到 <code>games.js</code>／<code>authors.js</code>，所有訪客都看得到；token 只存在這台裝置。</p>
+    <label class="field">GitHub token<input id="ghToken" type="password" autocomplete="off" spellcheck="false"></label>
+    <div class="row"><button type="button" class="pill" id="saveTokenBtn">儲存 token</button></div>
+    <p class="msg" id="syncMsg" role="status"></p>
+  </section>
+
   <footer>程式遊戲作品集 · 用 GitHub Pages 發佈</footer>
 </div>
 
 <button type="button" class="to-top" id="toTop" aria-label="回頂部">↑</button>
+
+<dialog id="loginDlg" aria-labelledby="loginTitle">
+  <form id="loginForm" novalidate>
+    <h2 id="loginTitle">作者登入</h2>
+    <label class="field">帳號<input id="loginName" autocomplete="username" autocapitalize="none" spellcheck="false"></label>
+    <label class="field">密碼<input id="loginPass" type="password" autocomplete="current-password"></label>
+    <p class="msg" id="loginMsg" role="status"></p>
+    <div class="row">
+      <button type="button" class="pill" id="loginCancel">取消</button>
+      <button type="submit" class="pill solid">登入</button>
+    </div>
+  </form>
+</dialog>
 
 <script>
 // 每次載入都抓最新的 games.js（GitHub Pages 會快取舊檔約 10 分鐘）
@@ -155,7 +281,21 @@ gamesTag.onload = gamesTag.onerror = startGallery;
 document.head.append(gamesTag);
 
 function startGallery() {
-  const games = Array.isArray(window.GAMES) ? window.GAMES.filter(g => g && (g.url || g.path)) : [];
+  let source = Array.isArray(window.GAMES) ? window.GAMES : [];
+  // 作者面板改的作品（草稿）先套用；跟 games.js 一樣時就自動清掉草稿
+  try {
+    const draft = JSON.parse(localStorage.getItem('portfolio:draft') || 'null');
+    if (draft && Array.isArray(draft.games)) {
+      if (JSON.stringify(draft.games) === JSON.stringify(source)) {
+        delete draft.games;
+        if (draft.authors) localStorage.setItem('portfolio:draft', JSON.stringify(draft));
+        else localStorage.removeItem('portfolio:draft');
+      } else {
+        source = draft.games;
+      }
+    }
+  } catch (e) {}
+  const games = source.filter(g => g && (g.url || g.path));
   const grid = document.getElementById('grid');
   const lede = document.getElementById('lede');
   const controls = document.getElementById('controls');
@@ -388,5 +528,6 @@ function startGallery() {
   }
 }
 </script>
+<script src="site.js"></script>
 </body>
 </html>
