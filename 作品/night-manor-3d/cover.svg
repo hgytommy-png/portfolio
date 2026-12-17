@@ -22,6 +22,10 @@
       <stop offset="0" stop-color="#ffd79a" stop-opacity=".22"/>
       <stop offset="1" stop-color="#ffd79a" stop-opacity="0"/>
     </linearGradient>
+    <linearGradient id="beam" x1="684" y1="423" x2="380" y2="250" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#ffe2a8" stop-opacity=".26"/>
+      <stop offset="1" stop-color="#ffe2a8" stop-opacity="0"/>
+    </linearGradient>
     <radialGradient id="vig" cx="50%" cy="46%" r="76%">
       <stop offset=".58" stop-color="#000" stop-opacity="0"/>
       <stop offset="1" stop-color="#000" stop-opacity=".62"/>
@@ -58,11 +62,11 @@
   <circle cx="410" cy="292" r="2.6" fill="#c8a45c"/>
   <rect x="380" y="328" width="40" height="3" fill="#ffcf8a" opacity=".65"/>
 
-  <path d="M400 0V126" stroke="#1e2a33" stroke-width="3"/>
-  <path d="M372 138L428 138L520 322H280Z" fill="url(#cone)"/>
-  <path d="M372 138H428L416 108H384Z" fill="#0b1116" stroke="#2a3945" stroke-width="2"/>
-  <ellipse cx="400" cy="152" rx="70" ry="42" fill="url(#lampGlow)"/>
-  <circle cx="400" cy="146" r="8" fill="#ffd79a"/>
+  <path d="M560 0V126" stroke="#1e2a33" stroke-width="3"/>
+  <path d="M532 138H588L660 322H460Z" fill="url(#cone)"/>
+  <path d="M532 138H588L576 108H544Z" fill="#0b1116" stroke="#2a3945" stroke-width="2"/>
+  <ellipse cx="560" cy="152" rx="70" ry="42" fill="url(#lampGlow)"/>
+  <circle cx="560" cy="146" r="8" fill="#ffd79a"/>
 
   <ellipse cx="400" cy="288" rx="152" ry="114" fill="url(#spot)"/>
 
@@ -78,6 +82,7 @@
     <rect x="-21" y="-54" width="42" height="18" rx="6" fill="#1d252c" stroke="#3d4b56" stroke-width="3"/>
     <rect x="-13" y="-58" width="26" height="6" rx="3" fill="#ffe2a8"/>
   </g>
+  <path d="M684 423L300 196L520 352Z" fill="url(#beam)"/>
 
   <text x="52" y="96" font-family="ui-monospace,'SF Mono',Menlo,monospace" font-size="14" letter-spacing="5" fill="#6d8b9e">NIGHT HOUSE · THREE.JS</text>
   <text x="52" y="188" font-family="'PingFang TC','Noto Sans TC',sans-serif" font-size="96" font-weight="800" letter-spacing="6" fill="#eaf0f4">夜宅 3D</text>
