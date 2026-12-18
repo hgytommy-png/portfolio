@@ -28,6 +28,17 @@
     else document.documentElement.removeAttribute('data-theme');
     themeBtn.textContent = isLight() ? '☀︎ 日' : '☾ 夜';
     themeBtn.setAttribute('aria-label', isLight() ? '切換成夜間（深色系）' : '切換成日間（淺色系）');
+    // 瀏覽器狀態列／視窗邊框跟著目前的主題走（沒選過就交還給 media 查詢）
+    document.querySelectorAll('meta[name="theme-color"]').forEach((m) => {
+      if (!('media' in m.dataset)) m.dataset.media = m.getAttribute('media') || '';
+      if (theme) {
+        m.removeAttribute('media');
+        m.content = theme === 'light' ? '#f6f7f9' : '#0b0d10';
+      } else if (m.dataset.media) {
+        m.setAttribute('media', m.dataset.media);
+        m.content = m.dataset.media.includes('light') ? '#f6f7f9' : '#0b0d10';
+      }
+    });
   }
 
   paintTheme();

@@ -6,6 +6,13 @@
 <meta name="theme-color" content="#0b0d10" media="(prefers-color-scheme: dark)">
 <meta name="theme-color" content="#f6f7f9" media="(prefers-color-scheme: light)">
 <title>作品集 · 程式遊戲</title>
+<meta name="description" content="我自己做的程式遊戲作品集：策略、恐怖、模擬、休閒，全部可以直接在瀏覽器裡玩。">
+<meta property="og:type" content="website">
+<meta property="og:title" content="作品集 · 程式遊戲">
+<meta property="og:description" content="我自己做的程式遊戲作品集：全部可以直接在瀏覽器裡玩。">
+<meta name="twitter:card" content="summary">
+<meta name="format-detection" content="telephone=no">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
 <style>
   :root{
     color-scheme: dark;
@@ -82,6 +89,7 @@
   .chip:hover{color:var(--text); border-color:var(--muted)}
   .chip:active{transform:scale(.93)}
   .chip[aria-pressed="true"]{background:var(--text); border-color:var(--text); color:var(--bg)}
+  .chip-n{margin-left:6px; font-size:11px; opacity:.62; font-variant-numeric:tabular-nums}
 
   .grid{display:grid; grid-template-columns:repeat(auto-fill,minmax(232px,1fr)); gap:16px}
   .card{
@@ -181,12 +189,64 @@
   .to-top.show{opacity:.92; visibility:visible; transform:none}
   .to-top:active{transform:scale(.88)}
 
+  /* ---------- 細節：閱讀進度、骨架、排序、卡片動態 ---------- */
+  .progress{position:fixed; top:0; left:0; right:0; height:3px; z-index:64; pointer-events:none}
+  .progress i{
+    display:block; height:100%; width:0;
+    background:linear-gradient(90deg, var(--accent), color-mix(in srgb, var(--accent) 45%, #b07cff));
+    transition:width .12s linear;
+  }
+  .skip{
+    position:absolute; top:0; left:-9999px; z-index:70; text-decoration:none;
+    background:var(--panel); color:var(--text); border:1px solid var(--line);
+    border-radius:0 0 12px 0; padding:10px 16px; font-size:14px;
+  }
+  .skip:focus{left:0}
+
+  .sortbar{display:flex; align-items:center; gap:8px; flex-wrap:wrap}
+  .sortbar .note{margin-left:auto; font-size:12px; color:var(--muted)}
+  .select{
+    -webkit-appearance:none; appearance:none; cursor:pointer; touch-action:manipulation;
+    border:1px solid var(--line); border-radius:999px; background-color:var(--panel); color:var(--text);
+    font:inherit; font-size:13px; padding:7px 30px 7px 13px;
+    background-image:url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%238b95a1' stroke-width='1.6' stroke-linecap='round'/%3E%3C/svg%3E");
+    background-repeat:no-repeat; background-position:right 11px center;
+    transition:border-color .15s ease, transform .12s ease;
+  }
+  .select:hover{border-color:var(--muted)}
+  .select:active{transform:scale(.97)}
+  .select:focus-visible{outline:2px solid var(--accent); outline-offset:2px}
+
+  .cover{transition:transform .55s cubic-bezier(.2,.7,.3,1)}
+  .card:hover .cover{transform:scale(1.045)}
+  .card.reveal{animation:rise .42s cubic-bezier(.2,.7,.3,1) backwards}
+  @keyframes rise{from{opacity:0; transform:translateY(12px)} to{opacity:1; transform:translateY(0)}}
+  .badge.played{color:var(--accent); border-color:color-mix(in srgb, var(--accent) 38%, var(--line))}
+
+  .skel{border:1px solid var(--line); border-radius:var(--radius); background:var(--panel); overflow:hidden; animation:pulse 1.5s ease-in-out infinite}
+  .skel-cover{aspect-ratio:16/10; background:color-mix(in srgb, var(--line) 75%, transparent)}
+  .skel-body{padding:14px 15px 16px; display:flex; flex-direction:column; gap:9px}
+  .skel-line{height:10px; border-radius:999px; background:color-mix(in srgb, var(--line) 75%, transparent)}
+  .skel-line.short{width:55%}
+  @keyframes pulse{0%,100%{opacity:1} 50%{opacity:.5}}
+
+  .empty .row-empty{display:flex; gap:8px; margin-top:14px}
+
+  #grid:focus{outline:none}
+  #grid{scroll-margin-top:16px}
+
+  footer{display:flex; flex-wrap:wrap; gap:6px 14px; justify-content:space-between; align-items:baseline}
+  footer a{color:var(--text); text-decoration:none; border-bottom:1px solid var(--line)}
+  footer a:hover{border-color:var(--muted)}
+
   @media (prefers-reduced-motion: reduce){
     *,*::before,*::after{transition:none!important; animation:none!important; scroll-behavior:auto!important}
   }
 </style>
 </head>
 <body>
+<div class="progress" aria-hidden="true"><i id="progressBar"></i></div>
+<a class="skip" href="#grid">跳到作品列表</a>
 <div class="wrap">
   <header>
     <div class="topbar">
@@ -206,9 +266,18 @@
       <button type="button" class="clear" id="clear" aria-label="清除搜尋">×</button>
     </div>
     <div class="tags" id="tags"></div>
+    <div class="sortbar">
+      <select id="sort" class="select" aria-label="排序方式">
+        <option value="year">新到舊</option>
+        <option value="old">舊到新</option>
+        <option value="title">名稱</option>
+      </select>
+      <button type="button" class="pill thin" id="randomBtn" title="隨機挑一款還沒玩的">隨機一款</button>
+      <span class="note" id="count"></span>
+    </div>
   </div>
 
-  <main class="grid" id="grid"></main>
+  <main class="grid" id="grid" tabindex="-1"></main>
 
   <section class="admin" id="admin" hidden aria-label="作者面板">
     <div class="admin-head">
@@ -260,7 +329,10 @@
     <p class="msg" id="syncMsg" role="status"></p>
   </section>
 
-  <footer>程式遊戲作品集 · 用 GitHub Pages 發佈</footer>
+  <footer>
+    <span>程式遊戲作品集 · 用 GitHub Pages 發佈</span>
+    <a href="https://github.com/hgytommy-png/portfolio" target="_blank" rel="noopener">GitHub</a>
+  </footer>
 </div>
 
 <button type="button" class="to-top" id="toTop" aria-label="回頂部">↑</button>
@@ -279,11 +351,39 @@
 </dialog>
 
 <script>
-// 每次載入都抓最新的 games.js（GitHub Pages 會快取舊檔約 10 分鐘）
-const gamesTag = document.createElement('script');
-gamesTag.src = 'games.js?t=' + Date.now();
-gamesTag.onload = gamesTag.onerror = startGallery;
-document.head.append(gamesTag);
+// 先畫骨架卡片：games.js 還在載入時就有版面，不會一片空白
+(function skeletons() {
+  const grid = document.getElementById('grid');
+  if (!grid) return;
+  for (let i = 0; i < 6; i++) {
+    const d = document.createElement('div');
+    d.className = 'skel';
+    d.innerHTML = '<div class="skel-cover"></div><div class="skel-body">' +
+      '<div class="skel-line short"></div><div class="skel-line"></div><div class="skel-line"></div></div>';
+    grid.append(d);
+  }
+})();
+
+// 載入 games.js；失敗（例如離線）就重試一次，真的不行才顯示空狀態
+let bootTries = 0;
+function bootGames() {
+  const gamesTag = document.createElement('script');
+  gamesTag.src = 'games.js?t=' + Date.now() + '&r=' + bootTries;
+  gamesTag.onload = startGallery;
+  gamesTag.onerror = () => {
+    if (bootTries++ < 1) { setTimeout(bootGames, 900); return; }
+    const grid = document.getElementById('grid');
+    if (grid) {
+      grid.replaceChildren();
+      const p = document.createElement('div');
+      p.className = 'empty';
+      p.innerHTML = '<h2>作品清單載入失敗</h2><p>網路不穩或暫時連不上 GitHub Pages，重新整理一次就好。</p>';
+      grid.append(p);
+    }
+  };
+  document.head.append(gamesTag);
+}
+bootGames();
 
 function startGallery() {
   let source = Array.isArray(window.GAMES) ? window.GAMES : [];
@@ -309,11 +409,14 @@ function startGallery() {
   const clearBtn = document.getElementById('clear');
   const tagBox = document.getElementById('tags');
   const toTop = document.getElementById('toTop');
-
-  games.sort((a, b) => (b.year || 0) - (a.year || 0) || String(a.title).localeCompare(String(b.title), 'zh-Hant'));
+  const sortSelect = document.getElementById('sort');
+  const countEl = document.getElementById('count');
+  const progressBar = document.getElementById('progressBar');
+  const randomBtn = document.getElementById('randomBtn');
 
   if (!games.length) {
     lede.textContent = '程式遊戲';
+    grid.replaceChildren();
     const empty = document.createElement('div');
     empty.className = 'empty';
     empty.innerHTML = '<h2>還沒有作品</h2>' +
@@ -327,20 +430,34 @@ function startGallery() {
 
   controls.hidden = false;
 
-  // 篩選條件與捲動位置記在 sessionStorage：從遊戲按返回鍵回來時原樣保留
+  // 篩選條件、排序與捲動位置記在 sessionStorage：從遊戲按返回鍵回來時原樣保留
   const FILTER_KEY = 'portfolio:filters';
   const SCROLL_KEY = 'portfolio:scroll';
   let activeTag = null;
   let query = '';
+  let sortMode = 'year';
 
   try {
     const saved = JSON.parse(sessionStorage.getItem(FILTER_KEY) || 'null');
     if (saved && typeof saved.query === 'string') query = saved.query;
     if (saved && typeof saved.tag === 'string') activeTag = saved.tag;
+    if (saved && ['year', 'old', 'title'].includes(saved.sort)) sortMode = saved.sort;
   } catch (e) {}
 
   const saveFilters = () => {
-    try { sessionStorage.setItem(FILTER_KEY, JSON.stringify({ query, tag: activeTag })); } catch (e) {}
+    try { sessionStorage.setItem(FILTER_KEY, JSON.stringify({ query, tag: activeTag, sort: sortMode })); } catch (e) {}
+  };
+
+  // 「玩過」記在這台裝置，卡片上標一個小徽章
+  const PLAYED_KEY = 'portfolio:played';
+  let played = [];
+  try { const v = JSON.parse(localStorage.getItem(PLAYED_KEY) || '[]'); if (Array.isArray(v)) played = v; } catch (e) {}
+  const keyOf = (g) => String(g.path || g.url || g.title || '');
+  const markPlayed = (g) => {
+    const k = keyOf(g);
+    if (!k || played.includes(k)) return;
+    played.push(k);
+    try { localStorage.setItem(PLAYED_KEY, JSON.stringify(played.slice(-300))); } catch (e) {}
   };
 
   const hueFor = (text) => {
@@ -361,12 +478,16 @@ function startGallery() {
   const makeCard = (g) => {
     const a = document.createElement('a');
     a.className = 'card';
-    // 同一分頁開啟：按瀏覽器返回鍵就能回到作品集（篩選與捲動位置會保留）
+    // 同一分頁開啟：按瀏覽器返回鍵就能回到作品集（篩選、排序與捲動位置都會保留）
     a.href = g.url || g.path;
+    if (/^https?:\/\//i.test(a.href)) a.rel = 'noopener';
+    a.dataset.key = keyOf(g);
     a.addEventListener('pointerdown', () => {
       lastY = Math.round(scrollY);
       saveScroll();
     }, { passive: true });
+    // 真的點進遊戲才算「玩過」（滑動經過卡片不算）
+    a.addEventListener('click', () => markPlayed(g));
 
     if (g.cover) {
       const img = document.createElement('img');
@@ -374,6 +495,7 @@ function startGallery() {
       img.src = g.cover;
       img.alt = '';
       img.loading = 'lazy';
+      img.decoding = 'async';
       img.addEventListener('error', () => img.replaceWith(fallbackCover(g)), { once: true });
       a.append(img);
     } else {
@@ -397,6 +519,12 @@ function startGallery() {
       s.textContent = t;
       meta.append(s);
     });
+    if (played.includes(keyOf(g))) {
+      const p = document.createElement('span');
+      p.className = 'badge played';
+      p.textContent = '玩過';
+      meta.append(p);
+    }
 
     const title = document.createElement('div');
     title.className = 'title';
@@ -413,11 +541,17 @@ function startGallery() {
 
   const chipValues = new Map();
 
-  const makeChip = (label, value) => {
+  const makeChip = (label, value, count) => {
     const b = document.createElement('button');
     b.type = 'button';
     b.className = 'chip';
     b.textContent = label;
+    if (count != null) {
+      const n = document.createElement('span');
+      n.className = 'chip-n';
+      n.textContent = String(count);
+      b.append(n);
+    }
     b.addEventListener('click', () => {
       activeTag = value;
       syncChips();
@@ -434,9 +568,32 @@ function startGallery() {
 
   const tags = [...new Set(games.flatMap(g => g.tags || []))]
     .sort((a, b) => String(a).localeCompare(String(b), 'zh-Hant'));
-  tagBox.append(makeChip('全部', null));
-  tags.forEach(t => tagBox.append(makeChip(t, t)));
+  // 上次記下的類型如果已經沒有作品（例如換過清單）就回「全部」
+  if (activeTag && !tags.includes(activeTag)) { activeTag = null; saveFilters(); }
+  const tagCount = (t) => games.filter(g => (g.tags || []).includes(t)).length;
+  tagBox.append(makeChip('全部', null, games.length));
+  tags.forEach(t => tagBox.append(makeChip(t, t, tagCount(t))));
   syncChips();
+
+  sortSelect.value = sortMode;
+  sortSelect.addEventListener('change', () => {
+    sortMode = sortSelect.value;
+    saveFilters();
+    render();
+  });
+
+  // 隨機一款：優先挑沒玩過的
+  randomBtn.addEventListener('click', () => {
+    const pool = games.filter(matches);
+    if (!pool.length) return;
+    const fresh = pool.filter(g => !played.includes(keyOf(g)));
+    const from = fresh.length ? fresh : pool;
+    const pick = from[Math.floor(Math.random() * from.length)];
+    lastY = Math.round(scrollY);
+    saveScroll();
+    markPlayed(pick);
+    location.href = pick.url || pick.path;
+  });
 
   q.value = query;
 
@@ -478,38 +635,123 @@ function startGallery() {
       .filter(Boolean).join(' ').toLowerCase().includes(query.toLowerCase());
   };
 
+  const sorters = {
+    year: (a, b) => (b.year || 0) - (a.year || 0) || String(a.title).localeCompare(String(b.title), 'zh-Hant'),
+    old: (a, b) => (a.year || 9999) - (b.year || 9999) || String(a.title).localeCompare(String(b.title), 'zh-Hant'),
+    title: (a, b) => String(a.title).localeCompare(String(b.title), 'zh-Hant'),
+  };
+
+  let firstPaint = true;
+
+  // 排序列右邊的註記：有篩選時顯示篩選結果，否則顯示這台裝置玩過幾款
+  const paintCount = (total, filtered) => {
+    if (filtered) {
+      countEl.textContent = `篩選出 ${total} 款`;
+      return;
+    }
+    const n = games.filter(g => played.includes(keyOf(g))).length;
+    countEl.textContent = n ? `玩過 ${n} / ${games.length}` : '';
+  };
+
   function render() {
-    const shown = games.filter(matches);
+    const shown = games.filter(matches).sort(sorters[sortMode] || sorters.year);
     grid.replaceChildren();
     lede.textContent = shown.length === games.length
       ? `${games.length} 款程式遊戲`
       : `${shown.length} / ${games.length} 款程式遊戲`;
+    paintCount(shown.length, shown.length !== games.length);
     search.classList.toggle('has-text', q.value.length > 0);
     if (!shown.length) {
       const p = document.createElement('div');
       p.className = 'empty';
-      p.textContent = '沒有符合的作品。';
+      const h = document.createElement('h2');
+      h.textContent = '沒有符合的作品';
+      const text = document.createElement('p');
+      text.textContent = '換個關鍵字，或把篩選清掉。';
+      const row = document.createElement('div');
+      row.className = 'row-empty';
+      const reset = document.createElement('button');
+      reset.type = 'button';
+      reset.className = 'pill';
+      reset.textContent = '清除篩選';
+      reset.addEventListener('click', () => {
+        q.value = '';
+        query = '';
+        activeTag = null;
+        syncChips();
+        saveFilters();
+        render();
+      });
+      row.append(reset);
+      p.append(h, text, row);
       grid.append(p);
       return;
     }
-    shown.forEach(g => grid.append(makeCard(g)));
+    const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    let i = 0;
+    shown.forEach((g) => {
+      const card = makeCard(g);
+      // 第一次畫卡片時前 12 張淡入上浮；之後換篩選不重播，避免閃動
+      if (firstPaint && !reduce && i < 12) {
+        card.classList.add('reveal');
+        card.style.animationDelay = (i * 26) + 'ms';
+      }
+      i++;
+      grid.append(card);
+    });
+    firstPaint = false;
   }
 
-  // 回頂部按鈕：捲過第一排才出現
+  // 回頂部按鈕與閱讀進度：捲過第一排才出現
   let lastY = 0;
   let lastSave = 0;
+  let ticking = false;
   const saveScroll = () => {
     try { sessionStorage.setItem(SCROLL_KEY, String(lastY)); } catch (e) {}
   };
-  addEventListener('scroll', () => {
+  const onScroll = () => {
     toTop.classList.toggle('show', scrollY > 560);
+    const max = document.documentElement.scrollHeight - innerHeight;
+    if (progressBar) progressBar.style.width = (max > 0 ? Math.min(100, (scrollY / max) * 100) : 0) + '%';
     lastY = Math.round(scrollY);
     const now = performance.now();
     if (now - lastSave < 200) return;
     lastSave = now;
     saveScroll();
+  };
+  addEventListener('scroll', () => {
+    if (ticking) return;
+    ticking = true;
+    requestAnimationFrame(() => { ticking = false; onScroll(); });
   }, { passive: true });
   addEventListener('pagehide', saveScroll);
+
+  // 從遊戲按返回鍵回到這一頁（瀏覽器快取）：把剛剛玩過的那款補上「玩過」徽章
+  const refreshPlayed = () => {
+    grid.querySelectorAll('a.card').forEach((card) => {
+      const has = played.includes(card.dataset.key || '');
+      const badge = card.querySelector('.badge.played');
+      if (has && !badge) {
+        const meta = card.querySelector('.meta');
+        if (!meta) return;
+        const p = document.createElement('span');
+        p.className = 'badge played';
+        p.textContent = '玩過';
+        meta.append(p);
+      } else if (!has && badge) {
+        badge.remove();
+      }
+    });
+  };
+  addEventListener('pageshow', (event) => {
+    if (!event.persisted) return;
+    try {
+      const v = JSON.parse(localStorage.getItem(PLAYED_KEY) || '[]');
+      if (Array.isArray(v)) played = v;
+    } catch (e) {}
+    refreshPlayed();
+    paintCount(games.filter(matches).length, games.filter(matches).length !== games.length);
+  });
 
   toTop.addEventListener('click', () => {
     const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
