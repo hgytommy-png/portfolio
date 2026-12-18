@@ -635,10 +635,13 @@ function startGallery() {
       .filter(Boolean).join(' ').toLowerCase().includes(query.toLowerCase());
   };
 
+  // 排序：games.js 裡越後面＝越晚加入，沒寫年份時就用加入順序排
+  games.forEach((g, i) => { g.__i = i; });
+  const byTitle = (a, b) => String(a.title).localeCompare(String(b.title), 'zh-Hant');
   const sorters = {
-    year: (a, b) => (b.year || 0) - (a.year || 0) || String(a.title).localeCompare(String(b.title), 'zh-Hant'),
-    old: (a, b) => (a.year || 9999) - (b.year || 9999) || String(a.title).localeCompare(String(b.title), 'zh-Hant'),
-    title: (a, b) => String(a.title).localeCompare(String(b.title), 'zh-Hant'),
+    year: (a, b) => (b.year || 0) - (a.year || 0) || (b.__i || 0) - (a.__i || 0) || byTitle(a, b),
+    old: (a, b) => (a.year || 0) - (b.year || 0) || (a.__i || 0) - (b.__i || 0) || byTitle(a, b),
+    title: byTitle,
   };
 
   let firstPaint = true;
