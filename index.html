@@ -692,17 +692,26 @@ function startGallery() {
       return;
     }
     const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    // 只在頁面看得見時播動畫；播完就把 class 拿掉，避免動畫沒跑時卡片停在透明
+    const animate = firstPaint && !reduce && !document.hidden;
     let i = 0;
     shown.forEach((g) => {
       const card = makeCard(g);
-      // 第一次畫卡片時前 12 張淡入上浮；之後換篩選不重播，避免閃動
-      if (firstPaint && !reduce && i < 12) {
+      if (animate && i < 12) {
         card.classList.add('reveal');
         card.style.animationDelay = (i * 26) + 'ms';
       }
       i++;
       grid.append(card);
     });
+    if (animate) {
+      setTimeout(() => {
+        grid.querySelectorAll('.card.reveal').forEach((c) => {
+          c.classList.remove('reveal');
+          c.style.animationDelay = '';
+        });
+      }, 1200);
+    }
     firstPaint = false;
   }
 
