@@ -175,6 +175,29 @@
   .add-work{margin-top:10px; border:1px dashed var(--line); border-radius:12px; padding:10px 12px}
   .add-work summary{cursor:pointer; font-size:13.5px; -webkit-user-select:none; user-select:none}
 
+  dialog.help{
+    width:min(430px, 94vw); max-height:min(84vh, 680px); overflow-y:auto; padding:16px;
+    -webkit-overflow-scrolling:touch;
+  }
+  .help-head{display:flex; align-items:center; justify-content:space-between; gap:10px}
+  .help-head h2{margin:0}
+  .help-cats{margin:12px 0 12px}
+  .help-list{list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:8px}
+  .help-list button{
+    width:100%; text-align:left; display:flex; align-items:center; justify-content:space-between; gap:10px;
+    border:1px solid var(--line); border-radius:12px; padding:12px 14px; background:var(--panel);
+    color:var(--text); font:inherit; font-size:14px; font-weight:600; cursor:pointer; line-height:1.45;
+    -webkit-tap-highlight-color:transparent; touch-action:manipulation;
+    transition:transform .12s ease, border-color .15s ease;
+  }
+  .help-list button::after{content:'›'; color:var(--muted); font-size:18px; flex:0 0 auto}
+  .help-list button:active{transform:scale(.985); border-color:var(--accent)}
+  .help-answer{margin-top:12px}
+  .help-answer h3{margin:14px 0 8px; font-size:17px; line-height:1.4}
+  .help-answer p{margin:8px 0; font-size:14px; line-height:1.7}
+  .help-answer ol{margin:10px 0 0; padding-left:22px; font-size:14px; line-height:1.7}
+  .help-answer li{margin:6px 0}
+
   .to-top{
     position:fixed; z-index:50;
     right:calc(16px + env(safe-area-inset-right));
@@ -253,6 +276,7 @@
     <div class="topbar">
       <p class="eyebrow">Portfolio</p>
       <div class="top-actions">
+        <button type="button" class="pill" id="helpBtn" aria-label="開問題幫手，也可以按 ? 鍵">？ 問題</button>
         <button type="button" class="pill" id="themeBtn" aria-label="切換日夜">☾ 夜</button>
         <button type="button" class="pill" id="loginBtn">作者登入</button>
       </div>
@@ -349,6 +373,21 @@
       <button type="submit" class="pill solid">登入</button>
     </div>
   </form>
+</dialog>
+
+<dialog id="helpDlg" class="help" aria-labelledby="helpTitle">
+  <div class="help-head">
+    <h2 id="helpTitle">問題幫手</h2>
+    <button type="button" class="pill thin" id="helpClose" aria-label="關閉問題幫手">✕</button>
+  </div>
+  <div class="tags help-cats" id="helpCats" aria-label="問題分類"></div>
+  <ul class="help-list" id="helpList"></ul>
+  <div class="help-answer" id="helpAnswer" hidden>
+    <button type="button" class="pill thin" id="helpBack">← 回問題列表</button>
+    <h3 id="helpQ"></h3>
+    <p id="helpText"></p>
+    <ol id="helpSteps"></ol>
+  </div>
 </dialog>
 
 <script>
@@ -612,8 +651,9 @@ function startGallery() {
     q.focus();
   });
 
-  // 鍵盤：/ 搜尋、Esc 清除
+  // 鍵盤：/ 搜尋、Esc 清除（問題幫手／登入對話框開著時交給對話框處理）
   document.addEventListener('keydown', (e) => {
+    if (document.querySelector('dialog[open]')) return;
     const t = e.target;
     const typing = t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable);
     if (e.key === '/' && !typing) {
@@ -789,5 +829,6 @@ function startGallery() {
 }
 </script>
 <script src="site.js"></script>
+<script src="help.js"></script>
 </body>
 </html>
