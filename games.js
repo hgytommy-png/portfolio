@@ -14,7 +14,8 @@
 window.GAMES = [
   { title: "GY 戰機", tags: ["飛行", "物理"], path: "作品/gy-warplane/", cover: "作品/gy-warplane/cover.svg", note: "物理引擎版的戰機空戰。" },
   { title: "1946 戰略前線", tags: ["戰棋", "策略"], path: "作品/1946-frontline/", cover: "作品/1946-frontline/cover.svg", note: "國共內戰戰棋，執紅軍對戰 AI。" },
-  { title: "Turbo Drift", tags: ["賽車", "甩尾"], path: "作品/turbo-drift/", cover: "作品/turbo-drift/cover.svg", note: "選賽道的甩尾賽車，手煞甩尾、漂移計分。" },
+  { title: "Turbo Drift 無對手版本", tags: ["賽車", "甩尾"], path: "作品/turbo-drift/", cover: "作品/turbo-drift/cover.svg", note: "自己跑賽道的甩尾賽車，手煞甩尾、漂移計分。" },
+  { title: "Turbo Drift 有對手版本", tags: ["賽車", "甩尾"], path: "作品/turbo-drift-opponents/", cover: "作品/turbo-drift-opponents/cover.svg", note: "和 AI 對手同場競速、搶名次的甩尾賽車。" },
   { title: "貓咪大戰爭 v2", tags: ["塔防", "策略"], path: "作品/cat-war/", cover: "作品/cat-war/cover.svg", note: "點貓出擊，撐過 20 波。" },
   { title: "塵埃混戰", tags: ["動作", "生存"], path: "作品/ink-dust/", cover: "作品/ink-dust/cover.svg", note: "水墨風波次混戰，升級再戰。" },
   { title: "夜宅：無聲逃生", tags: ["恐怖", "潛行"], path: "作品/night-manor/", cover: "作品/night-manor/cover.svg", note: "關燈潛行，躲開屋裡的東西。" },

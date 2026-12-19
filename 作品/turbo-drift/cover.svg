@@ -117,6 +117,11 @@
     <rect x="-163" y="-12" width="9" height="12" rx="2" fill="#ff2d55"/>
   </g>
 
+  <g transform="translate(104 46)">
+    <rect x="-78" y="-21" width="156" height="42" rx="21" fill="#0a0a18" fill-opacity=".8" stroke="#38e8ff" stroke-opacity=".65" stroke-width="1.5"/>
+    <text x="0" y="7" text-anchor="middle" font-family="'PingFang TC','Noto Sans TC',sans-serif" font-size="20" font-weight="700" letter-spacing="2" fill="#bff3ff">無對手版本</text>
+  </g>
+
   <text x="406" y="103" text-anchor="middle" font-family="'Avenir Next','Helvetica Neue',Helvetica,Arial,sans-serif" font-style="italic" font-weight="800" font-size="78" letter-spacing="4" fill="#ff2f8e" opacity=".8">TURBO DRIFT</text>
   <text x="400" y="98" text-anchor="middle" font-family="'Avenir Next','Helvetica Neue',Helvetica,Arial,sans-serif" font-style="italic" font-weight="800" font-size="78" letter-spacing="4" fill="url(#titleFill)">TURBO DRIFT</text>
   <text x="400" y="140" text-anchor="middle" font-family="'PingFang TC','Noto Sans TC',sans-serif" font-size="22" letter-spacing="6" fill="#ff8ce0">3 賽道 · 4 車款 · 甩尾計分</text>
