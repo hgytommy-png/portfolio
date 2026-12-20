@@ -85,6 +85,12 @@
       bottom:calc(env(safe-area-inset-bottom) + 10px) !important;
       transform:none !important;
     }
+    #pf-back[data-pos="bottom"]{
+      top:auto !important;
+      left:50% !important;
+      bottom:calc(env(safe-area-inset-bottom) + 10px) !important;
+      transform:translateX(-50%) !important;
+    }
     #pf-back:active{
       opacity:1 !important;
       transform:translateY(-50%) scale(.93) !important;
@@ -93,6 +99,9 @@
     #pf-back[data-pos="top-right"]:active,
     #pf-back[data-pos="bottom-left"]:active{
       transform:scale(.93) !important;
+    }
+    #pf-back[data-pos="bottom"]:active{
+      transform:translateX(-50%) scale(.93) !important;
     }
     #pf-back:focus-visible{ outline:2px solid #7cc4ff !important; outline-offset:2px; }
   `;
