@@ -5,11 +5,11 @@
    *  遊戲留言區 ＋ 星級評分：存在 textdb.online（免費文字 API），
    *  所有訪客共用同一份。每款遊戲一個 key，內容用 base64url 包起來。
    *  紀錄格式：{ c: [留言], r: [評分] }
+   *  有登入玩家帳號才能留言與評分；顯示的名字就是登入的帳號名稱。
    * ------------------------------------------------------------------ */
 
   const PREFIX = 'hgytommy-pf-c-';
   const API = 'https://textdb.online/';
-  const RATER_KEY = 'portfolio:rater';
 
   const $ = (id) => document.getElementById(id);
   const dlg = $('commentsDlg');
@@ -17,7 +17,6 @@
 
   const forEl = $('commentsFor');
   const form = $('commentForm');
-  const nameInput = $('cName');
   const textInput = $('cText');
   const msg = $('commentMsg');
   const listEl = $('commentList');
@@ -26,7 +25,10 @@
   const ratingStarsEl = $('ratingStars');
   const ratingTextEl = $('ratingText');
   const ratingMineEl = $('ratingMine');
+  const asEl = $('commentAs');
+  const loginHintEl = $('commentLoginHint');
 
+  let player = null;
   let currentKey = '';
   let items = [];
   let ratings = [];
@@ -35,17 +37,7 @@
   let sending = false;
   let ratingBusy = false;
 
-  const raterId = (() => {
-    let id = '';
-    try { id = localStorage.getItem(RATER_KEY) || ''; } catch (e) {}
-    if (!id) {
-      id = window.crypto && crypto.randomUUID
-        ? crypto.randomUUID()
-        : 'r' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
-      try { localStorage.setItem(RATER_KEY, id); } catch (e) {}
-    }
-    return id;
-  })();
+  const getMe = () => (window.getPlayer ? window.getPlayer() : null);
 
   const b64url = (text) => {
     const bytes = new TextEncoder().encode(text);
@@ -160,12 +152,31 @@
     const sum = ratings.reduce((s, r) => s + r.v, 0);
     ratingTextEl.textContent = '平均 ' + (sum / count).toFixed(1) + ' ★（' + count + ' 人評分）';
     ratingMineEl.hidden = false;
-    ratingMineEl.textContent = myRating
-      ? '你的評分：' + myRating + ' 顆星（再點星星可改分）'
-      : '點星星給這款遊戲評分';
+    if (!player) ratingMineEl.textContent = '登入後才能評分';
+    else if (myRating) ratingMineEl.textContent = '你的評分：' + myRating + ' 顆星（再點星星可改分）';
+    else ratingMineEl.textContent = '點星星給這款遊戲評分';
   }
 
+  /* ---------- 登入狀態：沒登入只能看，登入後才能留言、評分 ---------- */
+  function applyAccess() {
+    player = getMe();
+    const logged = !!player;
+    form.hidden = !logged;
+    loginHintEl.hidden = logged;
+    asEl.hidden = !logged;
+    if (logged) asEl.textContent = '以「' + player.name + '」留言';
+    starButtons.forEach((b) => { b.disabled = !logged; });
+    if (!logged) myRating = 0;
+  }
+
+  const ratingOf = (key) => {
+    const mine = ratings.find((r) => r.k === key);
+    return mine ? mine.v : 0;
+  };
+
   async function rate(n) {
+    const me = getMe();
+    if (!me) { paintAverage('登入後才能評分。'); return; }
     if (ratingBusy || !currentKey) return;
     ratingBusy = true;
     const key = currentKey;
@@ -175,8 +186,8 @@
     ratingTextEl.textContent = '送出評分中…';
     try {
       const fresh = await load(key);
-      const next = fresh.ratings.filter((r) => r.k !== raterId);
-      next.push({ k: raterId, v: n, w: Date.now() });
+      const next = fresh.ratings.filter((r) => r.k !== me.key);
+      next.push({ k: me.key, v: n, w: Date.now() });
       await save(key, { comments: fresh.comments, ratings: next });
       if (seq !== loadSeq) return;
       ratings = next;
@@ -200,7 +211,6 @@
     forEl.textContent = g.title || '';
     msg.textContent = '';
     msg.classList.remove('ok');
-    nameInput.value = '';
     textInput.value = '';
     items = [];
     ratings = [];
@@ -220,7 +230,9 @@
       if (seq !== loadSeq) return;
       items = data.comments;
       ratings = data.ratings;
-      myRating = (ratings.find((r) => r.k === raterId) || {}).v || 0;
+      player = getMe();
+      myRating = player ? ratingOf(player.key) : 0;
+      applyAccess();
       renderList();
       paintStars();
       paintAverage();
@@ -232,7 +244,9 @@
       p.textContent = '讀不到留言，請檢查網路後再試。';
       listEl.append(p);
       ratings = [];
+      player = getMe();
       myRating = 0;
+      applyAccess();
       paintStars();
       paintAverage('讀不到評分，請檢查網路後再試。');
     });
@@ -241,10 +255,10 @@
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
     if (sending || !currentKey) return;
-    const name = nameInput.value.trim();
-    const text = textInput.value.trim();
+    const me = getMe();
     msg.classList.remove('ok');
-    if (!name) { msg.textContent = '請填暱稱。'; nameInput.focus(); return; }
+    if (!me) { msg.textContent = '請先登入玩家帳號。'; return; }
+    const text = textInput.value.trim();
     if (!text) { msg.textContent = '請填留言內容。'; textInput.focus(); return; }
     if (text.length > 300) { msg.textContent = '留言內容最多 300 字。'; return; }
     sending = true;
@@ -253,11 +267,11 @@
     const key = currentKey;
     try {
       const fresh = await load(key);
-      const next = [...fresh.comments, { n: name, t: text, w: Date.now() }];
+      const next = [...fresh.comments, { n: me.name, t: text, w: Date.now() }];
       await save(key, { comments: next, ratings: fresh.ratings });
       items = next;
+      ratings = fresh.ratings;
       renderList();
-      nameInput.value = '';
       textInput.value = '';
       msg.textContent = '留言已送出。';
       msg.classList.add('ok');
@@ -267,6 +281,19 @@
       sending = false;
       sendBtn.disabled = false;
     }
+  });
+
+  $('commentLoginBtn').addEventListener('click', () => {
+    if (window.openPlayerDialog) window.openPlayerDialog();
+  });
+
+  document.addEventListener('player:change', () => {
+    if (!currentKey) return;
+    player = getMe();
+    myRating = player ? ratingOf(player.key) : 0;
+    applyAccess();
+    paintStars();
+    paintAverage();
   });
 
   $('commentsClose').addEventListener('click', () => dlg.close());

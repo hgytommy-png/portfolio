@@ -120,8 +120,8 @@
   footer{margin-top:40px; border-top:1px solid var(--line); padding-top:16px; font-size:13px; color:var(--muted)}
 
   [hidden]{display:none!important}
-  .topbar{display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:6px}
-  .top-actions{display:flex; gap:8px}
+  .topbar{display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:6px; flex-wrap:wrap}
+  .top-actions{display:flex; gap:8px; flex-wrap:wrap; justify-content:flex-end}
   .pill{
     -webkit-appearance:none; appearance:none;
     display:inline-flex; align-items:center; gap:5px; padding:8px 12px; border-radius:999px;
@@ -233,6 +233,8 @@
   .stars button:focus-visible{outline:2px solid var(--accent); outline-offset:2px; border-radius:6px}
   .rating-text{margin:6px 0 0}
   .rating-mine{margin:4px 0 0; color:#3fae7a}
+  .stars button:disabled{opacity:.45; cursor:default}
+  .comment-as{margin:0 0 2px; color:var(--text)}
 
   .to-top{
     position:fixed; z-index:50;
@@ -315,6 +317,7 @@
         <button type="button" class="pill" id="helpBtn" aria-label="開問題幫手，也可以按 ? 鍵">？ 問題</button>
         <button type="button" class="pill" id="themeBtn" aria-label="切換日夜">☾ 夜</button>
         <button type="button" class="pill" id="loginBtn">作者登入</button>
+        <button type="button" class="pill" id="playerBtn">玩家登入</button>
       </div>
     </div>
     <h1>作品集</h1>
@@ -437,8 +440,9 @@
     <p class="hint rating-text" id="ratingText" role="status">讀取評分中…</p>
     <p class="hint rating-mine" id="ratingMine" hidden></p>
   </div>
-  <form id="commentForm" novalidate>
-    <label class="field">暱稱<input id="cName" autocomplete="nickname" required></label>
+  <div class="hint" id="commentLoginHint" hidden>登入後才能留言與評分。<button type="button" class="pill thin" id="commentLoginBtn">玩家登入</button></div>
+  <form id="commentForm" novalidate hidden>
+    <p class="hint comment-as" id="commentAs" hidden></p>
     <label class="field">留言內容（最多 300 字）<textarea id="cText" rows="3" maxlength="300" required></textarea></label>
     <p class="msg" id="commentMsg" role="status"></p>
     <div class="row"><button type="submit" class="pill solid" id="commentSend">送出留言</button></div>
@@ -446,6 +450,26 @@
   <h3 class="comments-h">大家的留言</h3>
   <ul class="comment-list" id="commentList"></ul>
   <p class="hint" id="commentEmpty" hidden>還沒有留言，寫下第一則吧</p>
+</dialog>
+
+<dialog id="playerDlg" aria-labelledby="playerTitle">
+  <div class="help-head">
+    <h2 id="playerTitle">玩家登入</h2>
+    <button type="button" class="pill thin" id="playerClose" aria-label="關閉玩家登入">✕</button>
+  </div>
+  <div id="playerSignedIn" hidden>
+    <p class="hint">已登入：<b id="playerWho"></b></p>
+    <div class="row"><button type="button" class="pill" id="playerLogout">登出</button></div>
+  </div>
+  <p class="msg" id="playerMsg" role="status"></p>
+  <form id="playerForm" novalidate>
+    <label class="field">名稱（3～16 個字）<input id="pName" autocomplete="username" autocapitalize="none" spellcheck="false" required></label>
+    <label class="field">密碼（至少 6 個字）<input id="pPass" type="password" autocomplete="current-password" required></label>
+    <div class="row">
+      <button type="button" class="pill" id="playerRegister">建立新帳號</button>
+      <button type="submit" class="pill solid" id="playerLogin">登入</button>
+    </div>
+  </form>
 </dialog>
 
 <script>
@@ -902,6 +926,7 @@ function startGallery() {
 </script>
 <script src="site.js"></script>
 <script src="help.js"></script>
-<script src="comments.js?v=2"></script>
+<script src="player.js?v=1"></script>
+<script src="comments.js?v=3"></script>
 </body>
 </html>
