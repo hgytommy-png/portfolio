@@ -198,6 +198,30 @@
   .help-answer ol{margin:10px 0 0; padding-left:22px; font-size:14px; line-height:1.7}
   .help-answer li{margin:6px 0}
 
+  .card-foot{display:flex; justify-content:flex-end; margin-top:4px}
+  .card-foot .pill{padding:5px 12px; font-size:12.5px}
+
+  dialog.comments{
+    width:min(430px, 94vw); max-height:min(86vh, 720px); overflow-y:auto; padding:16px;
+    -webkit-overflow-scrolling:touch;
+  }
+  dialog.comments .hint{margin-top:4px}
+  dialog.comments textarea{
+    width:100%; min-height:84px; resize:vertical; border:1px solid var(--line); border-radius:10px;
+    padding:10px 12px; background:var(--bg); color:var(--text); font:inherit; font-size:15px;
+    -webkit-appearance:none; appearance:none;
+    transition:border-color .16s ease, box-shadow .16s ease;
+  }
+  dialog.comments textarea:focus{outline:none; border-color:var(--accent); box-shadow:0 0 0 3px color-mix(in srgb, var(--accent) 26%, transparent)}
+  .comments-h{margin:18px 0 8px; font-size:14px; color:var(--muted); letter-spacing:.08em}
+  .comment-list{list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:10px}
+  .comment-list li{border:1px solid var(--line); border-radius:12px; padding:10px 12px}
+  .comment-list .c-head{display:flex; align-items:baseline; justify-content:space-between; gap:10px}
+  .comment-list .c-head b{font-size:13.5px; overflow-wrap:anywhere}
+  .comment-list time{font-size:11.5px; color:var(--muted); white-space:nowrap}
+  .comment-list p{margin:6px 0 0; font-size:14px; line-height:1.6; white-space:pre-wrap; overflow-wrap:anywhere}
+  .comment-loading{color:var(--muted); font-size:13.5px}
+
   .to-top{
     position:fixed; z-index:50;
     right:calc(16px + env(safe-area-inset-right));
@@ -390,6 +414,23 @@
   </div>
 </dialog>
 
+<dialog id="commentsDlg" class="comments" aria-labelledby="commentsTitle">
+  <div class="help-head">
+    <h2 id="commentsTitle">留言</h2>
+    <button type="button" class="pill thin" id="commentsClose" aria-label="關閉留言">✕</button>
+  </div>
+  <p class="hint" id="commentsFor"></p>
+  <form id="commentForm" novalidate>
+    <label class="field">暱稱<input id="cName" autocomplete="nickname" required></label>
+    <label class="field">留言內容（最多 300 字）<textarea id="cText" rows="3" maxlength="300" required></textarea></label>
+    <p class="msg" id="commentMsg" role="status"></p>
+    <div class="row"><button type="submit" class="pill solid" id="commentSend">送出留言</button></div>
+  </form>
+  <h3 class="comments-h">大家的留言</h3>
+  <ul class="comment-list" id="commentList"></ul>
+  <p class="hint" id="commentEmpty" hidden>還沒有留言，寫下第一則吧</p>
+</dialog>
+
 <script>
 // 先畫骨架卡片：games.js 還在載入時就有版面，不會一片空白
 (function skeletons() {
@@ -574,7 +615,21 @@ function startGallery() {
     note.className = 'note';
     note.textContent = g.note || '';
 
-    body.append(meta, title, note);
+    const foot = document.createElement('div');
+    foot.className = 'card-foot';
+    const commentBtn = document.createElement('button');
+    commentBtn.type = 'button';
+    commentBtn.className = 'pill thin';
+    commentBtn.textContent = '留言';
+    commentBtn.setAttribute('aria-label', '留言：' + (g.title || '未命名'));
+    commentBtn.addEventListener('click', (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      if (window.openComments) window.openComments(g);
+    });
+    foot.append(commentBtn);
+
+    body.append(meta, title, note, foot);
     a.append(body);
     return a;
   };
@@ -830,5 +885,6 @@ function startGallery() {
 </script>
 <script src="site.js"></script>
 <script src="help.js"></script>
+<script src="comments.js"></script>
 </body>
 </html>
