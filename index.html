@@ -221,6 +221,18 @@
   .comment-list time{font-size:11.5px; color:var(--muted); white-space:nowrap}
   .comment-list p{margin:6px 0 0; font-size:14px; line-height:1.6; white-space:pre-wrap; overflow-wrap:anywhere}
   .comment-loading{color:var(--muted); font-size:13.5px}
+  .rating{margin:10px 0 4px}
+  .stars{display:flex; gap:4px}
+  .stars button{
+    border:0; background:none; padding:3px 2px; font:inherit; font-size:30px; line-height:1;
+    cursor:pointer; color:var(--line); -webkit-tap-highlight-color:transparent;
+    touch-action:manipulation; transition:transform .12s ease, color .15s ease;
+  }
+  .stars button.on{color:#e8b13c}
+  .stars button:active{transform:scale(.86)}
+  .stars button:focus-visible{outline:2px solid var(--accent); outline-offset:2px; border-radius:6px}
+  .rating-text{margin:6px 0 0}
+  .rating-mine{margin:4px 0 0; color:#3fae7a}
 
   .to-top{
     position:fixed; z-index:50;
@@ -420,6 +432,11 @@
     <button type="button" class="pill thin" id="commentsClose" aria-label="關閉留言">✕</button>
   </div>
   <p class="hint" id="commentsFor"></p>
+  <div class="rating" aria-label="星級評分">
+    <div class="stars" id="ratingStars" role="group" aria-label="給這款遊戲 1–5 顆星"></div>
+    <p class="hint rating-text" id="ratingText" role="status">讀取評分中…</p>
+    <p class="hint rating-mine" id="ratingMine" hidden></p>
+  </div>
   <form id="commentForm" novalidate>
     <label class="field">暱稱<input id="cName" autocomplete="nickname" required></label>
     <label class="field">留言內容（最多 300 字）<textarea id="cText" rows="3" maxlength="300" required></textarea></label>
