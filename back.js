@@ -88,7 +88,7 @@
     #pf-back[data-pos="bottom"]{
       top:auto !important;
       left:50% !important;
-      bottom:calc(env(safe-area-inset-bottom) + 10px) !important;
+      bottom:calc(env(safe-area-inset-bottom) + 48px) !important;
       transform:translateX(-50%) !important;
     }
     #pf-back:active{
