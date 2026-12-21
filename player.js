@@ -3,8 +3,8 @@
 
   /* ------------------------------------------------------------------ *
    *  玩家帳號：存在 textdb.online 的共用紀錄，所有裝置都讀得到。
-   *  密碼只存 SHA-256 雜湊（名稱＋密碼），不存明文。
-   *  登入狀態只留在這台裝置（localStorage）。
+   *  密碼只存加鹽的 PBKDF2-SHA-256 雜湊（舊帳號是 SHA-256，登入時自動升級），不存明文。
+   *  登入狀態只留在這台裝置（localStorage）；閒置 30 分鐘會自動登出。
    * ------------------------------------------------------------------ */
 
   const API = 'https://textdb.online/';
@@ -52,6 +52,46 @@
   async function sha256(text) {
     const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
     return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('');
+  }
+
+  /* ---------- 密碼雜湊：新帳號用加鹽 PBKDF2-SHA-256；舊的單次 SHA-256 登入時自動升級 ---------- */
+  const PBKDF2_ITER = 150000;
+  const PBKDF2_PREFIX = 'pbkdf2$';
+  const isPbkdf2 = (h) => typeof h === 'string' && h.startsWith(PBKDF2_PREFIX);
+  const b64uBytes = (bytes) => {
+    let bin = '';
+    for (const b of bytes) bin += String.fromCharCode(b);
+    return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  };
+  const unb64uBytes = (text) => {
+    const p = String(text).replace(/-/g, '+').replace(/_/g, '/');
+    const bin = atob(p + '='.repeat((4 - p.length % 4) % 4));
+    return Uint8Array.from(bin, (c) => c.charCodeAt(0));
+  };
+  async function pbkdf2(text, salt, iter) {
+    const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(text), 'PBKDF2', false, ['deriveBits']);
+    const buf = await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt, iterations: iter }, key, 256);
+    return b64uBytes(new Uint8Array(buf));
+  }
+  async function newPasswordHash(text) {
+    const salt = crypto.getRandomValues(new Uint8Array(16));
+    return PBKDF2_PREFIX + PBKDF2_ITER + '$' + b64uBytes(salt) + '$' + (await pbkdf2(text, salt, PBKDF2_ITER));
+  }
+  const sameText = (a, b) => {
+    if (typeof a !== 'string' || typeof b !== 'string' || a.length !== b.length) return false;
+    let diff = 0;
+    for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+    return diff === 0;
+  };
+  async function matchPassword(text, stored) {
+    if (typeof stored !== 'string' || !stored) return false;
+    if (isPbkdf2(stored)) {
+      const parts = stored.split('$');
+      const iter = Number(parts[1]);
+      if (parts.length !== 4 || !iter || iter > 2000000) return false;
+      try { return sameText(await pbkdf2(text, unb64uBytes(parts[2]), iter), parts[3]); } catch (e) { return false; }
+    }
+    return sameText(await sha256(text), stored);
   }
 
   async function load() {
@@ -136,7 +176,6 @@
       const list = await load();
       const key = norm(name);
       const existing = list.find((p) => p.k === key);
-      const hash = await sha256(key + ':' + pass);
       if (mode === 'register') {
         if (existing) {
           busy = false;
@@ -144,24 +183,35 @@
           nameInput.focus();
           return;
         }
+        const hash = await newPasswordHash(key + ':' + pass);
         const next = [...list, { n: name, k: key, h: hash, w: Date.now() }];
         await save(next);
         player = { name, key };
         try { localStorage.setItem(SESSION, JSON.stringify(player)); } catch (e) {}
         passInput.value = '';
         busy = false;
+        armIdle();
         paint('帳號建立了，已幫你登入。', true);
       } else {
-        if (!existing || existing.h !== hash) {
+        const ok = existing ? await matchPassword(key + ':' + pass, existing.h) : false;
+        if (!ok) {
           busy = false;
           paint('名稱或密碼錯誤。', false);
           passInput.focus();
           return;
         }
+        // 舊的單次 SHA-256：登入成功後改存加鹽 PBKDF2（升級失敗不擋登入）
+        if (!isPbkdf2(existing.h)) {
+          try {
+            const upgraded = await newPasswordHash(key + ':' + pass);
+            await save(list.map((p) => (p.k === key ? { ...p, h: upgraded } : p)));
+          } catch (e) {}
+        }
         player = { name: existing.n, key: existing.k };
         try { localStorage.setItem(SESSION, JSON.stringify(player)); } catch (e) {}
         passInput.value = '';
         busy = false;
+        armIdle();
         paint('已登入。', true);
       }
     } catch (err) {
@@ -170,14 +220,32 @@
     }
   }
 
-  logoutBtn.addEventListener('click', () => {
+  /* ---------- 防盜：閒置 30 分鐘自動登出 ---------- */
+  const IDLE_MS = 30 * 60 * 1000;
+  let idleTimer = 0;
+
+  function armIdle() {
+    clearTimeout(idleTimer);
+    if (!player) return;
+    idleTimer = setTimeout(() => { if (player) doLogout('閒置 30 分鐘，已自動登出。'); }, IDLE_MS);
+  }
+
+  function doLogout(message) {
+    clearTimeout(idleTimer);
     player = null;
     try { localStorage.removeItem(SESSION); } catch (e) {}
-    paint('已登出。', true);
+    paint(message === undefined ? '已登出。' : message, true);
+  }
+
+  ['pointerdown', 'keydown', 'scroll', 'touchstart', 'input'].forEach((ev) => {
+    document.addEventListener(ev, armIdle, { passive: true, capture: true });
   });
+
+  logoutBtn.addEventListener('click', () => doLogout('已登出。'));
 
   window.getPlayer = () => player;
   window.openPlayerDialog = openDialog;
 
   paint();
+  if (player) armIdle();
 })();

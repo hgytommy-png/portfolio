@@ -51,6 +51,16 @@
 
   if (scheme.addEventListener) scheme.addEventListener('change', () => { if (!theme) paintTheme(); });
 
+  /* ---------- 防窺視：切到別的分頁或離開視窗時，敏感內容自動模糊 ---------- */
+  const peekOn = () => document.documentElement.classList.add('peek');
+  const peekOff = () => document.documentElement.classList.remove('peek');
+  addEventListener('blur', peekOn);
+  addEventListener('focus', peekOff);
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') peekOn();
+    else peekOff();
+  });
+
   /* ---------- 共用 ---------- */
   const clearNode = (el) => { while (el.firstChild) el.removeChild(el.firstChild); };
   const pad2 = (n) => String(n).padStart(2, '0');
@@ -58,6 +68,45 @@
   async function sha256(text) {
     const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
     return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('');
+  }
+
+  /* ---------- 密碼雜湊：新帳號用加鹽 PBKDF2-SHA-256；舊的單次 SHA-256 照樣能登入 ---------- */
+  const PBKDF2_ITER = 150000;
+  const PBKDF2_PREFIX = 'pbkdf2$';
+  const b64uBytes = (bytes) => {
+    let bin = '';
+    for (const b of bytes) bin += String.fromCharCode(b);
+    return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  };
+  const unb64uBytes = (text) => {
+    const p = String(text).replace(/-/g, '+').replace(/_/g, '/');
+    const bin = atob(p + '='.repeat((4 - p.length % 4) % 4));
+    return Uint8Array.from(bin, (c) => c.charCodeAt(0));
+  };
+  async function pbkdf2(text, salt, iter) {
+    const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(text), 'PBKDF2', false, ['deriveBits']);
+    const buf = await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt, iterations: iter }, key, 256);
+    return b64uBytes(new Uint8Array(buf));
+  }
+  async function newPasswordHash(text) {
+    const salt = crypto.getRandomValues(new Uint8Array(16));
+    return PBKDF2_PREFIX + PBKDF2_ITER + '$' + b64uBytes(salt) + '$' + (await pbkdf2(text, salt, PBKDF2_ITER));
+  }
+  const sameText = (a, b) => {
+    if (typeof a !== 'string' || typeof b !== 'string' || a.length !== b.length) return false;
+    let diff = 0;
+    for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+    return diff === 0;
+  };
+  async function matchPassword(text, stored) {
+    if (typeof stored !== 'string' || !stored) return false;
+    if (stored.startsWith(PBKDF2_PREFIX)) {
+      const parts = stored.split('$');
+      const iter = Number(parts[1]);
+      if (parts.length !== 4 || !iter || iter > 2000000) return false;
+      try { return sameText(await pbkdf2(text, unb64uBytes(parts[2]), iter), parts[3]); } catch (e) { return false; }
+    }
+    return sameText(await sha256(text), stored);
   }
 
   /* ---------- 瀏覽次數：Abacus（免費計數 API，CORS） ---------- */
@@ -119,7 +168,19 @@
   };
   // 給留言區用：現在登入的作者（沒登入就是 null）
   window.getAuthor = readSession;
-  const getToken = () => { try { return localStorage.getItem(TOKEN) || ''; } catch (e) { return ''; } };
+  // token 先看這個分頁（sessionStorage），再看「記住這台裝置」的那份（localStorage）
+  const getToken = () => {
+    try { return sessionStorage.getItem(TOKEN) || localStorage.getItem(TOKEN) || ''; } catch (e) { return ''; }
+  };
+  const tokenRemembered = () => { try { return !!localStorage.getItem(TOKEN); } catch (e) { return false; } };
+  function saveToken(token, remember) {
+    try {
+      if (!token) { localStorage.removeItem(TOKEN); sessionStorage.removeItem(TOKEN); }
+      else if (remember) { localStorage.setItem(TOKEN, token); sessionStorage.removeItem(TOKEN); }
+      else { sessionStorage.setItem(TOKEN, token); localStorage.removeItem(TOKEN); }
+    } catch (e) {}
+  }
+  const clearSessionToken = () => { try { sessionStorage.removeItem(TOKEN); } catch (e) {} };
 
   function loadAuthorsFile() {
     return new Promise((resolve) => {
@@ -190,7 +251,7 @@
   const gamesFileText = (list) =>
     '// 作品清單（由作者面板寫入，也可以直接改這個檔）\nwindow.GAMES = ' + JSON.stringify(list, null, 2) + ';\n';
   const authorsFileText = (list) =>
-    '// 作者帳號：只存「帳號:密碼」的 SHA-256 雜湊，沒有密碼。\n// 建立新帳號：作者面板，或直接改這個檔。\nwindow.AUTHORS = ' + JSON.stringify(list, null, 2) + ';\n';
+    '// 作者帳號：只存密碼的加鹽 PBKDF2 雜湊（舊帳號是 SHA-256），沒有密碼。\n// 建立新帳號：作者面板，或直接改這個檔。\nwindow.AUTHORS = ' + JSON.stringify(list, null, 2) + ';\n';
 
   async function sync(patch, msgEl) {
     msgEl.classList.remove('ok');
@@ -236,20 +297,43 @@
     if (!window.crypto || !crypto.subtle) { loginMsg.textContent = '要在 https 的頁面才能驗證密碼。'; return; }
     loginMsg.textContent = '登入中…';
     loginMsg.classList.remove('ok');
-    const hash = await sha256(name + ':' + pass);
-    const found = (await allAuthors()).find((a) => a && a.name === name && a.hash === hash);
-    if (!found) { loginMsg.textContent = '帳號或密碼錯誤。'; return; }
+    const found = (await allAuthors()).find((a) => a && a.name === name);
+    if (!found || !(await matchPassword(name + ':' + pass, found.hash))) {
+      loginMsg.textContent = '帳號或密碼錯誤。';
+      return;
+    }
     try { sessionStorage.setItem(SESSION, JSON.stringify({ name: found.name, role: found.role || 'author' })); } catch (e) {}
     loginPass.value = '';
     loginDlg.close();
     enterAdmin(found);
   });
 
-  $('logoutBtn').addEventListener('click', () => {
+  $('logoutBtn').addEventListener('click', () => lockAuthor(false));
+
+  /* ---------- 防盜：閒置 30 分鐘自動登出作者，並清掉只在分頁的 token ---------- */
+  const IDLE_MS = 30 * 60 * 1000;
+  let idleTimer = 0;
+
+  function lockAuthor(idle) {
+    clearTimeout(idleTimer);
+    if (!readSession()) return;
     try { sessionStorage.removeItem(SESSION); } catch (e) {}
+    clearSessionToken();
+    paintToken();
     admin.hidden = true;
     loginBtn.hidden = false;
+    if (idle) { try { sessionStorage.setItem(FLASH, '閒置 30 分鐘，已自動登出作者。'); } catch (e) {} }
     document.dispatchEvent(new CustomEvent('author:change', { detail: null }));
+  }
+
+  function armIdle() {
+    clearTimeout(idleTimer);
+    if (!readSession()) return;
+    idleTimer = setTimeout(() => { if (readSession()) lockAuthor(true); }, IDLE_MS);
+  }
+
+  ['pointerdown', 'keydown', 'scroll', 'touchstart', 'input'].forEach((ev) => {
+    document.addEventListener(ev, armIdle, { passive: true, capture: true });
   });
 
   /* ---------- 作者面板 ---------- */
@@ -261,10 +345,30 @@
   const authorMsg = $('authorMsg');
   const syncMsg = $('syncMsg');
   const ghToken = $('ghToken');
+  const rememberToken = $('rememberToken');
+  const tokenEye = $('ghTokenEye');
   const statsHint = $('statsHint');
   const NAME_RE = /^[A-Za-z0-9_.-]{3,64}$/;
 
-  ghToken.value = getToken();
+  // token 欄位預設遮字（圓點），按「顯示」才看得到；有 token 就捲進輸入框但不直接露出
+  function paintToken() {
+    ghToken.value = getToken();
+    rememberToken.checked = tokenRemembered();
+    ghToken.type = 'password';
+    tokenEye.textContent = '顯示';
+    tokenEye.setAttribute('aria-pressed', 'false');
+    tokenEye.setAttribute('aria-label', '顯示 token');
+  }
+
+  tokenEye.addEventListener('click', () => {
+    const show = ghToken.type === 'password';
+    ghToken.type = show ? 'text' : 'password';
+    tokenEye.textContent = show ? '隱藏' : '顯示';
+    tokenEye.setAttribute('aria-pressed', String(show));
+    tokenEye.setAttribute('aria-label', show ? '隱藏 token' : '顯示 token');
+  });
+
+  paintToken();
 
   function takeFlash() {
     try {
@@ -284,6 +388,8 @@
     drawWorks();
     drawAuthors();
     loadStats();
+    paintToken();
+    armIdle();
   }
 
   function drawWorks() {
@@ -371,7 +477,7 @@
     if (!window.crypto || !crypto.subtle) { authorMsg.textContent = '要在 https 的頁面才能建立帳號。'; return; }
     const list = await allAuthors();
     if (list.some((a) => a && a.name === name)) { authorMsg.textContent = '這個帳號已經有了。'; return; }
-    const hash = await sha256(name + ':' + pass);
+    const hash = await newPasswordHash(name + ':' + pass);
     const next = [...list, { name, role: 'author', hash }];
     const draft = readDraft();
     draft.authors = next;
@@ -400,14 +506,80 @@
 
   $('saveTokenBtn').addEventListener('click', () => {
     const token = ghToken.value.trim();
-    try {
-      if (token) localStorage.setItem(TOKEN, token);
-      else localStorage.removeItem(TOKEN);
-    } catch (e) {}
+    const remember = rememberToken.checked;
+    saveToken(token, remember);
     syncMsg.classList.remove('ok');
-    syncMsg.textContent = token ? 'token 已存在這台裝置（不會上傳）。' : '已清除 token。';
+    syncMsg.textContent = !token
+      ? '已清除 token。'
+      : remember ? 'token 已存在這台裝置（不會上傳）。' : 'token 只留在這個分頁（關掉就沒了）。';
     if (token) syncMsg.classList.add('ok');
   });
+
+  /* ---------- 隱私與資料：看狀態、登出、清除這台裝置的資料 ---------- */
+  const privacyDlg = $('privacyDlg');
+  const privacyState = $('privacyState');
+  const privacyClear = $('privacyClear');
+  let clearArmed = 0;
+
+  function paintPrivacy() {
+    const me = window.getPlayer ? window.getPlayer() : null;
+    const who = readSession();
+    const token = getToken();
+    const where = !token ? '沒有' : (tokenRemembered() ? '已記在這台裝置' : '只在這個分頁');
+    privacyState.textContent = '玩家：' + (me ? me.name : '未登入') +
+      ' · 作者：' + (who ? who.name : '未登入') + ' · GitHub token：' + where;
+    $('privacyLogoutPlayer').disabled = !me;
+    $('privacyLogoutAuthor').disabled = !who;
+  }
+
+  function resetClear() {
+    clearArmed = 0;
+    privacyClear.textContent = '清除這台裝置的資料';
+    privacyClear.classList.remove('solid');
+  }
+
+  $('privacyBtn').addEventListener('click', () => {
+    resetClear();
+    paintPrivacy();
+    privacyDlg.showModal();
+  });
+  $('privacyClose').addEventListener('click', () => privacyDlg.close());
+  privacyDlg.addEventListener('close', resetClear);
+
+  $('privacyLogoutPlayer').addEventListener('click', () => {
+    const btn = $('playerLogout');
+    if (window.getPlayer && window.getPlayer() && btn) btn.click();
+    paintPrivacy();
+  });
+
+  $('privacyLogoutAuthor').addEventListener('click', () => {
+    if (readSession()) $('logoutBtn').click();
+    paintPrivacy();
+  });
+
+  privacyClear.addEventListener('click', () => {
+    const now = Date.now();
+    if (now - clearArmed > 4000) {
+      clearArmed = now;
+      privacyClear.classList.add('solid');
+      privacyClear.textContent = '再按一次確認';
+      return;
+    }
+    for (const store of [localStorage, sessionStorage]) {
+      try {
+        const drop = [];
+        for (let i = 0; i < store.length; i++) {
+          const k = store.key(i);
+          if (k && k.startsWith('portfolio:') && k !== DRAFT) drop.push(k);
+        }
+        drop.forEach((k) => store.removeItem(k));
+      } catch (e) {}
+    }
+    location.reload();
+  });
+
+  document.addEventListener('player:change', () => { if (privacyDlg.open) paintPrivacy(); });
+  document.addEventListener('author:change', () => { if (privacyDlg.open) paintPrivacy(); });
 
   /* ---------- 啟動 ---------- */
   function boot() {

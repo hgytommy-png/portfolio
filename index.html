@@ -198,6 +198,19 @@
   .help-answer ol{margin:10px 0 0; padding-left:22px; font-size:14px; line-height:1.7}
   .help-answer li{margin:6px 0}
 
+  /* ---------- 防窺視、隱私與防盜 ---------- */
+  html.peek #admin, html.peek dialog[open]{filter:blur(10px)}
+  .token-row{display:flex; gap:8px; align-items:center}
+  .token-row input{flex:1; min-width:0}
+  .check{display:flex; align-items:center; gap:8px; margin-top:10px; font-size:12.5px; color:var(--muted)}
+  .check input{width:18px; height:18px; margin:0; accent-color:var(--accent); flex:0 0 auto}
+  .privacy-list{margin:8px 0 0; padding-left:18px; font-size:13px; line-height:1.6; color:var(--muted)}
+  .privacy-list li{margin:4px 0}
+  .privacy-actions{display:flex; flex-wrap:wrap; gap:8px; margin-top:14px}
+  .foot-links{display:inline-flex; gap:14px; align-items:baseline}
+  .linkbtn{border:0; background:none; padding:0; font:inherit; color:var(--text); border-bottom:1px solid var(--line); cursor:pointer; -webkit-tap-highlight-color:transparent}
+  .linkbtn:hover{border-color:var(--muted)}
+
   .card-foot{display:flex; justify-content:flex-end; margin-top:4px}
   .card-foot .pill{padding:5px 12px; font-size:12.5px}
 
@@ -458,15 +471,25 @@
     </form>
 
     <h3>GitHub 同步</h3>
-    <p class="hint">沒有 token 時，變更只留在這台裝置（草稿）。在 GitHub 建一個 fine-grained token（只給這個 repo 的 Contents 讀寫）貼在這裡，變更就會 commit 到 <code>games.js</code>／<code>authors.js</code>，所有訪客都看得到；token 只存在這台裝置。</p>
-    <label class="field">GitHub token<input id="ghToken" type="password" autocomplete="off" spellcheck="false"></label>
+    <p class="hint">沒有 token 時，變更只留在這台裝置（草稿）。在 GitHub 建一個 fine-grained token（只給這個 repo 的 Contents 讀寫）貼在這裡，變更就會 commit 到 <code>games.js</code>／<code>authors.js</code>，所有訪客都看得到；token 只存在這台裝置的瀏覽器，不會上傳。</p>
+    <div class="field">
+      <label for="ghToken">GitHub token</label>
+      <div class="token-row">
+        <input id="ghToken" type="password" autocomplete="off" spellcheck="false" autocapitalize="none">
+        <button type="button" class="pill thin" id="ghTokenEye" aria-label="顯示 token" aria-pressed="false">顯示</button>
+      </div>
+    </div>
+    <label class="check"><input type="checkbox" id="rememberToken"> 記住這台裝置（不勾只留在這個分頁，關掉就沒了）</label>
     <div class="row"><button type="button" class="pill" id="saveTokenBtn">儲存 token</button></div>
     <p class="msg" id="syncMsg" role="status"></p>
   </section>
 
   <footer>
     <span>程式遊戲作品集 · 用 GitHub Pages 發佈</span>
-    <a href="https://github.com/hgytommy-png/portfolio" target="_blank" rel="noopener">GitHub</a>
+    <span class="foot-links">
+      <button type="button" class="linkbtn" id="privacyBtn">隱私與資料</button>
+      <a href="https://github.com/hgytommy-png/portfolio" target="_blank" rel="noopener">GitHub</a>
+    </span>
   </footer>
 </div>
 
@@ -551,6 +574,26 @@
       <button type="submit" class="pill solid" id="playerLogin">登入</button>
     </div>
   </form>
+</dialog>
+
+<dialog id="privacyDlg" aria-labelledby="privacyTitle">
+  <div class="help-head">
+    <h2 id="privacyTitle">隱私與資料</h2>
+    <button type="button" class="pill thin" id="privacyClose" aria-label="關閉隱私與資料">✕</button>
+  </div>
+  <ul class="privacy-list">
+    <li>沒有廣告，也沒有追蹤碼。</li>
+    <li>這台裝置：主題、篩選與捲動位置、玩過紀錄、登入狀態、GitHub token（只有按「記住這台裝置」才留下）。</li>
+    <li>textdb.online：留言、評分、玩家帳號（名稱和加鹽密碼雜湊，不存密碼本身）。</li>
+    <li>Abacus：只記瀏覽次數（今日／本週／本月／總計）。</li>
+  </ul>
+  <p class="hint" id="privacyState" role="status"></p>
+  <div class="privacy-actions">
+    <button type="button" class="pill thin" id="privacyLogoutPlayer">登出玩家</button>
+    <button type="button" class="pill thin" id="privacyLogoutAuthor">登出作者</button>
+    <button type="button" class="pill thin" id="privacyClear">清除這台裝置的資料</button>
+  </div>
+  <p class="hint">「清除這台裝置的資料」會登出玩家和作者、清掉 token、玩過紀錄與偏好；作者草稿會保留。要按兩次確認。</p>
 </dialog>
 
 <script>
@@ -1195,9 +1238,9 @@ function startGallery() {
   route();
 }
 </script>
-<script src="site.js?v=2"></script>
-<script src="help.js"></script>
-<script src="player.js?v=1"></script>
+<script src="site.js?v=3"></script>
+<script src="help.js?v=1"></script>
+<script src="player.js?v=2"></script>
 <script src="comments.js?v=10"></script>
 </body>
 </html>
