@@ -221,6 +221,29 @@
   .comment-list time{font-size:11.5px; color:var(--muted); white-space:nowrap}
   .comment-list p{margin:6px 0 0; font-size:14px; line-height:1.6; white-space:pre-wrap; overflow-wrap:anywhere}
   .comment-loading{color:var(--muted); font-size:13.5px}
+  .comment-list .c-name{display:flex; align-items:center; gap:6px; min-width:0}
+  .c-author{
+    font-size:10.5px; font-weight:700; letter-spacing:.04em; color:var(--accent);
+    border:1px solid color-mix(in srgb, var(--accent) 42%, var(--line));
+    border-radius:999px; padding:1px 7px; white-space:nowrap;
+  }
+  .c-replies{list-style:none; margin:9px 0 0; padding:0 0 0 11px; border-left:2px solid var(--line); display:flex; flex-direction:column; gap:9px}
+  .c-replies li{border:0; border-radius:0; padding:0}
+  .c-replies .c-head b{font-size:12.5px}
+  .c-replies p{margin:3px 0 0; font-size:13px}
+  .c-actions{display:flex; gap:6px; margin-top:9px}
+  .c-actions button{
+    border:1px solid var(--line); background:transparent; color:var(--muted);
+    border-radius:999px; padding:3px 11px; font:inherit; font-size:12px; font-weight:600; cursor:pointer;
+    -webkit-tap-highlight-color:transparent; touch-action:manipulation;
+    transition:transform .12s ease, color .15s ease, border-color .15s ease;
+  }
+  .c-actions button:hover{color:var(--text); border-color:var(--muted)}
+  .c-actions button:active{transform:scale(.93)}
+  .c-actions button.armed{color:#e0655f; border-color:#e0655f}
+  .reply-form{margin-top:9px}
+  dialog.comments .reply-form textarea{min-height:64px}
+  .reply-form .row{margin-top:8px}
   .rating{margin:10px 0 4px}
   .stars{display:flex; gap:4px}
   .stars button{
@@ -449,6 +472,7 @@
     <div class="row"><button type="submit" class="pill solid" id="commentSend">送出留言</button></div>
   </form>
   <h3 class="comments-h">大家的留言</h3>
+  <p class="hint" id="commentAuthorHint" hidden>作者身分：可以回覆某一則留言，或刪除不適當的留言（按兩次確認）。</p>
   <ul class="comment-list" id="commentList"></ul>
   <p class="hint" id="commentEmpty" hidden>還沒有留言，寫下第一則吧</p>
 </dialog>
@@ -976,6 +1000,6 @@ function startGallery() {
 <script src="site.js"></script>
 <script src="help.js"></script>
 <script src="player.js?v=1"></script>
-<script src="comments.js?v=6"></script>
+<script src="comments.js?v=7"></script>
 </body>
 </html>

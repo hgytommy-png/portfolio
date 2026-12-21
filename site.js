@@ -117,6 +117,8 @@
   const readSession = () => {
     try { return JSON.parse(sessionStorage.getItem(SESSION) || 'null'); } catch (e) { return null; }
   };
+  // 給留言區用：現在登入的作者（沒登入就是 null）
+  window.getAuthor = readSession;
   const getToken = () => { try { return localStorage.getItem(TOKEN) || ''; } catch (e) { return ''; } };
 
   function loadAuthorsFile() {
@@ -247,6 +249,7 @@
     try { sessionStorage.removeItem(SESSION); } catch (e) {}
     admin.hidden = true;
     loginBtn.hidden = false;
+    document.dispatchEvent(new CustomEvent('author:change', { detail: null }));
   });
 
   /* ---------- 作者面板 ---------- */
@@ -275,6 +278,7 @@
     admin.hidden = false;
     loginBtn.hidden = true;
     $('whoami').textContent = who.name + (who.role === 'owner' ? '（擁有者）' : '');
+    document.dispatchEvent(new CustomEvent('author:change', { detail: who }));
     const pending = takeFlash();
     if (pending) { syncMsg.textContent = pending; syncMsg.classList.add('ok'); }
     drawWorks();

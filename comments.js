@@ -5,7 +5,9 @@
    *  遊戲留言區 ＋ 星級評分：存在 textdb.online（免費文字 API），
    *  所有訪客共用同一份。每款遊戲一個 key，內容用 base64url 包起來。
    *  紀錄格式：{ c: [留言], r: [評分] }
+   *  留言：{ id, n: 名字, t: 內容, w: 時間, rp: [作者回覆] }
    *  有登入玩家帳號才能留言與評分；顯示的名字就是登入的帳號名稱。
+   *  作者（作者面板登入）可以回覆某一則留言、刪除不適當的留言。
    * ------------------------------------------------------------------ */
 
   const PREFIX = 'hgytommy-pf-c-';
@@ -27,8 +29,10 @@
   const ratingMineEl = $('ratingMine');
   const asEl = $('commentAs');
   const loginHintEl = $('commentLoginHint');
+  const authorHintEl = $('commentAuthorHint');
 
   let player = null;
+  let author = null;
   let currentKey = '';
   let items = [];
   let ratings = [];
@@ -68,6 +72,21 @@
 
   const validComment = (c) => c && typeof c.n === 'string' && typeof c.t === 'string' && typeof c.w === 'number';
   const validRating = (r) => r && typeof r.k === 'string' && Number.isInteger(r.v) && r.v >= 1 && r.v <= 5 && typeof r.w === 'number';
+  const validReply = (r) => r && typeof r.n === 'string' && typeof r.t === 'string' && typeof r.w === 'number';
+
+  // 作者身分（作者面板的登入狀態；site.js 提供）
+  const getAuthor = () => (window.getAuthor ? window.getAuthor() : null);
+
+  // 每則留言的穩定 id：新留言自己帶 id，舊留言用「時間＋內容」算一組，
+  // 刪除或回覆時就靠它找到同一則（刪掉別的留言也不會錯位）
+  const hashStr = (text) => {
+    let h = 2166136261;
+    for (const ch of String(text)) { h ^= ch.codePointAt(0); h = Math.imul(h, 16777619); }
+    return (h >>> 0).toString(36);
+  };
+  const cid = (c) => (typeof c.id === 'string' && c.id
+    ? c.id
+    : 'c' + c.w.toString(36) + '-' + hashStr(c.n + '|' + c.t));
 
   async function load(key) {
     const res = await fetch(API + key + '?t=' + Date.now(), { cache: 'no-store' });
@@ -97,25 +116,186 @@
       String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
   };
 
-  /* ---------- 留言列表 ---------- */
+  /* ---------- 留言列表（含作者回覆與刪除） ---------- */
+  function whoLine(name, isAuthor, w) {
+    const head = document.createElement('div');
+    head.className = 'c-head';
+    const who = document.createElement('div');
+    who.className = 'c-name';
+    const b = document.createElement('b');
+    b.textContent = name;
+    who.append(b);
+    if (isAuthor) {
+      const tag = document.createElement('span');
+      tag.className = 'c-author';
+      tag.textContent = '作者';
+      who.append(tag);
+    }
+    const time = document.createElement('time');
+    time.textContent = when(w);
+    head.append(who, time);
+    return head;
+  }
+
+  function replyNode(r) {
+    const li = document.createElement('li');
+    const p = document.createElement('p');
+    p.textContent = r.t;
+    li.append(whoLine(r.n, !!r.a, r.w), p);
+    return li;
+  }
+
+  function commentNode(c) {
+    const li = document.createElement('li');
+    const text = document.createElement('p');
+    text.textContent = c.t;
+    li.append(whoLine(c.n, !!c.a, c.w), text);
+
+    const replies = (Array.isArray(c.rp) ? c.rp : []).filter(validReply).sort((a, b) => a.w - b.w);
+    if (replies.length) {
+      const ul = document.createElement('ul');
+      ul.className = 'c-replies';
+      replies.forEach((r) => ul.append(replyNode(r)));
+      li.append(ul);
+    }
+
+    // 只有作者看得到「回覆」「刪除」，訪客的畫面完全一樣
+    if (author) li.append(authorActions(c));
+    return li;
+  }
+
+  function authorActions(c) {
+    const row = document.createElement('div');
+    row.className = 'c-actions';
+
+    const replyBtn = document.createElement('button');
+    replyBtn.type = 'button';
+    replyBtn.textContent = '回覆';
+    replyBtn.setAttribute('aria-label', '回覆 ' + c.n + ' 的留言');
+    replyBtn.addEventListener('click', () => {
+      const li = row.closest('li');
+      const open = li.querySelector(':scope > .reply-form');
+      if (open) { open.querySelector('textarea').focus(); return; }
+      const form = makeReplyForm(c);
+      row.after(form);
+      form.querySelector('textarea').focus();
+    });
+
+    const delBtn = document.createElement('button');
+    delBtn.type = 'button';
+    delBtn.textContent = '刪除';
+    delBtn.setAttribute('aria-label', '刪除 ' + c.n + ' 的留言');
+    let armed = 0;
+    const disarm = () => {
+      armed = 0;
+      delBtn.textContent = '刪除';
+      delBtn.classList.remove('armed');
+    };
+    delBtn.addEventListener('click', () => {
+      const now = Date.now();
+      if (!armed || now - armed > 4000) {
+        armed = now;
+        delBtn.textContent = '再按一次';
+        delBtn.classList.add('armed');
+        setTimeout(() => { if (armed && Date.now() - armed >= 4000) disarm(); }, 4200);
+        return;
+      }
+      disarm();
+      delBtn.disabled = true;
+      removeComment(c, delBtn);
+    });
+
+    row.append(replyBtn, delBtn);
+    return row;
+  }
+
+  function makeReplyForm(parent) {
+    const form = document.createElement('form');
+    form.className = 'reply-form';
+    form.noValidate = true;
+    const ta = document.createElement('textarea');
+    ta.rows = 2;
+    ta.maxLength = 300;
+    ta.placeholder = '回覆「' + parent.n + '」…';
+    ta.setAttribute('aria-label', '回覆 ' + parent.n + ' 的留言');
+    const note = document.createElement('p');
+    note.className = 'msg';
+    const row = document.createElement('div');
+    row.className = 'row';
+    const cancel = document.createElement('button');
+    cancel.type = 'button';
+    cancel.className = 'pill thin';
+    cancel.textContent = '取消';
+    cancel.addEventListener('click', () => form.remove());
+    const send = document.createElement('button');
+    send.type = 'submit';
+    send.className = 'pill thin solid';
+    send.textContent = '送出回覆';
+    row.append(cancel, send);
+    form.append(ta, note, row);
+
+    form.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      const who = getAuthor();
+      if (!who) { note.textContent = '請先用作者帳號登入。'; return; }
+      const text = ta.value.trim();
+      if (!text) { note.textContent = '請填回覆內容。'; ta.focus(); return; }
+      if (text.length > 300) { note.textContent = '回覆內容最多 300 字。'; return; }
+      if (!currentKey) return;
+      send.disabled = true;
+      cancel.disabled = true;
+      note.textContent = '送出中…';
+      const key = currentKey;
+      const seq = loadSeq;
+      const target = cid(parent);
+      try {
+        const fresh = await load(key);
+        const next = fresh.comments.map((c) => (cid(c) === target
+          ? { ...c, rp: [...(Array.isArray(c.rp) ? c.rp : []), { n: who.name, t: text, w: Date.now(), a: 1 }] }
+          : c));
+        await save(key, { comments: next, ratings: fresh.ratings });
+        if (seq !== loadSeq) return;
+        items = next;
+        ratings = fresh.ratings;
+        recordStats(key, { comments: next, ratings: fresh.ratings });
+        renderList();
+      } catch (err) {
+        if (seq !== loadSeq) return;
+        send.disabled = false;
+        cancel.disabled = false;
+        note.textContent = '回覆失敗，請再試一次。';
+      }
+    });
+    return form;
+  }
+
+  async function removeComment(c, btn) {
+    if (!currentKey) return;
+    const key = currentKey;
+    const seq = loadSeq;
+    const target = cid(c);
+    try {
+      const fresh = await load(key);
+      const next = fresh.comments.filter((x) => cid(x) !== target);
+      await save(key, { comments: next, ratings: fresh.ratings });
+      if (seq !== loadSeq) return;
+      items = next;
+      ratings = fresh.ratings;
+      recordStats(key, { comments: next, ratings: fresh.ratings });
+      renderList();
+    } catch (err) {
+      if (seq !== loadSeq) return;
+      btn.disabled = false;
+      btn.textContent = '刪除失敗';
+      setTimeout(() => { btn.textContent = '刪除'; }, 2500);
+    }
+  }
+
   function renderList() {
     listEl.replaceChildren();
     const sorted = [...items].sort((a, b) => b.w - a.w);
     emptyEl.hidden = sorted.length > 0;
-    sorted.forEach((c) => {
-      const li = document.createElement('li');
-      const head = document.createElement('div');
-      head.className = 'c-head';
-      const b = document.createElement('b');
-      b.textContent = c.n;
-      const time = document.createElement('time');
-      time.textContent = when(c.w);
-      head.append(b, time);
-      const p = document.createElement('p');
-      p.textContent = c.t;
-      li.append(head, p);
-      listEl.append(li);
-    });
+    sorted.forEach((c) => listEl.append(commentNode(c)));
   }
 
   /* ---------- 星級評分 ---------- */
@@ -167,6 +347,7 @@
     if (logged) asEl.textContent = '以「' + player.name + '」留言';
     starButtons.forEach((b) => { b.disabled = !logged; });
     if (!logged) myRating = 0;
+    if (authorHintEl) authorHintEl.hidden = !author;
   }
 
   const ratingOf = (key) => {
@@ -243,6 +424,7 @@
   function openComments(g) {
     currentKey = gameKey(g);
     forEl.textContent = g.title || '';
+    author = getAuthor();
     msg.textContent = '';
     msg.classList.remove('ok');
     textInput.value = '';
@@ -302,7 +484,7 @@
     const key = currentKey;
     try {
       const fresh = await load(key);
-      const next = [...fresh.comments, { n: me.name, t: text, w: Date.now() }];
+      const next = [...fresh.comments, { id: 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7), n: me.name, t: text, w: Date.now() }];
       await save(key, { comments: next, ratings: fresh.ratings });
       items = next;
       ratings = fresh.ratings;
@@ -330,6 +512,14 @@
     applyAccess();
     paintStars();
     paintAverage();
+  });
+
+  // 作者在這頁登入／登出時，留言串的「回覆」「刪除」跟著出現或消失
+  document.addEventListener('author:change', () => {
+    if (!currentKey) return;
+    author = getAuthor();
+    applyAccess();
+    renderList();
   });
 
   $('commentsClose').addEventListener('click', () => dlg.close());
