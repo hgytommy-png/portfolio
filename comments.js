@@ -14,10 +14,9 @@
   const API = 'https://textdb.online/';
 
   const $ = (id) => document.getElementById(id);
-  const dlg = $('commentsDlg');
-  if (!dlg) return;
+  const panel = $('commentsSection');
+  if (!panel) return;
 
-  const forEl = $('commentsFor');
   const form = $('commentForm');
   const textInput = $('cText');
   const msg = $('commentMsg');
@@ -420,10 +419,9 @@
     }
   }
 
-  /* ---------- 開關留言區 ---------- */
+  /* ---------- 切換到某一款遊戲的留言（詳情頁裡的留言區） ---------- */
   function openComments(g) {
     currentKey = gameKey(g);
-    forEl.textContent = g.title || '';
     author = getAuthor();
     msg.textContent = '';
     msg.classList.remove('ok');
@@ -440,7 +438,6 @@
     loading.className = 'comment-loading';
     loading.textContent = '讀取留言中…';
     listEl.append(loading);
-    if (!dlg.open) dlg.showModal();
     const seq = ++loadSeq;
     load(currentKey).then((data) => {
       if (seq !== loadSeq) return;
@@ -522,11 +519,11 @@
     renderList();
   });
 
-  $('commentsClose').addEventListener('click', () => dlg.close());
-  dlg.addEventListener('close', () => { loadSeq++; });
-
-  window.openComments = openComments;
+  window.showGameComments = openComments;
 
   // 如果 startGallery 比這支 script 先跑（games.js 從快取載入），這時才抓得到卡片統計
   if (window.refreshGameStats) window.refreshGameStats();
+
+  // 直接開分享連結（#game=…）時，詳情頁可能比這支 script 先畫好，通知它補上留言
+  document.dispatchEvent(new CustomEvent('comments:ready'));
 })();
