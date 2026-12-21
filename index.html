@@ -233,7 +233,7 @@
   .stars button:focus-visible{outline:2px solid var(--accent); outline-offset:2px; border-radius:6px}
   .rating-text{margin:6px 0 0}
   .rating-mine{margin:4px 0 0; color:#3fae7a}
-  .stars button:disabled{opacity:.45; cursor:default}
+  .stars button:disabled{opacity:.6; cursor:default; color:var(--muted)}
   .comment-as{margin:0 0 2px; color:var(--text)}
 
   .to-top{
@@ -335,6 +335,7 @@
         <option value="year">新到舊</option>
         <option value="old">舊到新</option>
         <option value="title">名稱</option>
+        <option value="rating">評分最高</option>
       </select>
       <button type="button" class="pill thin" id="randomBtn" title="隨機挑一款還沒玩的">隨機一款</button>
       <span class="note" id="count"></span>
@@ -563,7 +564,7 @@ function startGallery() {
     const saved = JSON.parse(sessionStorage.getItem(FILTER_KEY) || 'null');
     if (saved && typeof saved.query === 'string') query = saved.query;
     if (saved && typeof saved.tag === 'string') activeTag = saved.tag;
-    if (saved && ['year', 'old', 'title'].includes(saved.sort)) sortMode = saved.sort;
+    if (saved && ['year', 'old', 'title', 'rating'].includes(saved.sort)) sortMode = saved.sort;
   } catch (e) {}
 
   const saveFilters = () => {
@@ -672,7 +673,31 @@ function startGallery() {
 
     body.append(meta, title, note, foot);
     a.append(body);
+    paintStats(a, g);
     return a;
+  };
+
+  // 卡片上的平均星級（★ 4.2）與留言數（💬 3）；沒有就不顯示
+  const paintStats = (card, g) => {
+    card.querySelectorAll('.badge.rating, .badge.comments').forEach((b) => b.remove());
+    const s = g.__stats;
+    if (!s) return;
+    const meta = card.querySelector('.meta');
+    if (!meta) return;
+    if (s.raters > 0) {
+      const b = document.createElement('span');
+      b.className = 'badge rating';
+      b.textContent = '★ ' + s.avg.toFixed(1);
+      b.setAttribute('aria-label', '平均 ' + s.avg.toFixed(1) + ' 顆星（' + s.raters + ' 人評分）');
+      meta.append(b);
+    }
+    if (s.comments > 0) {
+      const b = document.createElement('span');
+      b.className = 'badge comments';
+      b.textContent = '💬 ' + s.comments;
+      b.setAttribute('aria-label', s.comments + ' 則留言');
+      meta.append(b);
+    }
   };
 
   const chipValues = new Map();
@@ -779,6 +804,17 @@ function startGallery() {
     year: (a, b) => (b.year || 0) - (a.year || 0) || (b.__i || 0) - (a.__i || 0) || byTitle(a, b),
     old: (a, b) => (a.year || 0) - (b.year || 0) || (a.__i || 0) - (b.__i || 0) || byTitle(a, b),
     title: byTitle,
+    rating: (a, b) => {
+      const sa = a.__stats || { avg: 0, raters: 0 };
+      const sb = b.__stats || { avg: 0, raters: 0 };
+      return (sb.avg - sa.avg) || (sb.raters - sa.raters) || byTitle(a, b);
+    },
+  };
+
+  let statsRender = 0;
+  const scheduleSortRender = () => {
+    if (statsRender) return;
+    statsRender = setTimeout(() => { statsRender = 0; render(); }, 80);
   };
 
   let firstPaint = true;
@@ -914,6 +950,17 @@ function startGallery() {
 
   render();
 
+  // 每張卡片顯示平均星級與留言數（抓不到就不顯示；用「評分最高」排時資料到了再重排）
+  if (window.loadGameStats) {
+    window.loadGameStats(games, (g, stats) => {
+      g.__stats = stats || null;
+      grid.querySelectorAll('a.card').forEach((card) => {
+        if (card.dataset.key === keyOf(g)) paintStats(card, g);
+      });
+      if (sortMode === 'rating') scheduleSortRender();
+    });
+  }
+
   if (savedScroll > 0) {
     lastY = Math.round(savedScroll);
     saveScroll();
@@ -927,6 +974,6 @@ function startGallery() {
 <script src="site.js"></script>
 <script src="help.js"></script>
 <script src="player.js?v=1"></script>
-<script src="comments.js?v=3"></script>
+<script src="comments.js?v=4"></script>
 </body>
 </html>

@@ -174,6 +174,38 @@
     return mine ? mine.v : 0;
   };
 
+  /* ---------- 卡片上的星級與留言數（所有遊戲卡片一起要） ---------- */
+  const statsCache = new Map();
+  const watchers = new Map();
+
+  const summarize = (data) => {
+    const list = data && Array.isArray(data.ratings) ? data.ratings : [];
+    const raters = list.length;
+    const avg = raters ? list.reduce((s, r) => s + r.v, 0) / raters : 0;
+    return { avg, raters, comments: data && Array.isArray(data.comments) ? data.comments.length : 0 };
+  };
+
+  function recordStats(key, data) {
+    const stats = summarize(data);
+    statsCache.set(key, stats);
+    const set = watchers.get(key);
+    if (set) set.forEach((cb) => { try { cb(stats); } catch (e) {} });
+  }
+
+  window.loadGameStats = (games, onStat) => {
+    (games || []).forEach((g) => {
+      const key = gameKey(g);
+      if (!watchers.has(key)) watchers.set(key, new Set());
+      watchers.get(key).add(onStat);
+      if (statsCache.has(key)) { onStat(statsCache.get(key)); return; }
+      load(key).then((data) => {
+        recordStats(key, data);
+      }).catch(() => {
+        onStat(null);
+      });
+    });
+  };
+
   async function rate(n) {
     const me = getMe();
     if (!me) { paintAverage('登入後才能評分。'); return; }
@@ -192,6 +224,7 @@
       if (seq !== loadSeq) return;
       ratings = next;
       myRating = n;
+      recordStats(key, { comments: fresh.comments, ratings: next });
       paintStars();
       paintAverage();
     } catch (err) {
@@ -232,6 +265,7 @@
       ratings = data.ratings;
       player = getMe();
       myRating = player ? ratingOf(player.key) : 0;
+      recordStats(currentKey, data);
       applyAccess();
       renderList();
       paintStars();
@@ -271,6 +305,7 @@
       await save(key, { comments: next, ratings: fresh.ratings });
       items = next;
       ratings = fresh.ratings;
+      recordStats(key, { comments: next, ratings: fresh.ratings });
       renderList();
       textInput.value = '';
       msg.textContent = '留言已送出。';
