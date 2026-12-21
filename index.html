@@ -948,18 +948,20 @@ function startGallery() {
   try { savedScroll = Number(sessionStorage.getItem(SCROLL_KEY) || 0); } catch (e) {}
   lastY = Math.round(savedScroll) || 0;
 
-  render();
-
   // 每張卡片顯示平均星級與留言數（抓不到就不顯示；用「評分最高」排時資料到了再重排）
-  if (window.loadGameStats) {
-    window.loadGameStats(games, (g, stats) => {
-      g.__stats = stats || null;
-      grid.querySelectorAll('a.card').forEach((card) => {
-        if (card.dataset.key === keyOf(g)) paintStats(card, g);
-      });
-      if (sortMode === 'rating') scheduleSortRender();
+  const applyStats = (g, stats) => {
+    g.__stats = stats || null;
+    grid.querySelectorAll('a.card').forEach((card) => {
+      if (card.dataset.key === keyOf(g)) paintStats(card, g);
     });
-  }
+    if (sortMode === 'rating') scheduleSortRender();
+  };
+  window.refreshGameStats = () => {
+    if (window.loadGameStats) window.loadGameStats(games, applyStats);
+  };
+
+  render();
+  window.refreshGameStats();
 
   if (savedScroll > 0) {
     lastY = Math.round(savedScroll);
@@ -974,6 +976,6 @@ function startGallery() {
 <script src="site.js"></script>
 <script src="help.js"></script>
 <script src="player.js?v=1"></script>
-<script src="comments.js?v=5"></script>
+<script src="comments.js?v=6"></script>
 </body>
 </html>
