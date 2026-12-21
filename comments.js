@@ -195,13 +195,14 @@
   window.loadGameStats = (games, onStat) => {
     (games || []).forEach((g) => {
       const key = gameKey(g);
+      const cb = (stats) => onStat(g, stats);
       if (!watchers.has(key)) watchers.set(key, new Set());
-      watchers.get(key).add(onStat);
-      if (statsCache.has(key)) { onStat(statsCache.get(key)); return; }
+      watchers.get(key).add(cb);
+      if (statsCache.has(key)) { cb(statsCache.get(key)); return; }
       load(key).then((data) => {
         recordStats(key, data);
       }).catch(() => {
-        onStat(null);
+        cb(null);
       });
     });
   };
