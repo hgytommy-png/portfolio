@@ -5,7 +5,7 @@
    *  遊戲留言區 ＋ 星級評分：存在 textdb.online（免費文字 API），
    *  所有訪客共用同一份。每款遊戲一個 key，內容用 base64url 包起來。
    *  紀錄格式：{ c: [留言], r: [評分] }
-   *  留言：{ id, n: 名字, t: 內容, w: 時間, rp: [作者回覆] }
+   *  留言：{ id, n: 名字, t: 內容, w: 時間, rp: [作者回覆], pin: 1（置頂） }
    *  有登入玩家帳號才能留言與評分；顯示的名字就是登入的帳號名稱。
    *  作者（作者面板登入）可以回覆某一則留言、刪除不適當的留言。
    * ------------------------------------------------------------------ */
@@ -116,7 +116,7 @@
   };
 
   /* ---------- 留言列表（含作者回覆與刪除） ---------- */
-  function whoLine(name, isAuthor, w) {
+  function whoLine(name, isAuthor, w, pinned) {
     const head = document.createElement('div');
     head.className = 'c-head';
     const who = document.createElement('div');
@@ -124,6 +124,12 @@
     const b = document.createElement('b');
     b.textContent = name;
     who.append(b);
+    if (pinned) {
+      const pin = document.createElement('span');
+      pin.className = 'c-pin';
+      pin.textContent = '置頂';
+      who.append(pin);
+    }
     if (isAuthor) {
       const tag = document.createElement('span');
       tag.className = 'c-author';
@@ -148,7 +154,7 @@
     const li = document.createElement('li');
     const text = document.createElement('p');
     text.textContent = c.t;
-    li.append(whoLine(c.n, !!c.a, c.w), text);
+    li.append(whoLine(c.n, !!c.a, c.w, !!c.pin), text);
 
     const replies = (Array.isArray(c.rp) ? c.rp : []).filter(validReply).sort((a, b) => a.w - b.w);
     if (replies.length) {
@@ -204,8 +210,46 @@
       removeComment(c, delBtn);
     });
 
-    row.append(replyBtn, delBtn);
+    const pinBtn = document.createElement('button');
+    pinBtn.type = 'button';
+    pinBtn.textContent = c.pin ? '取消置頂' : '置頂';
+    pinBtn.setAttribute('aria-label', (c.pin ? '取消置頂 ' : '置頂 ') + c.n + ' 的留言');
+    pinBtn.addEventListener('click', () => togglePin(c, pinBtn));
+
+    row.append(replyBtn, pinBtn, delBtn);
     return row;
+  }
+
+  // 每款遊戲同時只有一則置頂留言：置頂時把別的留言的 pin 清掉
+  async function togglePin(c, btn) {
+    if (!currentKey) return;
+    btn.disabled = true;
+    const key = currentKey;
+    const seq = loadSeq;
+    const target = c.pin ? null : cid(c);
+    try {
+      const fresh = await load(key);
+      const next = fresh.comments.map((x) => {
+        const copy = { ...x };
+        if (target && cid(x) === target) copy.pin = 1;
+        else delete copy.pin;
+        return copy;
+      });
+      await save(key, { comments: next, ratings: fresh.ratings });
+      if (seq !== loadSeq) return;
+      items = next;
+      ratings = fresh.ratings;
+      recordStats(key, { comments: next, ratings: fresh.ratings });
+      renderList();
+    } catch (err) {
+      if (seq !== loadSeq) return;
+      btn.disabled = false;
+      btn.textContent = '置頂失敗';
+      setTimeout(() => {
+        if (!document.contains(btn)) return;
+        btn.textContent = c.pin ? '取消置頂' : '置頂';
+      }, 2500);
+    }
   }
 
   function makeReplyForm(parent) {
@@ -292,7 +336,8 @@
 
   function renderList() {
     listEl.replaceChildren();
-    const sorted = [...items].sort((a, b) => b.w - a.w);
+    // 置頂留言固定在最上面，其他照時間新到舊
+    const sorted = [...items].sort((a, b) => (b.pin ? 1 : 0) - (a.pin ? 1 : 0) || b.w - a.w);
     emptyEl.hidden = sorted.length > 0;
     sorted.forEach((c) => listEl.append(commentNode(c)));
   }
