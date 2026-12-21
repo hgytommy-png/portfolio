@@ -5,7 +5,8 @@
    *  遊戲留言區 ＋ 星級評分：存在 textdb.online（免費文字 API），
    *  所有訪客共用同一份。每款遊戲一個 key，內容用 base64url 包起來。
    *  紀錄格式：{ c: [留言], r: [評分] }
-   *  留言：{ id, n: 名字, t: 內容, w: 時間, rp: [作者回覆], pin: 1（置頂） }
+   *  留言：{ id, n: 名字, t: 內容, w: 時間, rp: [作者回覆], pin: 1（置頂）, lk: [按讚的玩家 key] }
+   *  作者回覆：{ n, t, w, a: 1, lk: [按讚的玩家 key] }
    *  有登入玩家帳號才能留言與評分；顯示的名字就是登入的帳號名稱。
    *  作者（作者面板登入）可以回覆某一則留言、刪除不適當的留言。
    * ------------------------------------------------------------------ */
@@ -87,6 +88,13 @@
     ? c.id
     : 'c' + c.w.toString(36) + '-' + hashStr(c.n + '|' + c.t));
 
+  // 作者回覆的穩定 id（舊回覆用「所屬留言＋時間＋名字＋內容」算）
+  const rnid = (c, r) => (typeof r.id === 'string' && r.id
+    ? r.id
+    : 'r' + hashStr(cid(c) + '|' + r.w + '|' + r.n + '|' + r.t));
+
+  const likeList = (x) => (Array.isArray(x && x.lk) ? x.lk : []).filter((k) => typeof k === 'string');
+
   async function load(key) {
     const res = await fetch(API + key + '?t=' + Date.now(), { cache: 'no-store' });
     if (!res.ok) throw new Error('HTTP ' + res.status);
@@ -142,12 +150,69 @@
     return head;
   }
 
-  function replyNode(r) {
+  function replyNode(c, r) {
     const li = document.createElement('li');
     const p = document.createElement('p');
     p.textContent = r.t;
     li.append(whoLine(r.n, !!r.a, r.w), p);
+    li.append(likeRow(r, r.n, (btn) => toggleLike(true, c, r, btn)));
     return li;
+  }
+
+  /* ---------- 愛心與讚數：登入的玩家可以按讚／收回（同一個帳號只算一次） ---------- */
+  function likeRow(x, desc, onToggle) {
+    const wrap = document.createElement('div');
+    wrap.className = 'c-like';
+    const likes = likeList(x);
+    const mine = player ? likes.includes(player.key) : false;
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'like-btn' + (mine ? ' on' : '');
+    btn.disabled = !player;
+    btn.setAttribute('aria-pressed', String(mine));
+    btn.setAttribute('aria-label', (mine ? '收回讚' : '按讚') + '：' + desc);
+    btn.textContent = (mine ? '♥ ' : '♡ ') + likes.length;
+    btn.addEventListener('click', () => onToggle(btn));
+    wrap.append(btn);
+    return wrap;
+  }
+
+  async function toggleLike(isReply, c, r, btn) {
+    const me = getMe();
+    if (!me || !currentKey) return;
+    btn.disabled = true;
+    const key = currentKey;
+    const seq = loadSeq;
+    const cId = cid(c);
+    const rId = isReply ? rnid(c, r) : null;
+    const flip = (x) => {
+      const lk = likeList(x);
+      return lk.includes(me.key) ? lk.filter((k) => k !== me.key) : [...lk, me.key];
+    };
+    try {
+      const fresh = await load(key);
+      const next = fresh.comments.map((x) => {
+        if (cid(x) !== cId) return x;
+        if (!rId) return { ...x, lk: flip(x) };
+        return {
+          ...x,
+          rp: (Array.isArray(x.rp) ? x.rp : []).map((rep) => (rnid(x, rep) === rId
+            ? { ...rep, lk: flip(rep) }
+            : rep)),
+        };
+      });
+      await save(key, { comments: next, ratings: fresh.ratings });
+      if (seq !== loadSeq) return;
+      items = next;
+      ratings = fresh.ratings;
+      recordStats(key, { comments: next, ratings: fresh.ratings });
+      renderList();
+    } catch (err) {
+      if (seq !== loadSeq) return;
+      btn.disabled = false;
+      btn.textContent = '按讚失敗';
+      setTimeout(() => { if (seq === loadSeq) renderList(); }, 1800);
+    }
   }
 
   function commentNode(c) {
@@ -155,16 +220,17 @@
     const text = document.createElement('p');
     text.textContent = c.t;
     li.append(whoLine(c.n, !!c.a, c.w, !!c.pin), text);
+    li.append(likeRow(c, c.n, (btn) => toggleLike(false, c, null, btn)));
 
     const replies = (Array.isArray(c.rp) ? c.rp : []).filter(validReply).sort((a, b) => a.w - b.w);
     if (replies.length) {
       const ul = document.createElement('ul');
       ul.className = 'c-replies';
-      replies.forEach((r) => ul.append(replyNode(r)));
+      replies.forEach((r) => ul.append(replyNode(c, r)));
       li.append(ul);
     }
 
-    // 只有作者看得到「回覆」「刪除」，訪客的畫面完全一樣
+    // 只有作者看得到「回覆」「置頂」「刪除」，訪客的畫面完全一樣
     if (author) li.append(authorActions(c));
     return li;
   }
@@ -554,6 +620,7 @@
     applyAccess();
     paintStars();
     paintAverage();
+    renderList();
   });
 
   // 作者在這頁登入／登出時，留言串的「回覆」「刪除」跟著出現或消失

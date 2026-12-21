@@ -275,6 +275,19 @@
   .c-actions button:hover{color:var(--text); border-color:var(--muted)}
   .c-actions button:active{transform:scale(.93)}
   .c-actions button.armed{color:#e0655f; border-color:#e0655f}
+  .c-like{display:flex; margin-top:8px}
+  .like-btn{
+    display:inline-flex; align-items:center; gap:4px;
+    border:1px solid var(--line); background:transparent; color:var(--muted);
+    border-radius:999px; padding:3px 10px; font:inherit; font-size:12px; font-weight:600;
+    cursor:pointer; white-space:nowrap;
+    -webkit-tap-highlight-color:transparent; touch-action:manipulation;
+    transition:transform .12s ease, color .15s ease, border-color .15s ease;
+  }
+  .like-btn:hover{color:var(--text); border-color:var(--muted)}
+  .like-btn:active{transform:scale(.93)}
+  .like-btn.on{color:#e0657f; border-color:color-mix(in srgb, #e0657f 45%, var(--line))}
+  .like-btn:disabled{opacity:.6; cursor:default}
   .reply-form{margin-top:9px}
   .comments-panel .reply-form textarea{min-height:64px}
   .reply-form .row{margin-top:8px}
@@ -1185,6 +1198,6 @@ function startGallery() {
 <script src="site.js?v=2"></script>
 <script src="help.js"></script>
 <script src="player.js?v=1"></script>
-<script src="comments.js?v=9"></script>
+<script src="comments.js?v=10"></script>
 </body>
 </html>
