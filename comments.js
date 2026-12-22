@@ -47,6 +47,38 @@
   let sending = false;
   let ratingBusy = false;
   let query = '';
+  // 留言排序：最新到舊（預設）或最舊到新，只影響同一層裡的時間順序，記在 sessionStorage
+  const SORT_KEY = 'portfolio:comment-sort';
+  const sortNewBtn = $('commentSortNew');
+  const sortOldBtn = $('commentSortOld');
+  let order = 'new';
+  try {
+    const savedOrder = sessionStorage.getItem(SORT_KEY);
+    if (savedOrder === 'old' || savedOrder === 'new') order = savedOrder;
+  } catch (e) {}
+
+  function paintOrder() {
+    const isOld = order === 'old';
+    if (sortNewBtn) {
+      sortNewBtn.setAttribute('aria-pressed', String(!isOld));
+      sortNewBtn.classList.toggle('solid', !isOld);
+    }
+    if (sortOldBtn) {
+      sortOldBtn.setAttribute('aria-pressed', String(isOld));
+      sortOldBtn.classList.toggle('solid', isOld);
+    }
+  }
+
+  function setOrder(next) {
+    order = next === 'old' ? 'old' : 'new';
+    try { sessionStorage.setItem(SORT_KEY, order); } catch (e) {}
+    paintOrder();
+    renderList();
+  }
+
+  if (sortNewBtn) sortNewBtn.addEventListener('click', () => setOrder('new'));
+  if (sortOldBtn) sortOldBtn.addEventListener('click', () => setOrder('old'));
+  paintOrder();
 
   // 留言搜尋：輸入 1 個字以上就只顯示內容包含關鍵字的留言（大小寫不分）
   function applyQuery() {
@@ -567,9 +599,10 @@
 
   function renderList() {
     listEl.replaceChildren();
-    // 三層：置頂永遠最上面 → 會員的留言 → 一般留言（同層照時間新到舊）
+    // 三層：置頂永遠最上面 → 會員的留言 → 一般留言；同層的時間順序依「最新／最舊」切換
     const rank = (c) => (c.pin ? 2 : isMemberName(c.n) ? 1 : 0);
-    const sorted = [...items].sort((a, b) => rank(b) - rank(a) || b.w - a.w);
+    const timeOrder = (a, b) => (order === 'old' ? a.w - b.w : b.w - a.w);
+    const sorted = [...items].sort((a, b) => rank(b) - rank(a) || timeOrder(a, b));
     const q = query;
     emptyEl.hidden = sorted.length > 0;
     let shown = 0;

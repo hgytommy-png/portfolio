@@ -282,6 +282,7 @@
   }
   .c-search input:focus{outline:none; border-color:var(--accent); box-shadow:0 0 0 3px color-mix(in srgb, var(--accent) 26%, transparent)}
   .c-search input::-webkit-search-cancel-button{-webkit-appearance:none; display:none}
+  .c-sort{display:flex; gap:8px; margin:0 0 10px}
   .comment-list{list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:10px}
   .comment-list li{border:1px solid var(--line); border-radius:12px; padding:10px 12px}
   .comment-list .c-head{display:flex; align-items:center; justify-content:space-between; gap:10px}
@@ -614,6 +615,10 @@
     <div class="search c-search" id="commentSearchBox">
       <input id="commentSearch" type="search" placeholder="搜尋留言內容…" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search" aria-label="搜尋留言內容">
       <button type="button" class="clear" id="commentSearchClear" aria-label="清除留言搜尋">×</button>
+    </div>
+    <div class="c-sort" id="commentSort" role="group" aria-label="留言排序">
+      <button type="button" class="pill thin solid" id="commentSortNew" aria-pressed="true">最新</button>
+      <button type="button" class="pill thin" id="commentSortOld" aria-pressed="false">最舊</button>
     </div>
     <p class="hint" id="commentAuthorHint" hidden>作者身分：可以回覆某一則留言，或刪除不適當的留言（按兩次確認）。</p>
     <ul class="comment-list" id="commentList"></ul>
@@ -1367,6 +1372,6 @@ function startGallery() {
 <script src="site.js?v=5"></script>
 <script src="help.js?v=1"></script>
 <script src="player.js?v=9"></script>
-<script src="comments.js?v=20"></script>
+<script src="comments.js?v=21"></script>
 </body>
 </html>
