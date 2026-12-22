@@ -369,7 +369,9 @@
       return;
     }
     const st = memberStyles.get(player.key);
-    btn.replaceChildren(avatarEl(player.name, st ? st.av : ''), document.createTextNode('玩家：' + player.name));
+    // 會員有填稱號時，右上角標籤在名字後面顯示「・稱號」；沒填就維持原樣
+    const ttl = st && st.ttl ? '・' + st.ttl : '';
+    btn.replaceChildren(avatarEl(player.name, st ? st.av : ''), document.createTextNode('玩家：' + player.name + ttl));
   }
 
   function paint(message, ok) {
@@ -568,6 +570,18 @@
     await save(next);
     applyMembers(next);
     paintMember();
+    document.dispatchEvent(new CustomEvent('members:change'));
+    return next.map((p) => ({ n: p.n, k: p.k, m: !!p.m }));
+  };
+
+  // 作者刪除玩家帳號：從共用帳號資料移除，之後不能用原本的名稱密碼登入
+  window.deletePlayerAccount = async (key) => {
+    const list = await load();
+    const next = list.filter((p) => p && p.k !== key);
+    await save(next);
+    applyMembers(next);
+    if (player && player.key === key) doLogout('帳號已被作者刪除。');
+    else paintMember();
     document.dispatchEvent(new CustomEvent('members:change'));
     return next.map((p) => ({ n: p.n, k: p.k, m: !!p.m }));
   };
