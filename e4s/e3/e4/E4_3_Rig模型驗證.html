@@ -1,0 +1,517 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>E4-3b rig 對照與正式模型驗證</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #0b1016; color: #cfe2ff;
+    font: 11px/1.5 -apple-system, BlinkMacSystemFont, sans-serif; overflow: hidden; }
+  #cvbox { position: absolute; inset: 0; }
+  canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+  #hud { position: absolute; left: 8px; top: 8px; right: 8px; max-height: 34%; overflow: auto;
+    padding: 7px 9px; border: 1px solid rgba(90,140,220,.55); border-radius: 8px;
+    background: rgba(8,12,20,.86); pointer-events: auto; white-space: pre-wrap; word-break: break-word; }
+  #hud b { color: #7fc4ff; }
+  .ok { color: #7fe0a0; } .bad { color: #ff8f8f; } .warn { color: #ffd27f; }
+  #btns { position: absolute; left: 8px; right: 8px; bottom: calc(8px + env(safe-area-inset-bottom));
+    display: flex; flex-wrap: wrap; gap: 4px; }
+  button, select { font: 11px sans-serif; padding: 6px 9px; border-radius: 6px;
+    border: 1px solid rgba(90,140,220,.55); background: #1a2434; color: #cfe2ff; max-width: 100%; }
+  button:active { background: #243a55; }
+  #views { position: absolute; left: 8px; right: 8px; bottom: calc(74px + env(safe-area-inset-bottom));
+    display: flex; flex-wrap: wrap; gap: 4px; }
+  #selModel { flex: 1 1 100%; }
+</style>
+</head>
+<body>
+<div id="cvbox"></div>
+<div id="hud" data-ready="0">E4-3b 載入中…</div>
+<div id="views">
+  <select id="selModel"><option value="__all__">全部（格狀）</option></select>
+  <button id="vPZ">+Z 面（看 +Z 側）</button>
+  <button id="vNZ">-Z 面（看 -Z 側）</button>
+  <button id="vPX">+X 面（看 +X 側）</button>
+  <button id="vNX">-X 面（看 -X 側）</button>
+  <button id="vDef">預設視角</button>
+</div>
+<div id="btns">
+  <button id="bAnim">動畫：播放中</button>
+  <button id="bReplay">重播</button>
+  <button id="bReload">重載（測快取）</button>
+  <button id="bReplace">替換測試</button>
+</div>
+<script type="module">
+import * as THREE from './E4_libs/three.module.min.js';
+import { AssetManifest, AssetValidator, MaterialManager, ModelRegistry, AssetManager } from './E4_AssetPipeline.js';
+import { RigMapper } from './E4_3_RigMapper.js';
+
+const W = window, D = document;
+const GRID_COLS = 3, GRID_GAP = 26;
+const state = {
+  ready: false, loading: '', errors: [], checks: [], models: {}, anims: [], paused: false,
+  fps: 0, frames: 0, lastFpsT: performance.now(), animMs: 0,
+  mapper: null, manifestRaw: null, view: 'default', focus: null,
+  replace: null, missingTest: null, renderInfo: { calls: 0, triangles: 0 }, dpr: '1'
+};
+const FRONT_TO_YAW = { '+Z': 0, '-Z': Math.PI, '+X': -Math.PI / 2, '-X': Math.PI / 2 };
+function err(e) {
+  const s = String(e && e.stack ? e.stack : e).slice(0, 300);
+  state.errors.push(s);
+  try { console.warn('[E4-3b]', s); } catch (x) {}
+  render();
+}
+function addCheck(name, status, detail) {
+  state.checks.push({ name: name, status: status, detail: detail || '' });
+  render();
+  return status === 'pass';
+}
+function render() {
+  const el = D.getElementById('hud'); if (!el) return;
+  el.setAttribute('data-ready', state.ready ? '1' : '0');
+  const lines = ['<b>E4-3b rig 對照與正式模型驗證</b> ' + (state.ready ? '<span class="ok">完成</span>' : (state.loading || '載入中…'))];
+  const m = state.manifestRaw;
+  const exp = (m && m.expected) || {};
+  const pass = state.checks.filter((c) => c.status === 'pass').length;
+  const fail = state.checks.filter((c) => c.status === 'fail').length;
+  const part = state.checks.filter((c) => c.status === 'partial').length;
+  if (m) {
+    const vt = state.rigSummary;
+    lines.push('rig ' + m.rigs.length + ' 種／樣本 ' + m.rigs.reduce((a, r) => a + r.templates.length, 0) +
+      '｜正式 rig ' + (vt ? vt.formalRigs.length : '?') + '（預期 ' + (exp.formalRigs !== undefined ? exp.formalRigs : '?') + '）' +
+      '｜缺少資產 ' + (vt ? vt.missingRigCount : '?') + '（預期 ' + (exp.missingRigs !== undefined ? exp.missingRigs : '?') + '）' +
+      '｜模型 ' + m.models.length + '（預期 ' + (exp.models !== undefined ? exp.models : '?') + '）');
+  }
+  lines.push('檢查：<span class="ok">PASS ' + pass + '</span> · <span class="bad">FAIL ' + fail + '</span> · <span class="warn">PARTIAL ' + part + '</span>');
+  state.checks.forEach((c) => {
+    const cls = c.status === 'pass' ? 'ok' : (c.status === 'partial' ? 'warn' : 'bad');
+    const tag = c.status === 'pass' ? 'PASS' : (c.status === 'partial' ? 'PARTIAL' : 'FAIL');
+    lines.push('<span class="' + cls + '">' + tag + '</span> ' + c.name + (c.detail ? ' — ' + c.detail : ''));
+  });
+  Object.keys(state.models).forEach((id) => {
+    const r = state.models[id];
+    if (!r) return;
+    lines.push('模型 ' + id + '：' + r.rig + '｜' + r.tris + ' tri、' + r.meshes + ' mesh、skinned ' + r.skinned + '、bones ' + r.bones +
+      '、clip ' + (r.clips ? r.clips.length : 0) + (r.clips && r.clips.length ? '（' + r.clips.join('/') + '）' : '（靜態）') +
+      '｜高 ' + r.height + '（目標 ' + r.targetHeight + '，scale ' + r.scale + '）｜minY ' + r.minY + '｜bytes ' + r.bytes);
+  });
+  if (state.replace) lines.push('替換測試：' + state.replace);
+  if (state.missingTest) lines.push('缺少資產回傳：' + state.missingTest);
+  lines.push('FPS ' + (state.fps ? state.fps.toFixed(1) : '--') + ' · draw ' + state.renderInfo.calls + ' · tri ' + state.renderInfo.triangles + ' · DPR ' + state.dpr);
+  if (state.errors.length) lines.push('<span class="bad">errors=' + state.errors.length + '：' + state.errors[0].slice(0, 160) + '</span>');
+  el.innerHTML = lines.join('<br>');
+}
+function sampleMatrices(root) {
+  const out = [];
+  root.updateMatrixWorld(true);
+  root.traverse((o) => {
+    if (o.isSkinnedMesh || o.isMesh || o.isBone || o.isObject3D) {
+      const m = new THREE.Matrix4(); m.copy(o.matrixWorld);
+      out.push(m);
+    }
+  });
+  return out;
+}
+function maxDelta(a, b) {
+  let mx = 0;
+  const n = Math.min(a.length, b.length);
+  for (let i = 0; i < n; i++) {
+    const ea = a[i].elements, eb = b[i].elements;
+    for (let k = 0; k < 16; k++) { const d = Math.abs(ea[k] - eb[k]); if (d > mx) mx = d; }
+  }
+  return mx;
+}
+
+async function main() {
+  const box = D.getElementById('cvbox');
+  const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+  const dpr = Math.min(W.devicePixelRatio || 1, 2);
+  renderer.setPixelRatio(dpr);
+  renderer.setSize(W.innerWidth, W.innerHeight, false);
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.2;
+  box.appendChild(renderer.domElement);
+  state.renderer = renderer;
+  state.dpr = dpr.toFixed(2);
+
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x0b1016);
+  scene.add(new THREE.HemisphereLight(0xbcd8ff, 0x2a2618, 2.2));
+  const sun = new THREE.DirectionalLight(0xfff2df, 3.2);
+  sun.position.set(12, 30, 20); scene.add(sun);
+  const fill = new THREE.DirectionalLight(0xdce9ff, 1.6);
+  fill.position.set(-4, 16, 40); scene.add(fill);
+  const grid = new THREE.GridHelper(96, 48, 0x2a4a6a, 0x16283a); scene.add(grid);
+  const camera = new THREE.PerspectiveCamera(50, W.innerWidth / W.innerHeight, 0.05, 800);
+  scene.add(camera);
+  state.scene = scene; state.camera = camera;
+
+  /* 1) manifest 與 rig 表 */
+  state.loading = '讀取 manifest…'; render();
+  const mapper = await RigMapper.load('./E4_3_rig_model_manifest.json');
+  state.mapper = mapper;
+  const raw = mapper.data;
+  state.manifestRaw = raw;
+  const exp = raw.expected || {};
+  const vt = mapper.validateRigTable(193);
+  state.rigSummary = vt;
+  addCheck('rig 表：25 種 rig／193 個樣本／無重複', vt.ok ? 'pass' : 'fail',
+    'rig ' + vt.rigCount + '、樣本 ' + vt.templateSum + '（唯一 ' + vt.templatesUnique + '）、重複 rig ' + vt.dupRigs + '、重複樣本 ' + vt.dupTemplates);
+  addCheck('正式 rig 對照 ' + vt.formalRigs.length + ' 種（預期 ' + exp.formalRigs + '）',
+    vt.formalRigs.length === exp.formalRigs ? 'pass' : 'fail', vt.formalRigs.join('／'));
+  addCheck('缺少資產 rig ' + vt.missingRigCount + ' 種（預期 ' + exp.missingRigs + '）',
+    vt.missingRigCount === exp.missingRigs ? 'pass' : 'fail', vt.missingRigs.join('／'));
+  addCheck('正式模型清單 ' + raw.models.length + ' 個（預期 ' + exp.models + '）',
+    raw.models.length === exp.models ? 'pass' : 'fail', raw.models.map((x) => x.modelId).join('／'));
+  const stateBad = raw.rigs.filter((r) => (r.status === 'formal') !== !!r.modelId);
+  addCheck('rig 狀態與 modelId 一致（formal 必有模型、missing_asset 必無）', stateBad.length === 0 ? 'pass' : 'fail',
+    stateBad.length === 0 ? '25 種全部一致' : stateBad.map((r) => r.rig + ':' + r.status + '/' + r.modelId).join('、'));
+  const badFor = [];
+  raw.models.forEach((x) => (x.forRigs || []).forEach((rig) => {
+    const r = mapper.modelForRig(rig);
+    if (r.status !== 'formal' || r.modelId !== x.modelId) badFor.push(x.modelId + '→' + rig + ':' + r.status + (r.modelId ? '/' + r.modelId : ''));
+  }));
+  const orphan = raw.rigs.filter((r) => r.status === 'formal' &&
+    !(r.modelId && raw.models.some((x) => x.modelId === r.modelId && (x.forRigs || []).indexOf(r.rig) >= 0)));
+  addCheck('forRigs 與 rig 表雙向一致', badFor.length === 0 && orphan.length === 0 ? 'pass' : 'fail',
+    badFor.concat(orphan.map((r) => '未被引用 ' + r.rig)).join('、') ||
+    '8 個正式 rig 全部對上；forRigs=[] 的模型不綁 rig（' + raw.models.filter((x) => !(x.forRigs || []).length).map((x) => x.modelId).join('、') + '）');
+  const cats = raw.categoryMap || [];
+  cats.forEach((c) => {
+    const res = (c.rigs || []).map((rig) => ({ rig: rig, r: mapper.modelForRig(rig) }));
+    const ok = res.length > 0 && res.every((x) => x.r.status === 'formal' && x.r.modelId === c.modelId);
+    addCheck('分類 ' + c.label + '：' + (c.rigs || []).join('/') + ' → ' + c.modelId, ok ? 'pass' : 'fail',
+      res.map((x) => x.rig + '=' + x.r.status + (x.r.modelId ? '/' + x.r.modelId : '')).join('、'));
+  });
+  const milkTruck = raw.models.find((x) => x.modelId === 'cesium_milk_truck') || { forRigs: [] };
+  addCheck('tank 已由 quaternius_tank 取代暫用 cesium_milk_truck',
+    mapper.modelForRig('tank').modelId === 'quaternius_tank' && mapper.modelForRig('tank').status === 'formal' &&
+    milkTruck.forRigs !== undefined && milkTruck.forRigs.length === 0 ? 'pass' : 'fail',
+    'tank → ' + mapper.modelForRig('tank').modelId + '；cesium_milk_truck forRigs=[]');
+
+  /* 2) 模型外觀／授權／正當性（格狀排列） */
+  const nModels = raw.models.length;
+  const cols = Math.min(GRID_COLS, nModels);
+  const rows = Math.max(1, Math.ceil(nModels / cols));
+  function gridPos(i) {
+    const col = i % cols, row = Math.floor(i / cols);
+    return [+((col - (cols - 1) / 2) * GRID_GAP).toFixed(2), +((row - (rows - 1) / 2) * GRID_GAP).toFixed(2)];
+  }
+  async function instantiateModel(m) {
+    const rigT = (m.forRigs || [])[0];
+    if (rigT) return mapper.instantiateForRig(rigT, {});
+    const rec = await mapper.ensureModel(m.modelId);
+    const inst = mapper.manager.instantiate(m.modelId, {});
+    if (m.fitHeight && m.targetHeight > 0 && rec.info && rec.info.size && rec.info.size[1] > 0) {
+      const s = m.targetHeight / rec.info.size[1];
+      inst.inner.scale.setScalar(s);
+      inst.scaleApplied = s;
+    }
+    inst.formal = true;
+    inst.modelId = m.modelId;
+    inst.entry = m;
+    mapper.ground(inst);
+    return inst;
+  }
+  let idx = 0;
+  for (const m of raw.models) {
+    state.loading = '載入模型 ' + (idx + 1) + '/' + nModels + '：' + m.modelId + '（' + m.file + '）';
+    render();
+    await new Promise((r) => setTimeout(r, 0));
+    const rigT = (m.forRigs || [])[0] || null;
+    const mf = rigT ? mapper.modelForRig(rigT) : { status: 'none', modelId: null };
+    addCheck('rig 對照 ' + m.modelId,
+      rigT ? (mf.status === 'formal' && mf.modelId === m.modelId ? 'pass' : 'fail') : 'pass',
+      rigT ? (rigT + ' → ' + m.modelId + '（' + mf.status + '）') : 'forRigs=[]（保留在正式模型清單，不綁 rig）');
+    const entry = new AssetManifest({ models: [m] }, './').models[0];
+    const ce = AssetValidator.checkEntry(entry);
+    addCheck('manifest 欄位 ' + m.modelId, ce.ok && ce.warn.length === 0 ? 'pass' : 'fail',
+      ce.ok ? (ce.warn.join(';') || '完整') : '缺 ' + ce.missing.join(','));
+    const f = await AssetValidator.checkFile(mapper.assetManifest.urlOf(m));
+    addCheck('GLB 檔頭 ' + m.modelId, f.ok ? 'pass' : 'fail',
+      f.ok ? ('glTF ' + f.glbVersion + '、' + f.bytes + ' bytes、動畫 ' + f.counts.animations + '、skin ' + f.counts.skins) : f.reason);
+    const l = await AssetValidator.checkLicense(mapper.assetManifest, m);
+    if (l.ok) {
+      addCheck('授權檔 ' + m.modelId, 'pass', 'LICENSE ' + l.bytes + ' bytes、' + m.license);
+    } else {
+      let manual = null;
+      try {
+        const r = await fetch(mapper.assetManifest.licenseUrlOf(entry));
+        const txt = await r.text();
+        const up = txt.toUpperCase();
+        manual = { bytes: txt.length, hit: up.indexOf('SCEA') >= 0 && up.indexOf('SHARED SOURCE LICENSE') >= 0 };
+      } catch (e) { manual = null; }
+      if (manual && manual.hit && /SCEA/i.test(m.license)) {
+        addCheck('授權檔 ' + m.modelId, 'partial',
+          m.license + '（LICENSE.txt ' + manual.bytes + ' bytes、內文含 SCEA Shared Source License）；AssetValidator 僅認 CC-BY／CC0，故人工核對後標 PARTIAL');
+      } else {
+        addCheck('授權檔 ' + m.modelId, 'fail', (l.reason || ('bytes ' + l.bytes)) + '、' + m.license);
+      }
+    }
+
+    try {
+      const rec = await mapper.ensureModel(m.modelId);
+      const info = rec.info;
+      const inst = await instantiateModel(m);
+      const gb = inst.groundBox;
+      const h = gb.height;
+      const target = m.targetHeight;
+      const errH = Math.abs(h - target) / target;
+      const recGltf = mapper.manager.cache.get(m.modelId).gltf;
+      const gltfAnims = recGltf.animations || [];
+      /* 動畫：逐一 clip 播放，量測世界矩陣變化 */
+      const animRes = [];
+      let mixer = null;
+      try { mixer = new THREE.AnimationMixer(inst.inner); } catch (e) { animRes.push({ name: '(mixer)', ok: false, delta: '0' }); }
+      for (const clip of gltfAnims) {
+        if (!mixer) break;
+        mixer.stopAllAction();
+        const action = mixer.clipAction(clip);
+        action.reset(); action.play();
+        mixer.update(0);
+        const before = sampleMatrices(inst.root);
+        mixer.update(0.35);
+        inst.root.updateMatrixWorld(true);
+        const after = sampleMatrices(inst.root);
+        const d = maxDelta(before, after);
+        const ok = d > 1e-4;
+        animRes.push({ name: clip.name, dur: +clip.duration.toFixed(3), ok: ok, delta: d.toExponential(2) });
+      }
+      if (mixer) mixer.stopAllAction();
+      /* 主要動畫（待機／移動優先） */
+      let mainClip = null;
+      const pick = (re) => (gltfAnims || []).find((c) => re.test(c.name)) || null;
+      mainClip = pick(/run|walk|move/i) || (gltfAnims || [])[0] || null;
+      if (mixer && mainClip) {
+        const a = mixer.clipAction(mainClip); a.reset(); a.play();
+        state.anims.push({ mixer, action: a, clip: mainClip, inst });
+      }
+      const pos = gridPos(idx);
+      inst.root.position.set(pos[0], 0.02, pos[1]);
+      scene.add(inst.root);
+      const mats = info.materials || [];
+      const normalMats = mats.filter((x) => (x.maps || []).indexOf('normalMap') >= 0);
+      state.models[m.modelId] = {
+        rig: rigT || m.rigType,
+        tris: info.triangles, meshes: info.meshes, skinned: info.skinned, bones: info.bones,
+        clips: info.clips.map((c) => c.name), clipCount: info.clips.length,
+        height: +h.toFixed(3), targetHeight: target, scale: inst.scaleApplied || m.scale,
+        minY: gb.minY, cx: gb.cx, cz: gb.cz, bytes: f.bytes || 0, pos: pos,
+        anim: animRes.slice(0, 8),
+        front: {
+          authored: (m.frontAxis || {}).authored || null, formal: (m.frontAxis || {}).formal || '+Z',
+          measured: (m.frontAxis || {}).measured === true, rotationOffsetY: (m.rotationOffset || [0, 0, 0])[1] || 0
+        },
+        mats: mats.map((x) => ({ type: x.type, maps: x.maps, mapSize: x.mapSize, pbr: x.isPBR, rough: x.roughness, metal: x.metalness })),
+        hasPBR: info.hasPBR, textureCount: info.textureCount,
+        inst: inst
+      };
+      addCheck('模型外觀 ' + m.modelId + '（' + (rigT || m.rigType) + '）', info.triangles > 0 && info.meshes > 0 ? 'pass' : 'fail',
+        info.triangles + ' tri、' + info.meshes + ' mesh、skinned ' + info.skinned + '、bones ' + info.bones +
+        '、高 ' + info.size[1] + '、minY ' + info.minY + '、clip ' + info.clips.length + (info.clips.length ? '' : '（靜態）'));
+      addCheck('腳底原點 ' + m.modelId, Math.abs(gb.minY) <= 0.005 && Math.abs(gb.cx) <= 0.01 && Math.abs(gb.cz) <= 0.01 ? 'pass' : 'fail',
+        'minY ' + gb.minY + '、中心 x ' + gb.cx + '／z ' + gb.cz);
+      addCheck('尺寸比例 ' + m.modelId, errH <= 0.01 ? 'pass' : 'fail',
+        '高 ' + h + '／目標 ' + target + '（' + (errH * 100).toFixed(2) + '% 內）、scale ' + (inst.scaleApplied || m.scale));
+      const fa = m.frontAxis || {};
+      const expYaw = FRONT_TO_YAW[fa.authored];
+      const fOk = fa.measured === true && fa.formal === '+Z' && expYaw !== undefined &&
+        Math.abs(((m.rotationOffset[1] || 0) - expYaw + Math.PI * 3) % (Math.PI * 2) - Math.PI) < 0.01;
+      addCheck('正面軸 ' + m.modelId, fOk ? 'pass' : (fa.measured === true ? 'fail' : 'partial'),
+        fa.measured === true ? ('原模型 ' + fa.authored + ' → 正式 +Z，rotationOffsetY ' + (m.rotationOffset[1] || 0) + '（' + (fa.evidence || '') + '）') : '尚未量測正面軸');
+      if (gltfAnims.length === 0) {
+        addCheck('動畫相容 ' + m.modelId + '（0 clip）', 'partial', '模型無 animationClips（靜態模型，無 clip 可測）');
+      } else {
+        const animAllOk = animRes.every((a) => a.ok);
+        addCheck('動畫相容 ' + m.modelId + '（' + animRes.length + ' clip）', animAllOk ? 'pass' : 'fail',
+          animRes.map((a) => a.name + ' ' + a.dur + 's ' + (a.ok ? 'OK' : 'FAIL') + ' Δ' + a.delta).join('、'));
+      }
+      addCheck('材質 ' + m.modelId, info.hasPBR && mats.length > 0 ? 'pass' : 'fail',
+        mats.map((x) => x.type + ' maps[' + x.maps.join('+') + '] rough ' + x.roughness + ' metal ' + x.metalness).join('、'));
+      addCheck('貼圖 ' + m.modelId, info.textureCount > 0 ? 'pass' : 'partial',
+        'map 數 ' + info.textureCount + '；' + mats.map((x) => (x.mapSize ? x.mapSize.join('×') : '—')).join('、') +
+        '；normalMap：' + (normalMats.length ? '有（' + normalMats.length + ' 材質）' : '無（模型未附）'));
+      addCheck('LOD ' + m.modelId, (m.lodLevels || []).length > 0 ? 'pass' : 'partial',
+        (m.lodLevels || []).length ? JSON.stringify(m.lodLevels) : '未建立 LOD1／LOD2（lodLevels=[]，僅 LOD0）');
+    } catch (e) {
+      err('模型 ' + m.modelId + '：' + e);
+      addCheck('模型載入 ' + m.modelId, 'fail', String(e).slice(0, 140));
+    }
+    idx++;
+  }
+
+  /* 3) 快取與釋放、缺少資產回傳、正式 rig 實例化 */
+  try {
+    const before = mapper.manager.stats.hits;
+    const t0 = performance.now();
+    await mapper.ensureModel(raw.models[0].modelId);
+    const ms = Math.round((performance.now() - t0) * 1000) / 1000;
+    addCheck('快取再載入', mapper.manager.stats.hits > before ? 'pass' : 'fail',
+      '瞬間 ' + ms + ' ms，hits ' + before + '→' + mapper.manager.stats.hits);
+  } catch (e) { err(e); }
+  try {
+    const missRig = (raw.missingAssets.rigs || [])[0] || 'horse';
+    const res = await mapper.instantiateForRig(missRig, {});
+    state.missingTest = missRig + ' → missing=' + res.missing + ' status=' + res.status + ' modelId=' + res.modelId;
+    addCheck('缺少資產 rig（' + missRig + '）回傳 missing、不套模型', res.missing === true && res.status === 'missing_asset' ? 'pass' : 'fail', state.missingTest);
+    const res2 = await mapper.instantiateForRig('__not_a_rig__', {});
+    addCheck('未知 rig 回傳 unknown_rig', res2.missing === true && res2.status === 'unknown_rig' ? 'pass' : 'fail', res2.status);
+  } catch (e) { err(e); }
+  try {
+    const fr = [];
+    for (const rig of vt.formalRigs) {
+      try {
+        const r = await mapper.instantiateForRig(rig, {});
+        const ok = !r.missing && r.formal === true && r.modelId === mapper.modelForRig(rig).modelId;
+        fr.push({ rig: rig, ok: ok, modelId: r.modelId, status: r.missing ? r.status : 'formal', scale: r.scaleApplied });
+        if (!r.missing) mapper.release(r);
+      } catch (e) { fr.push({ rig: rig, ok: false, err: String(e).slice(0, 80) }); }
+    }
+    state.formalRigTest = fr;
+    addCheck('正式 rig 逐一實例化（' + fr.length + ' 種）', fr.length === exp.formalRigs && fr.every((x) => x.ok) ? 'pass' : 'fail',
+      fr.map((x) => x.rig + '→' + (x.modelId || '?') + (x.ok ? '' : ' FAIL')).join('、'));
+  } catch (e) { err(e); }
+  state.animMs = 0;
+
+  /* 視角：格狀全景與單一模型聚焦 */
+  function setView(name) {
+    state.view = name;
+    if (state.focus) { focusModel(state.focus, name); return; }
+    const t = new THREE.Vector3(0, 3, 0);
+    if (name === 'pz') camera.position.set(0, 30, 200);
+    else if (name === 'nz') camera.position.set(0, 30, -200);
+    else if (name === 'px') camera.position.set(200, 30, 0);
+    else if (name === 'nx') camera.position.set(-200, 30, 0);
+    else camera.position.set(0, 70, 165);
+    camera.lookAt(t);
+  }
+  function focusModel(modelId, side) {
+    const r = state.models[modelId]; if (!r) return;
+    Object.keys(state.models).forEach((id) => {
+      const rr = state.models[id];
+      if (rr && rr.inst && rr.inst.root) rr.inst.root.visible = (id === modelId);
+    });
+    const h = Math.max(r.height || 1, 0.2);
+    const bb = new THREE.Box3().setFromObject(r.inst.root);
+    const sz = new THREE.Vector3(); bb.getSize(sz);
+    const maxD = Math.max(sz.x, sz.y, sz.z, 0.5);
+    const dist = maxD * 3.0;
+    const px = r.pos[0], pz = r.pos[1];
+    const camY = r.minY + h * 0.55;
+    const t = new THREE.Vector3(px, r.minY + h * 0.5, pz);
+    const s = side === 'pz' || side === 'nz' || side === 'px' || side === 'nx' ? side : 'pz';
+    if (s === 'pz') camera.position.set(px, camY, pz + dist);
+    else if (s === 'nz') camera.position.set(px, camY, pz - dist);
+    else if (s === 'px') camera.position.set(px + dist, camY, pz);
+    else camera.position.set(px - dist, camY, pz);
+    camera.lookAt(t);
+    state.focus = modelId;
+    state.view = s;
+    const sel = D.getElementById('selModel');
+    if (sel && sel.value !== modelId) sel.value = modelId;
+  }
+  function resetFocus() {
+    state.focus = null;
+    Object.keys(state.models).forEach((id) => {
+      const rr = state.models[id];
+      if (rr && rr.inst && rr.inst.root) rr.inst.root.visible = true;
+    });
+    const sel = D.getElementById('selModel');
+    if (sel) sel.value = '__all__';
+    setView('default');
+  }
+  const sel = D.getElementById('selModel');
+  raw.models.forEach((m) => {
+    const o = D.createElement('option');
+    o.value = m.modelId; o.textContent = m.modelId + '（' + ((m.forRigs || [])[0] || m.rigType) + '）';
+    sel.appendChild(o);
+  });
+  sel.onchange = function () {
+    if (this.value === '__all__') resetFocus();
+    else focusModel(this.value, (state.view === 'nz' || state.view === 'px' || state.view === 'nx') ? state.view : 'pz');
+  };
+  setView('default');
+  D.getElementById('vPZ').onclick = () => setView('pz');
+  D.getElementById('vNZ').onclick = () => setView('nz');
+  D.getElementById('vPX').onclick = () => setView('px');
+  D.getElementById('vNX').onclick = () => setView('nx');
+  D.getElementById('vDef').onclick = () => { resetFocus(); };
+  D.getElementById('bAnim').onclick = function () {
+    state.paused = !state.paused;
+    this.textContent = '動畫：' + (state.paused ? '暫停' : '播放中');
+  };
+  D.getElementById('bReplay').onclick = function () {
+    state.animMs = 0;
+    state.anims.forEach((a) => { try { a.action.reset(); a.action.play(); } catch (e) {} });
+  };
+  D.getElementById('bReload').onclick = async function () {
+    try {
+      const before = mapper.manager.stats.hits;
+      const t0 = performance.now();
+      for (const m of raw.models) await mapper.ensureModel(m.modelId);
+      addCheck('UI 重載（測快取）', mapper.manager.stats.hits > before ? 'pass' : 'fail',
+        Math.round(performance.now() - t0) + ' ms，hits ' + before + '→' + mapper.manager.stats.hits);
+      render();
+    } catch (e) { err(e); }
+  };
+  D.getElementById('bReplace').onclick = function () { runReplaceTest(); };
+
+  async function runReplaceTest() {
+    try {
+      const m = raw.models[0];
+      const old = state.models[m.modelId].inst;
+      const pos = state.models[m.modelId].pos;
+      mapper.release(old);
+      const unloaded = mapper.unload(m.modelId);
+      const cached = mapper.manager.cached(m.modelId);
+      const rec2 = await mapper.ensureModel(m.modelId);
+      const inst2 = await instantiateModel(m);
+      inst2.root.position.set(pos[0], 0.02, pos[1]);
+      inst2.root.visible = (!state.focus || state.focus === m.modelId);
+      scene.add(inst2.root);
+      state.anims = state.anims.filter((a) => a.inst !== old);
+      if (state.anims[0]) { try { state.anims[0].mixer.stopAllAction(); } catch (e) {} }
+      const clip = (mapper.manager.cache.get(m.modelId).gltf.animations || [])[0];
+      if (clip) {
+        const mx = new THREE.AnimationMixer(inst2.inner);
+        const a = mx.clipAction(clip); a.reset(); a.play();
+        state.anims.push({ mixer: mx, action: a, clip: clip, inst: inst2 });
+      }
+      state.models[m.modelId].inst = inst2;
+      state.replace = 'release→unload=' + unloaded + '（cached=' + cached + '）→再載入 OK，' + rec2.info.triangles + ' tri，新腳底 minY ' + inst2.groundBox.minY;
+      addCheck('替換測試（釋放→卸載→重載→實例化）', unloaded && !cached && !!rec2 && inst2.formal === true ? 'pass' : 'fail', state.replace);
+      render();
+    } catch (e) { err(e); }
+  }
+
+  state.loading = '';
+  state.ready = true;
+  render();
+
+  let last = performance.now();
+  let fCount = 0, fT = last;
+  function frame(now) {
+    const dt = Math.min(0.05, (now - last) / 1000); last = now;
+    if (!state.paused) {
+      state.animMs += dt;
+      for (const a of state.anims) { try { a.mixer.update(dt); } catch (e) {} }
+    }
+    renderer.render(scene, camera);
+    state.renderInfo.calls = renderer.info.render.calls;
+    state.renderInfo.triangles = renderer.info.render.triangles;
+    fCount++;
+    if (now - fT > 500) { state.fps = fCount * 1000 / (now - fT); fCount = 0; fT = now; }
+    W.requestAnimationFrame(frame);
+  }
+  W.requestAnimationFrame(frame);
+  W.__E43__ = {
+    state: state, renderer: renderer, scene: scene, camera: camera, mapper: mapper,
+    setView: setView, focus: focusModel, resetFocus: resetFocus,
+    runReplaceTest: runReplaceTest, replay: function () { D.getElementById('bReplay').onclick(); }
+  };
+}
+main().catch(function (e) { try { W.__E43_ERR__ = String(e); } catch (x) {} err(e); });
+</script>
+</body>
+</html>

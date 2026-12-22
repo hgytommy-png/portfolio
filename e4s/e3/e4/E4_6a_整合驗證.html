@@ -1,0 +1,1367 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>E4-6a 接回原版遊戲核心・15 項整合驗證</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #0a0f15; color: #cfe2ff;
+    font: 11px/1.4 -apple-system, BlinkMacSystemFont, "PingFang TC", sans-serif; overflow: hidden; }
+  #orig { position: absolute; left: 0; top: 0; width: 32px; height: 48px; border: 0; opacity: 0.01;
+    pointer-events: none; z-index: 0; }
+  #cvbox { position: absolute; inset: 0; z-index: 1; }
+  canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+  #hud { position: absolute; left: 6px; top: 6px; right: 6px; z-index: 3; padding: 6px 8px;
+    border: 1px solid rgba(90,140,220,.5); border-radius: 8px; background: rgba(8,12,20,.84);
+    pointer-events: none; white-space: pre-wrap; word-break: break-word; font-size: 10px; line-height: 1.35; }
+  #hud b { color: #7fc4ff; } .ok { color: #7fe0a0; } .bad { color: #ff9090; } .warn { color: #ffd27f; }
+  #info { position: absolute; right: 6px; top: 96px; width: 148px; z-index: 3; display: none;
+    padding: 6px 8px; border: 1px solid rgba(120,180,255,.45); border-radius: 8px;
+    background: rgba(10,16,26,.92); font-size: 10px; line-height: 1.45; }
+  #info h4 { margin: 0 0 4px; font-size: 11px; color: #8fd0ff; }
+  #info .r { display: flex; justify-content: space-between; gap: 6px; }
+  #info .r span:last-child { color: #dce8ff; font-weight: 600; }
+  #checks { position: absolute; left: 6px; right: 6px; top: 96px; bottom: 108px; z-index: 4; display: none;
+    overflow: auto; padding: 7px 9px; border: 1px solid rgba(90,140,220,.5); border-radius: 8px;
+    background: rgba(6,10,16,.95); font-size: 10px; line-height: 1.5; }
+  #checks .row { padding: 2px 0; border-bottom: 1px solid rgba(60,90,140,.28); }
+  #checks .row:last-child { border: 0; }
+  #checks .n { color: #7fc4ff; }
+  #checks .d { color: #9fb0c4; display: block; font-size: 9.5px; }
+  #btns { position: absolute; left: 6px; right: 6px; bottom: calc(6px + env(safe-area-inset-bottom));
+    display: flex; flex-wrap: wrap; gap: 4px; z-index: 5; }
+  button, select { font: 10.5px -apple-system, sans-serif; padding: 6px 7px; border-radius: 6px;
+    border: 1px solid rgba(90,140,220,.5); background: #18222f; color: #cfe2ff; }
+  button:active { background: #24384f; }
+  button.on { background: #1f4a33; border-color: rgba(110,210,150,.7); }
+  #bRun { background: #1b3a2a; border-color: rgba(110,210,150,.6); }
+  #b115 { background: #3a2a1b; border-color: rgba(230,170,90,.6); }
+  #bLong { background: #3a1b1b; border-color: rgba(230,120,120,.6); }
+  select { max-width: 96px; }
+</style>
+</head>
+<body>
+<iframe id="orig" src="./E4_3D整合版.html" title="原版遊戲核心（3D戰爭測試副本）"></iframe>
+<div id="cvbox"></div>
+<div id="hud" data-ready="0" data-phase="init"><div id="hudTop">E4-6a 接回原版遊戲核心：啟動中…</div></div>
+<div id="info"></div>
+<div id="checks"></div>
+<div id="btns">
+  <select id="selTpl" title="放置單位"><option value="">放置單位…</option></select>
+  <select id="selTer" title="放置地形">
+    <option value="">放置地形…</option>
+    <option value="mountain">山</option>
+    <option value="quicksand">流沙</option>
+    <option value="ice">冰河</option>
+    <option value="river">河流</option>
+    <option value="fire_ground">火焰地</option>
+  </select>
+  <button id="bDel">刪除模式</button>
+  <button id="bUndo">上一步</button>
+  <button id="bRedo">下一步</button>
+  <button id="bStart">開始</button>
+  <button id="bPause">暫停</button>
+  <button id="bClear">清場</button>
+  <button id="bCamHome">鏡頭復位</button>
+  <button id="b115">115 隻</button>
+  <button id="bLong">長時間 180s</button>
+  <button id="bRun">執行 15 項驗證</button>
+  <button id="bChk">檢查清單</button>
+</div>
+<script type="module">
+import * as THREE from './E4_libs/three.module.min.js';
+import { RigMapper } from './E4_3_RigMapper.js';
+import { FxLayer } from './E4_4b_FxLayer.js';
+import { UnitPerfLayer, capModelTextures } from './E4_5a_PerfLayer.js';
+import { IntegrationLayer } from './E4_6a_整合層.js';
+
+const W = window, D = document;
+const MS = 0.15, WCX = 2100, WCY = 1600;
+const MAP_W = 4200, MAP_H = 3200;
+const FOV = 50, PITCH = 50;
+const TEXTURE_MAX = 512, TEXTURE_ANISO = 2;
+const LONG_SECONDS = 180;
+const POOL = ['knight', 'medic', 'raptor', 'tiger_tank', 'white_tiger', 'phoenix',
+  'explosive_archer', 'wheeled_apc', 'syringe_man', 'tie_fighter', 'triceratops', 'ant'];
+/* 唯讀檔與原版檔（路徑相對本頁：本頁在 E4_寫實戰場/，E3 與 3D戰爭測試在上一層，standA／index 在專案根） */
+const READONLY = [
+  '../E3_3D引擎.js', '../E3_3D整合版.html', '../E3_libs/three.module.min.js', '../E3_models/RobotExpressive.glb',
+  'E4_3D引擎.js', 'E4_3D整合版.html', 'E4_AssetPipeline.js', 'E4_assets/manifest.json',
+  'E4_2_環境場景.js', 'E4_2_寫實環境展示.html', 'E4_3_rig_model_manifest.json', 'E4_3_RigMapper.js',
+  'E4_3_Rig模型驗證.html', '../3D戰爭測試.html', '../../standA.html', '../../index.html'
+];
+
+const ST = {
+  ready: false, phase: 'init', loading: '啟動中…', errors: [],
+  mapper: null, win: null, game: null, integ: null, unitLayer: null, fx: null,
+  renderer: null, scene: null, camera: null, sun: null, ground: null,
+  modelLoads: [], modelMs: 0, loadMs: 0, caps: [],
+  dpr: '1', viewW: W.innerWidth || 390, viewH: W.innerHeight || 844,
+  fps: 0, frames: 0, frameNo: 0, draw: 0, tris: 0,
+  fpsFrames: 0, lastFpsT: 0, lastNow: 0, lastHud: 0,
+  selRing: null, selUnit: null,
+  checks: [], running: false, currentCheck: null, longRun: null,
+  samples: [], hashes: null, hashBusy: false,
+  startedAt: performance.now(), readyAt: null,
+  origPerf: { updateMs: 0, updateCalls: 0, renderMs: 0, renderCalls: 0 }
+};
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+function num(v, d) { const n = Number(v); return isFinite(n) ? n : (d || 0); }
+function pushErr(e) {
+  const s = String((e && e.name ? e.name + ': ' : '') + (e && e.message ? e.message + '｜' : '') + (e && e.stack ? e.stack : e)).slice(0, 700);
+  ST.errors.push(s);
+  try { console.warn('[E4-6a]', s); } catch (x) {}
+  renderHud();
+}
+function fpsInfo() { return { fps: +ST.fps.toFixed(2), draw: ST.draw, tris: ST.tris }; }
+
+/* ---------- 小工具：等幀、等條件 ---------- */
+function waitFrames(n, capMs) {
+  const f0 = ST.frameNo, t0 = performance.now(), lim = capMs || 6000;
+  return new Promise((res) => {
+    const tick = () => {
+      if (ST.frameNo >= f0 + n || performance.now() - t0 > lim) return res(ST.frameNo - f0);
+      setTimeout(tick, 16);
+    };
+    tick();
+  });
+}
+function waitFor(fn, timeout) {
+  const t0 = performance.now(), lim = timeout || 10000;
+  return new Promise((res) => {
+    const tick = () => {
+      let ok = false;
+      try { ok = !!fn(); } catch (e) { ok = false; }
+      if (ok) return res(true);
+      if (performance.now() - t0 > lim) return res(false);
+      setTimeout(tick, 60);
+    };
+    tick();
+  });
+}
+async function settle(ms) { await sleep(ms === undefined ? 240 : ms); await waitFrames(2); }
+
+/* ---------- HUD ---------- */
+function renderHud() {
+  const top = D.getElementById('hudTop');
+  const hud = D.getElementById('hud');
+  if (!top || !hud) return;
+  hud.setAttribute('data-ready', ST.ready ? '1' : '0');
+  hud.setAttribute('data-phase', ST.running ? 'checking' : (ST.longRun && ST.longRun.active ? 'long' : 'idle'));
+  const L = [];
+  L.push('<b>E4-6a 接回原版遊戲核心</b> ' + (ST.ready ? '<span class="ok">已接上</span>' : ST.loading));
+  const s = ST.integ ? ST.integ.snapshot() : null;
+  if (s && s.ready) {
+    L.push('原版 state <b>' + s.state + '</b>｜單位 ' + s.units + '（存活 ' + s.alive + '）｜地形 ' + s.terrain +
+      '｜投射 ' + s.projectiles + '／危險 ' + s.dangerZones + '／煙霧 ' + s.smokeZones + '／陷阱 ' + s.traps);
+    L.push('金錢 T1 ' + s.money1 + '／T2 ' + s.money2 + '｜戰值 T1 ' + s.teamValue1 + '／T2 ' + s.teamValue2 +
+      (s.capEnabled ? '（上限 ' + s.teamValueCap + '）' : '（無上限）') + '｜戰場戰值 ' + s.fieldValue);
+    L.push('3D：entities ' + s.entities + '／pending ' + s.pending + '／missing ' + s.missing +
+      '｜FX 原版 ' + (s.fxOriginal ? JSON.stringify(s.fxOriginal) : '?'));
+    L.push('鏡頭 x ' + s.camera.x + ' y ' + s.camera.y + ' zoom ' + s.camera.zoom + '→' + s.camera.targetZoom +
+      '｜FPS ' + (ST.fps ? ST.fps.toFixed(1) : '--') + '｜draw ' + ST.draw + '｜tri ' + ST.tris);
+    if (s.selected) L.push('已選 <b>' + s.selected + '</b>' + (s.undoLabel ? '｜上一步：' + s.undoLabel : ''));
+    if (ST.currentCheck) L.push('<span class="warn">驗證中：' + ST.currentCheck + '</span>');
+    if (ST.longRun && ST.longRun.active) {
+      const lr = ST.longRun;
+      const left = Math.max(0, (lr.endAt - performance.now()) / 1000);
+      L.push('<span class="warn">長時間執行：剩 ' + left.toFixed(0) + ' s（已取樣 ' + ST.samples.length + '）</span>');
+    }
+  }
+  if (ST.checks.length) {
+    const c = countChecks();
+    L.push('15 項：<span class="ok">PASS ' + c.pass + '</span>／<span class="bad">FAIL ' + c.fail +
+      '</span>／<span class="warn">PARTIAL ' + c.partial + '</span>／未跑 ' + c.pending);
+  }
+  if (ST.errors.length) L.push('<span class="bad">errors=' + ST.errors.length + '：' + ST.errors[0].slice(0, 160) + '</span>');
+  top.innerHTML = L.join('<br>');
+}
+function countChecks() {
+  const c = { pass: 0, fail: 0, partial: 0, pending: 0 };
+  ST.checks.forEach((k) => { if (c[k.status] !== undefined) c[k.status]++; else c.pending++; });
+  return c;
+}
+function renderChecks() {
+  const el = D.getElementById('checks');
+  if (!el) return;
+  const L = [];
+  ST.checks.forEach((k, i) => {
+    const cls = k.status === 'pass' ? 'ok' : (k.status === 'fail' ? 'bad' : (k.status === 'partial' ? 'warn' : ''));
+    const tag = k.status === 'pass' ? 'PASS' : (k.status === 'fail' ? 'FAIL' : (k.status === 'partial' ? 'PARTIAL' : '未跑'));
+    L.push('<div class="row"><span class="n">' + (i + 1) + '. ' + k.name + '</span> <span class="' + cls + '">' + tag +
+      '</span>' + (k.detail ? '<span class="d">' + String(k.detail).slice(0, 400) + '</span>' : '') + '</div>');
+  });
+  el.innerHTML = L.join('');
+}
+
+/* ---------- 資訊面板（讀原版 selectedUnit；原版自己的 #infoPanel 由 ui.showInfo 更新） ---------- */
+function renderInfo() {
+  const el = D.getElementById('info');
+  if (!el) return;
+  const g = ST.game;
+  const u = g && g.selectedUnit ? g.selectedUnit : null;
+  if (!u) { el.style.display = 'none'; ST.selUnit = null; return; }
+  ST.selUnit = u;
+  const d = ST.integ.infoOf(u);
+  if (!d) { el.style.display = 'none'; return; }
+  el.style.display = 'block';
+  const ou = ST.integ.originalUI();
+  el.innerHTML = '<h4>' + d.name + '｜' + (d.teamName || d.teamId) + '</h4>' +
+    '<div class="r"><span>HP</span><span>' + d.hp + ' / ' + d.maxHp + '</span></div>' +
+    '<div class="r"><span>攻擊</span><span>' + d.atk + '</span></div>' +
+    '<div class="r"><span>距離／速度</span><span>' + d.reach + ' / ' + d.speed + '</span></div>' +
+    '<div class="r"><span>狀態</span><span>' + d.state + (d.casting ? '（施放中）' : '') + '</span></div>' +
+    '<div class="r"><span>擊殺／傷害</span><span>' + d.kills + ' / ' + d.damageDone + '</span></div>' +
+    '<div class="r"><span>座標</span><span>' + d.x + ', ' + d.y + '</span></div>' +
+    (d.skills.length ? '<div class="r"><span>技能</span><span>' + d.skills.slice(0, 3).join('/') + '</span></div>' : '') +
+    '<div class="r" style="margin-top:3px"><span>原版面板</span><span>' + (ou.shown ? '顯示' : '隱藏') + '</span></div>';
+}
+
+/* ---------- 原版 iframe ---------- */
+async function waitOriginal() {
+  const win = D.getElementById('orig').contentWindow;
+  for (let i = 0; i < 400; i++) {
+    let g = null;
+    try { g = win.__GAME__ ? win.__GAME__() : null; } catch (e) {}
+    if (g && typeof win.__APP__ === 'object' && win.__SKEL__ && win.__TEMPLATES__) return { win: win, game: g };
+    await sleep(100);
+  }
+  throw new Error('原版 iframe __GAME__ 等待逾時');
+}
+function disableE4Zero(win) {
+  /* 只呼叫既有對外介面：E4_3D整合版.html 內嵌 E4-0 引擎，本頁用 E4-5a／E4-4b 圖層呈現，
+     兩個 WebGL 渲染器同時跑會互相搶資源。原版 game 邏輯（__GAME__）不受影響。 */
+  try {
+    const e4 = win && win.__E4__;
+    if (!e4 || !e4.state) return false;
+    try { if (e4.state.hudEls) e4.state.hudEls.perf = null; } catch (x) {}
+    const eng = e4.state.engine;
+    if (eng && typeof eng.dispose === 'function') eng.dispose();
+    e4.state.engine = null;
+    return true;
+  } catch (e) { pushErr('disableE4Zero: ' + e); return false; }
+}
+function installOrigProfiles(g) {
+  if (!g || g.__e46aProfiled) return false;
+  try {
+    const ou = g.update, or = g.render;
+    if (typeof ou === 'function') {
+      g.update = function () {
+        const t = performance.now();
+        const r = ou.apply(this, arguments);
+        ST.origPerf.updateMs += performance.now() - t;
+        ST.origPerf.updateCalls++;
+        return r;
+      };
+    }
+    if (typeof or === 'function') {
+      g.render = function () {
+        const t = performance.now();
+        const r = or.apply(this, arguments);
+        ST.origPerf.renderMs += performance.now() - t;
+        ST.origPerf.renderCalls++;
+        return r;
+      };
+    }
+    g.__e46aProfiled = true;
+    return true;
+  } catch (e) { pushErr('installOrigProfiles: ' + e); return false; }
+}
+
+/* ---------- 操作輔助（全部走整合層 → 原版方法） ---------- */
+function setMoneyBoth(v) { ST.integ.setMoney(1, v); ST.integ.setMoney(2, v); }
+function resetField(opts) {
+  opts = opts || {};
+  const g = ST.game;
+  if (!g) return false;
+  ST.integ.setTemplate(null);
+  ST.integ.setTerrainTool(null);
+  ST.integ.setDeleteMode(false);
+  ST.integ.setCap(false, 0);
+  ST.integ.clearField();
+  try { ST.unitLayer.clear(); ST.fx.clear(); } catch (e) { pushErr('clear layers: ' + e); }
+  ST.integ.setTeam(1);
+  setMoneyBoth(opts.money === undefined ? 6000 : opts.money);
+  return g.state === 'build';
+}
+async function place(tplKey, teamId, x2, y2) {
+  const g = ST.game;
+  const n0 = g.units.list.length;
+  ST.integ.setTeam(teamId);
+  if (!ST.integ.setTemplate(tplKey)) return { ok: false, reason: 'setTemplate' };
+  const r = ST.integ.tapWorld(x2, y2);
+  ST.integ.setTemplate(null);
+  if (r.kind === 'placeUnit') r.unit = g.units.list.length > n0 ? g.units.list[g.units.list.length - 1] : null;
+  return r;
+}
+function costOf(tplKey) {
+  const T = (ST.win && ST.win.__TEMPLATES__) || {};
+  return T[tplKey] ? num(T[tplKey].cost, 0) : 0;
+}
+function gameLogCounts() {
+  const out = { total: 0, dmg: 0, death: 0, skill: 0, ai: 0, sys: 0 };
+  try {
+    const list = (ST.win.GameLog && ST.win.GameLog.list) || [];
+    out.total = list.length;
+    list.forEach((e) => { if (out[e.type] !== undefined) out[e.type]++; });
+  } catch (e) {}
+  return out;
+}
+function unitsSum() {
+  const g = ST.game;
+  let hp = 0, x = 0, y = 0, n = 0;
+  (g.units.list || []).forEach((u) => {
+    if (!u || !u.alive) return;
+    hp += num(u.hp, 0); x += num(u.x, 0); y += num(u.y, 0); n++;
+  });
+  return { hp: Math.round(hp), cx: n ? x / n : 0, cy: n ? y / n : 0, n: n };
+}
+function damageSum() {
+  /* 原版每個單位自己的累計傷害（含已死者，roster 保留）— 只讀，不另算傷害 */
+  const g = ST.game;
+  const list = (g.units && Array.isArray(g.units.roster) && g.units.roster.length) ? g.units.roster : (g.units ? g.units.list : []);
+  let v = 0;
+  for (let i = 0; i < list.length; i++) v += num(list[i] && list[i].damageDealt, 0);
+  return Math.round(v);
+}
+function setBenchMode(on) {
+  /* 長時間執行用的測試設定（與 E4-5a／E4-5b 相同的做法，只套用在測試單位）：
+     hp 補回、單次傷害上限 10% maxHp、die() no-op，讓 N 隻維持不變；
+     原版 takeDamage／hitFlash／AI／技能／投射物／命中判定仍照常執行。 */
+  const g = ST.game;
+  (g.units.list || []).forEach((u) => {
+    if (!u) return;
+    if (on) {
+      if (!u.__e46aTd && typeof u.takeDamage === 'function') {
+        const orig = u.takeDamage;
+        u.takeDamage = function (amount, from, game, hx, hy, type, atkType) {
+          if (this.__e46aBench && this.alive !== false) {
+            if (this.hp < this.maxHp) this.hp = this.maxHp;
+            if (typeof amount === 'number' && amount > 0) {
+              const cap = Math.max(1, this.maxHp * 0.10);
+              if (amount > cap) amount = cap;
+            }
+          }
+          return orig.call(this, amount, from, game, hx, hy, type, atkType);
+        };
+        u.__e46aTd = true;
+      }
+      u.__e46aBench = true;
+      try {
+        if (!u.__e46aDie) { u.__e46aDie = u.die; u.die = function () {}; }
+        u.maxHp = Math.max(num(u.maxHp, 100), 200000); u.hp = u.maxHp;
+      } catch (e) {}
+    } else {
+      u.__e46aBench = false;
+    }
+  });
+}
+async function spawn115() {
+  /* 以原版 input.placeUnit 放置 115 隻（原版金錢／戰值檢查照常） */
+  resetField({ money: 5000000 }); cameraHome(); await settle();
+  const g = ST.game;
+  const n = 115, cols = 12, rows = Math.ceil(n / cols), spacing = 14;
+  ST.integ.setCap(false, 0);
+  let placed = 0;
+  const t0 = performance.now();
+  for (let i = 0; i < n; i++) {
+    const col = i % cols, row = Math.floor(i / cols);
+    const wx = (col - (cols - 1) / 2) * spacing;
+    const wz = (row - (rows - 1) / 2) * spacing;
+    const team = col < cols / 2 ? 1 : 2;
+    const tpl = POOL[i % POOL.length];
+    ST.integ.setTeam(team);
+    if (!ST.integ.setTemplate(tpl)) continue;
+    const r = ST.integ.tapWorld(WCX + wx / MS, WCY + wz / MS);
+    if (r.kind === 'placeUnit' && r.ok) placed++;
+  }
+  ST.integ.setTemplate(null);
+  const spawnMs = Math.round(performance.now() - t0);
+  const okEnt = await waitFor(() => ST.unitLayer.stats(g).entities >= placed, 90000);
+  await settle(400);
+  return { placed: placed, spawnMs: spawnMs, okEnt: okEnt };
+}
+
+/* ---------- 相機 ---------- */
+function cameraHome() {
+  const g = ST.game;
+  if (!g) return;
+  g.camera.follow = null;
+  g.camera.x = MAP_W / 2;
+  g.camera.y = MAP_H / 2;
+  g.camera.zoom = 0.45;
+  g.camera.targetZoom = 0.45;
+  g.camera.update(0.016);
+  if (ST.integ) ST.integ.syncCamera();
+}
+
+/* ============================================================
+   15 項整合驗證
+   ============================================================ */
+const CHECKS = [
+  {
+    id: 'placeUnit', name: '放置單位',
+    run: async function () {
+      resetField(); cameraHome(); await settle();
+      const g = ST.game, tpl = 'knight', cost = costOf(tpl);
+      const m0 = g.economy.get(1);
+      const r = await place(tpl, 1, 2020, 1560);
+      await settle();
+      const s = ST.integ.snapshot();
+      const entOk = await waitFor(() => ST.unitLayer.stats(g).entities >= 1, 20000);
+      const s2 = ST.integ.snapshot();
+      const ok = r.ok && s.units === 1 && s.money1 === m0 - cost && entOk && s2.entities === 1 &&
+        String(s.undoLabel || '').indexOf('放置') === 0;
+      return {
+        status: ok ? 'pass' : 'fail',
+        detail: '原版 input.placeUnit → units ' + s.units + '（' + tpl + '）、金錢 ' + m0 + '→' + s.money1 +
+          '（成本 ' + cost + '）、3D entities ' + s2.entities + '、上一步「' + s.undoLabel + '」' +
+          (ok ? '' : '｜未達條件')
+      };
+    }
+  },
+  {
+    id: 'selectUnit', name: '選取單位',
+    run: async function () {
+      resetField(); cameraHome(); await settle();
+      const g = ST.game;
+      const r = await place('medic', 1, 2020, 1580);
+      await settle(); await waitFor(() => ST.unitLayer.stats(g).entities >= 1, 20000);
+      const u = r.unit;
+      ST.integ.setTemplate(null);
+      const t = ST.integ.tapWorld(u.x, u.y);
+      await settle();
+      const ou = ST.integ.originalUI();
+      const d = ST.integ.infoOf(u);
+      const ok = t.kind === 'select' && g.selectedUnit === u && ou.shown === true &&
+        String(ou.infoText || '').indexOf(u.name) >= 0 && d && d.hp === Math.round(u.hp);
+      return {
+        status: ok ? 'pass' : 'fail',
+        detail: '點選 → kind ' + t.kind + '、selectedUnit ' + (g.selectedUnit ? g.selectedUnit.name : 'null') +
+          '、原版 #infoPanel ' + (ou.shown ? '顯示' : '隱藏') + '（' + String(ou.infoText || '').slice(0, 46) + '）、' +
+          '本層讀到 ' + (d ? d.name + ' HP ' + d.hp + '/' + d.maxHp : '--')
+      };
+    }
+  },
+  {
+    id: 'deleteUnit', name: '刪除單位',
+    run: async function () {
+      resetField(); cameraHome(); await settle();
+      const g = ST.game;
+      const r = await place('medic', 1, 2020, 1600);
+      await settle(); await waitFor(() => ST.unitLayer.stats(g).entities >= 1, 20000);
+      const u = r.unit, cost = costOf('medic'), m0 = g.economy.get(1);
+      ST.integ.setDeleteMode(true);
+      const t = ST.integ.tapWorld(u.x, u.y);
+      await settle();
+      const s = ST.integ.snapshot();
+      const dropped = await waitFor(() => ST.unitLayer.stats(g).entities === 0, 8000);
+      const ou = ST.integ.originalUI();
+      ST.integ.setDeleteMode(false);
+      const ok = t.kind === 'deleteUnit' && s.units === 0 && s.money1 === m0 + cost &&
+        g.selectedUnit === null && dropped && ou.shown === false &&
+        String(s.undoLabel || '').indexOf('刪除') === 0;
+      return {
+        status: ok ? 'pass' : 'fail',
+        detail: '刪除模式點擊 → kind ' + t.kind + '、units ' + s.units + '、金錢退還 ' + m0 + '→' + s.money1 +
+          '（成本 ' + cost + '）、3D entities→0 ' + (dropped ? 'true' : 'false') + '、原版面板 ' +
+          (ou.shown ? '仍顯示' : '已關閉') + '、上一步「' + s.undoLabel + '」'
+      };
+    }
+  },
+  {
+    id: 'placeTerrain', name: '放置地形',
+    run: async function () {
+      resetField(); cameraHome(); await settle();
+      const g = ST.game;
+      const layer0 = ST.fx.stats(g).layer.terrain;
+      ST.integ.setTerrainTool('ice');
+      const t = ST.integ.tapWorld(2300, 1600);
+      ST.integ.setTerrainTool(null);
+      await settle();
+      const s = ST.integ.snapshot();
+      const ls = ST.fx.stats(g);
+      const det = ST.fx.detail().terrain;
+      const ok = t.kind === 'placeTool' && s.terrain === 1 && ls.layer.terrain === 1 &&
+        layer0 === 0 && (det[0] ? det[0].type === 'ice' : false) &&
+        String(s.undoLabel || '').indexOf('放置') === 0;
+      return {
+        status: ok ? 'pass' : 'fail',
+        detail: '原版 input.placeTool(ice) → 原版地形 ' + s.terrain + '、3D 地形視覺 ' + ls.layer.terrain +
+          '（' + (det[0] ? det[0].type + ' R' + det[0].R + ' @' + det[0].x + ',' + det[0].z : '--') +
+          '）、上一步「' + s.undoLabel + '」'
+      };
+    }
+  },
+  {
+    id: 'deleteTerrain', name: '刪除地形',
+    run: async function () {
+      /* 原版沒有獨立的「刪除地形」：deleteMode 只處理單位與物件（InputController.onDown 10223-10228）。
+         本項因此驗證兩件事：(1) 原版 deleteMode 點地形確實不會刪除；(2) 以原版 undo 移除該地形成功。 */
+      resetField(); cameraHome(); await settle();
+      const g = ST.game;
+      ST.integ.setTerrainTool('mountain');
+      ST.integ.tapWorld(2250, 1700);
+      ST.integ.setTerrainTool(null);
+      await settle();
+      const n0 = g.terrain.list.length;
+      const statics0 = g.statics.length;
+      ST.integ.setDeleteMode(true);
+      ST.integ.tapWorld(2250, 1700);
+      ST.integ.setDeleteMode(false);
+      await settle();
+      const n1 = g.terrain.list.length;
+      const undoOk = ST.integ.undo();
+      await settle();
+      const n2 = g.terrain.list.length;
+      const layerN = ST.fx.stats(g).layer.terrain;
+      const ok = n0 === 1 && n1 === 1 && undoOk === true && n2 === 0 && layerN === 0 && statics0 >= 1;
+      return {
+        status: ok ? 'pass' : 'fail',
+        detail: '原版無獨立刪除地形；deleteMode 點地形 → 地形 ' + n0 + '→' + n1 + '（不變，符合原版行為）；' +
+          '原版 undo → 地形 ' + n1 + '→' + n2 + '、3D 地形視覺 ' + layerN + '、solid statics ' + statics0 +
+          '→' + ST.game.statics.length
+      };
+    }
+  },
+  {
+    id: 'money', name: '金錢變化',
+    run: async function () {
+      resetField(); cameraHome(); await settle();
+      const g = ST.game;
+      const c1 = costOf('knight'), c2 = costOf('medic');
+      const m0 = g.economy.get(1);
+      const r1 = await place('knight', 1, 2000, 1500);
+      await settle();
+      const m1 = g.economy.get(1);
+      const r2 = await place('medic', 1, 2080, 1500);
+      await settle();
+      const m2 = g.economy.get(1);
+      ST.integ.undo();
+      await settle();
+      const m3 = g.economy.get(1);
+      ST.integ.redo();
+      await settle();
+      const m4 = g.economy.get(1);
+      const u2 = g.units.list[g.units.list.length - 1];
+      ST.integ.setDeleteMode(true);
+      ST.integ.tapWorld(u2.x, u2.y);
+      ST.integ.setDeleteMode(false);
+      await settle();
+      const m5 = g.economy.get(1);
+      const ok = (m1 === m0 - c1) && (m2 === m1 - c2) && (m3 === m2 + c2) && (m4 === m3 - c2) && (m5 === m4 + c2);
+      return {
+        status: ok ? 'pass' : 'fail',
+        detail: '金錢 ' + m0 + ' →放置 knight ' + m1 + ' →放置 medic ' + m2 + ' →undo ' + m3 +
+          ' →redo ' + m4 + ' →刪除 ' + m5 + '｜成本 ' + c1 + '／' + c2 +
+          '（每次增減都由原版 economy.spend／refund 計算）'
+      };
+    }
+  },
+  {
+    id: 'valueCap', name: '戰值限制',
+    run: async function () {
+      resetField(); cameraHome(); await settle();
+      const g = ST.game;
+      const c1 = costOf('knight');
+      await place('knight', 1, 2000, 1500);
+      await settle();
+      const val = g.economy.getTeamValue(1);
+      ST.integ.setCap(true, val + Math.max(1, Math.floor(c1 * 0.5)));
+      const units0 = g.units.list.length, money0 = g.economy.get(1);
+      const r2 = await place('knight', 1, 2060, 1500);
+      await settle();
+      const refusedCap = g.units.list.length === units0 && g.economy.get(1) === money0;
+      const canAdd = g.economy.canAddValue(c1, 1);
+      /* 金錢不足 */
+      ST.integ.setCap(false, 0);
+      ST.integ.setMoney(1, 0);
+      const units1 = g.units.list.length;
+      const r3 = await place('knight', 1, 2120, 1500);
+      await settle();
+      const refusedMoney = g.units.list.length === units1;
+      const s = ST.integ.snapshot();
+      const ok = val > 0 && refusedCap && canAdd === false && refusedMoney && r2.ok === false && r3.ok === false;
+      return {
+        status: ok ? 'pass' : 'fail',
+        detail: '戰值 ' + val + '、上限設 ' + (val + Math.max(1, Math.floor(c1 * 0.5))) + ' → 再放 1 隻被拒（units ' +
+          (units0 + '→' + ST.game.units.list.length) + '、可放置 canAddValue=' + canAdd + '）；金錢設 0 → 放置被拒 ' +
+          refusedMoney + '；兩者都由原版 economy 檢查'
+      };
+    }
+  },
+  {
+    id: 'undo', name: 'Undo',
+    run: async function () {
+      resetField(); cameraHome(); await settle();
+      const g = ST.game;
+      const m0 = g.economy.get(1);
+      await place('knight', 1, 2000, 1500);
+      await place('medic', 1, 2060, 1500);
+      ST.integ.setTerrainTool('ice');
+      ST.integ.tapWorld(2200, 1650);
+      ST.integ.setTerrainTool(null);
+      await settle();
+      const a = ST.integ.snapshot();
+      const u1 = ST.integ.undo();   /* 地形 */
+      await settle();
+      const b = ST.integ.snapshot();
+      const u2 = ST.integ.undo();   /* 第 2 隻單位 */
+      await settle();
+      const c = ST.integ.snapshot();
+      const r1 = ST.integ.redo();
+      await settle();
+      const d = ST.integ.snapshot();
+      await waitFor(() => ST.unitLayer.stats(g).entities >= d.units, 8000);
+      const e = ST.integ.snapshot();
+      const ok = a.units === 2 && a.terrain === 1 && u1 && b.terrain === 0 && u2 && c.units === 1 &&
+        r1 && d.units === 2 && e.entities === 2 && e.money1 === m0 - costOf('knight') - costOf('medic') &&
+        String(b.undoLabel || '').length >= 0;
+      return {
+        status: ok ? 'pass' : 'fail',
+        detail: '建 2 單位＋1 地形（units ' + a.units + '、terrain ' + a.terrain + '、金錢 ' + a.money1 + '）→ ' +
+          'undo 地形 ' + b.terrain + ' → undo 單位 ' + c.units + '（金錢 ' + c.money1 + '）→ redo 單位 ' + d.units +
+          '、3D entities ' + e.entities + '；全部經原版 undoStack'
+      };
+    }
+  },
+  {
+    id: 'ai', name: 'AI 行為',
+    run: async function () {
+      resetField(); cameraHome(); await settle();
+      const g = ST.game;
+      await place('knight', 1, 1980, 1500);
+      await place('knight', 1, 1980, 1600);
+      await place('knight', 2, 2250, 1500);
+      await place('knight', 2, 2250, 1600);
+      await settle();
+      await waitFor(() => ST.unitLayer.stats(g).entities >= 4, 30000);
+      const before = [];
+      g.units.list.forEach((u) => before.push({ u: u, x: u.x, y: u.y }));
+      const dmg0 = damageSum(), kills0 = num(g.battle.totalKills, 0);
+      ST.integ.startBattle();
+      const t0 = performance.now();
+      await sleep(2500);
+      let moved = 0, movedSum = 0, states = {}, aiErr = 0;
+      before.forEach((b) => {
+        const u = b.u;
+        if (!u) return;
+        const d = Math.hypot(num(u.x, 0) - b.x, num(u.y, 0) - b.y);
+        if (d > 1) moved++;
+        movedSum += d;
+        const st = (u.ai && u.ai.state) || '?';
+        states[st] = (states[st] || 0) + 1;
+        if (!u.ai) aiErr++;
+      });
+      const dmg1 = damageSum(), kills1 = num(g.battle.totalKills, 0);
+      const ok = g.state === 'battle' && moved >= 2 && movedSum > 20 && aiErr === 0 &&
+        (dmg1 > dmg0 || kills1 > kills0 || num(g.battle.time, 0) > 0.5);
+      return {
+        status: ok ? 'pass' : 'fail',
+        detail: '開戰後 ' + ((performance.now() - t0) / 1000).toFixed(1) + ' s：移動 ' + moved + '/' + before.length +
+          ' 隻、位移總和 ' + movedSum.toFixed(0) + 'px、AI 狀態 ' + JSON.stringify(states) +
+          '、原版累計傷害 ' + dmg0 + '→' + dmg1 + '、擊殺 ' + kills0 + '→' + kills1 +
+          '、戰鬥時間 ' + num(g.battle.time, 0).toFixed(2) + ' s'
+      };
+    }
+  },
+  {
+    id: 'battle', name: '戰鬥',
+    run: async function () {
+      /* 沿用上一項（AI 行為）留下的戰鬥；若已結束就重擺 */
+      const g = ST.game;
+      if (g.state !== 'battle' && g.state !== 'paused') {
+        resetField(); cameraHome(); await settle();
+        await place('knight', 1, 2000, 1520);
+        await place('medic', 1, 2000, 1600);
+        await place('knight', 2, 2230, 1520);
+        await place('medic', 2, 2230, 1600);
+        await settle();
+        await waitFor(() => ST.unitLayer.stats(g).entities >= 4, 30000);
+        ST.integ.startBattle();
+      }
+      const t0 = num(g.battle.time, 0);
+      const hp0 = unitsSum().hp;
+      const dmg0 = damageSum(), kills0 = num(g.battle.totalKills, 0);
+      await sleep(6000);
+      const dmg1 = damageSum(), kills1 = num(g.battle.totalKills, 0);
+      const s = ST.integ.snapshot();
+      const hp1 = unitsSum().hp;
+      const ok = num(g.battle.time, 0) > t0 && hp1 !== hp0 && (dmg1 > dmg0) && s.units > 0;
+      return {
+        status: ok ? 'pass' : 'fail',
+        detail: '戰鬥時間 ' + t0.toFixed(2) + '→' + num(g.battle.time, 0).toFixed(2) + ' s、存活 HP 總和 ' +
+          hp0 + '→' + hp1 + '、原版累計傷害 ' + dmg0 + '→' + dmg1 + '、擊殺 ' + kills0 + '→' + kills1 +
+          '、3D units/entities ' + s.units + '/' + s.entities + '（判定全在原版 takeDamage／battle）'
+      };
+    }
+  },
+  {
+    id: 'pause', name: '暫停',
+    run: async function () {
+      const g = ST.game;
+      if (g.state !== 'battle') { ST.integ.startBattle(); await settle(300); }
+      ST.integ.pauseBattle();
+      await settle(200);
+      const t1 = num(g.battle.time, 0);
+      const u1 = (g.units.list[0] || {});
+      const p1 = (g.projectiles && g.projectiles[0]) ? { x: g.projectiles[0].x, y: g.projectiles[0].y } : null;
+      const clock1 = ST.unitLayer.stats(g).clock;
+      await sleep(700);
+      const t2 = num(g.battle.time, 0);
+      const u2 = (g.units.list[0] || {});
+      const p2 = (g.projectiles && g.projectiles[0]) ? { x: g.projectiles[0].x, y: g.projectiles[0].y } : null;
+      const clock2 = ST.unitLayer.stats(g).clock;
+      const frozen = t1 === t2 && num(u1.x, 0) === num(u2.x, 0) && num(u1.y, 0) === num(u2.y, 0) &&
+        (!p1 || (p2 && p1.x === p2.x && p1.y === p2.y)) && clock1 === clock2;
+      ST.integ.pauseBattle();
+      await settle(400);
+      const t3 = num(g.battle.time, 0);
+      const resumed = t3 > t2;
+      const ok = g.state === 'battle' && frozen && resumed;
+      return {
+        status: ok ? 'pass' : 'fail',
+        detail: '暫停：state ' + (g.state === 'battle' ? 'battle（已恢復）' : g.state) + '｜凍結 0.7 s：戰鬥時間 ' +
+          t1.toFixed(2) + '→' + t2.toFixed(2) + '、單位座標凍結 ' + (num(u1.x, 0) === num(u2.x, 0)) +
+          '、投射物 ' + (p1 ? '凍結 ' + (p2 && p1.x === p2.x && p1.y === p2.y) : '無') +
+          '、3D animClock ' + clock1 + '→' + clock2 + '｜恢復後戰鬥時間 ' + t3.toFixed(2)
+      };
+    }
+  },
+  {
+    id: 'infoPanel', name: '資訊面板',
+    run: async function () {
+      resetField(); cameraHome(); await settle();
+      const g = ST.game;
+      const r = await place('tiger_tank', 1, 2040, 1620);
+      await settle(); await waitFor(() => ST.unitLayer.stats(g).entities >= 1, 25000);
+      const u = r.unit;
+      ST.integ.tapWorld(u.x, u.y);
+      await settle(200);
+      const ou1 = ST.integ.originalUI();
+      const d = ST.integ.infoOf(u);
+      const hasName = String(ou1.infoText || '').indexOf(u.name) >= 0;
+      const hasHp = String(ou1.infoText || '').indexOf(String(Math.ceil(u.hp))) >= 0;
+      ST.integ.tapWorld(2100 + 700, 1600 + 500);   /* 點空地取消選取 */
+      await settle(200);
+      const ou2 = ST.integ.originalUI();
+      const ok = ou1.shown === true && hasName && hasHp && ou2.shown === false && d && d.maxHp > 0;
+      return {
+        status: ok ? 'pass' : 'fail',
+        detail: '選取後原版 #infoPanel ' + (ou1.shown ? '顯示' : '隱藏') + '、含名稱 ' + hasName + '、含 HP ' + hasHp +
+          '、openFor ' + ou1.openFor + '；點空地後 ' + (ou2.shown ? '仍顯示' : '已隱藏') +
+          '；本層面板讀到 ' + (d ? d.name + ' ' + d.hp + '/' + d.maxHp + ' 攻 ' + d.atk : '--')
+      };
+    }
+  },
+  {
+    id: 'camera', name: '相機操作',
+    run: async function () {
+      resetField(); cameraHome(); await settle(120);
+      const g = ST.game;
+      const c0 = { x: g.camera.x, y: g.camera.y, zoom: g.camera.zoom, target: g.camera.targetZoom };
+      ST.integ.panOriginal(300, -180);
+      ST.integ.zoomOriginal(1.5);
+      await sleep(700);
+      const c1 = { x: g.camera.x, y: g.camera.y, zoom: g.camera.zoom, target: g.camera.targetZoom };
+      const cam3 = ST.integ.syncCamera();
+      const expX = (g.camera.x - WCX) * MS;
+      const expZ = (g.camera.y - WCY) * MS;
+      const back = Math.cos(PITCH * Math.PI / 180) * cam3.distance;
+      const mapOk = Math.abs(ST.camera.position.x - expX) < 0.02 &&
+        Math.abs((ST.camera.position.z - back) - expZ) < 0.02 &&
+        Math.abs((ST.camera.position.y) - Math.sin(PITCH * Math.PI / 180) * cam3.distance) < 0.02;
+      /* 邊界夾制（原版 CameraController.update） */
+      ST.integ.panOriginal(9000, 9000);
+      await sleep(200);
+      const clampedX = g.camera.x, clampedY = g.camera.y;
+      const clampOk = clampedX < MAP_W + 200 && clampedY < MAP_H + 200;
+      ST.integ.panOriginal(-9000, -9000);
+      await sleep(200);
+      ST.integ.zoomOriginal(1 / 1.5);
+      await sleep(500);
+      cameraHome();
+      await settle(200);
+      const ok = Math.abs(c1.x - c0.x - 300) < 1 && Math.abs(c1.y - c0.y + 180) < 1 &&
+        c1.zoom > c0.zoom && c1.target > c0.target && mapOk && clampOk;
+      return {
+        status: ok ? 'pass' : 'fail',
+        detail: '平移 300／-180 → 原版相機 (' + c0.x.toFixed(0) + ',' + c0.y.toFixed(0) + ')→(' +
+          c1.x.toFixed(0) + ',' + c1.y.toFixed(0) + ')、zoom ' + c0.zoom.toFixed(3) + '→' + c1.zoom.toFixed(3) +
+          '（target ' + c1.target.toFixed(3) + '）、3D 相機對應 ' + (mapOk ? '一致' : '不一致') +
+          '（距 ' + cam3.distance + '、跨度 ' + cam3.spanWorld + ' world）、邊界夾制 ' + clampOk +
+          '（(' + clampedX.toFixed(0) + ',' + clampedY.toFixed(0) + ')）'
+      };
+    }
+  },
+  {
+    id: 'units115', name: '115 隻單位',
+    run: async function () {
+      const g = ST.game;
+      const sp0 = await spawn115();
+      const placed = sp0.placed, spawnMs = sp0.spawnMs, okEnt = sp0.okEnt;
+      const s = ST.integ.snapshot();
+      const us = ST.unitLayer.stats(g);
+      const fxs = ST.fx.stats(g);
+      /* 10 秒戰鬥 + 計數一致性（用同步點配對，避免原版 rAF 與本頁 sync 的幀序差） */
+      ST.integ.startBattle();
+      const f0 = ST.frames;
+      const tB = performance.now();
+      let mism = 0, mismLive = 0;
+      for (let k = 0; k < 10; k++) {
+        await sleep(1000);
+        const sp = ST.syncPair || { units: 0, entities: 0 };
+        if (sp.units !== sp.entities) mism++;
+        if (ST.unitLayer.stats(g).entities !== g.units.list.length) mismLive++;
+      }
+      const sec = (performance.now() - tB) / 1000;
+      const fps = (ST.frames - f0) / sec;
+      const s2 = ST.integ.snapshot();
+      const n = 115;
+      const ok = placed === n && s.units === n && s.entities === n && us.missing === 0 && okEnt &&
+        fxs.errors.length === 0 && mism === 0;
+      return {
+        status: ok ? 'pass' : 'fail',
+        detail: '以原版 input.placeUnit 放置 ' + placed + '/' + n + ' 隻（' + spawnMs + ' ms、' + POOL.length +
+          ' 個模板）→ 原版 units ' + s.units + '、3D entities ' + s.entities + '、missing ' + us.missing +
+          '；10 s 戰鬥：' + fps.toFixed(1) + ' FPS、draw ' + ST.draw + '、tri ' + ST.tris +
+          '、同步點 entities≠原版清單 ' + mism + '/10 次（即時值差 ' + mismLive + '/10，屬幀序差）' +
+          '、FX errors ' + fxs.errors.length + '、結束時原版 units ' + s2.units
+      };
+    }
+  },
+  {
+    id: 'longRun', name: '長時間執行',
+    run: async function () {
+      const g = ST.game;
+      if (!g) return { status: 'fail', detail: '原版遊戲未就緒' };
+      /* 長時間執行自己備妥 115 隻：不足就先重擺，再把測試設定套在「開戰前」 */
+      let unitsAtStart = g.units.list.length;
+      if (unitsAtStart < 100) {
+        const sp0 = await spawn115();
+        unitsAtStart = g.units.list.length;
+        if (sp0.placed < 100) return { status: 'fail', detail: '115 隻重擺失敗（placed ' + sp0.placed + '）' };
+      }
+      setBenchMode(true);
+      unitsAtStart = g.units.list.length;
+      if (g.state !== 'battle') ST.integ.startBattle();
+      ST.samples = [];
+      const total = LONG_SECONDS;
+      const t0 = performance.now();
+      const f0 = ST.frames, e0 = ST.errors.length;
+      const m0 = { calls: ST.origPerf.updateCalls, ms: ST.origPerf.updateMs, rms: ST.origPerf.renderMs };
+      const takeSample = function (dtSec, unitsAtStart) {
+        const s = ST.integ.snapshot();
+        const us = ST.unitLayer.stats(g);
+        const fxs = ST.fx.stats(g);
+        const info = ST.renderer.info;
+        const sp = ST.syncPair || { units: s.units, entities: s.entities };
+        const fxMatch = fxs.original && fxs.layer &&
+          fxs.original.projectiles === fxs.layer.projectiles &&
+          fxs.original.dangerZones === fxs.layer.dangerZones &&
+          fxs.original.smokeZones === fxs.layer.smokeZones &&
+          fxs.original.traps === fxs.layer.traps &&
+          fxs.original.terrain === fxs.layer.terrain;
+        ST.samples.push({
+          t: +dtSec.toFixed(1),
+          units: sp.units, entities: sp.entities,
+          unitsLive: s.units, entitiesLive: us.entities, missing: us.missing, pending: us.pending,
+          fxMatch: !!fxMatch, fxErrors: fxs.errors.length,
+          errors: ST.errors.length, frames: ST.frames,
+          textures: info.memory.textures, geometries: info.memory.geometries,
+          battleTime: +s.battleTime.toFixed(1), alive: s.alive, hidden: D.hidden
+        });
+      };
+      /* 前景：真實時間取樣（有渲染）；背景：以原版 update 推進同樣的模擬時間（不渲染） */
+      const mode = D.hidden ? 'accelerated' : 'realtime';
+      if (mode === 'accelerated') {
+        ST.accelerating = true;
+        const dtF = 1 / 60;
+        let sim = 0, nextSample = 0, nextYield = 0;
+        try {
+          while (sim < total) {
+            try { g.update(dtF); } catch (e) { pushErr('orig update: ' + e); break; }
+            ST.unitLayer.sync(g, dtF);
+            ST.fx.sync(g, dtF);
+            ST.syncPair = { units: (g.units && g.units.list) ? g.units.list.length : 0, entities: ST.unitLayer.entities.size };
+            sim += dtF; ST.frames++; ST.frameNo++;
+            if (sim >= nextSample) { takeSample(sim); nextSample += 2; renderHud(); }
+            if (sim >= nextYield) { nextYield += 10; await sleep(0); }
+          }
+        } finally { ST.accelerating = false; }
+        ST.simSeconds = +sim.toFixed(1);
+      } else {
+        const endAt = t0 + total * 1000;
+        ST.longRun = { active: true, endAt: endAt, startAt: t0, seconds: total };
+        while (performance.now() < endAt) {
+          await sleep(2000);
+          takeSample((performance.now() - t0) / 1000);
+          renderHud();
+        }
+        ST.longRun.active = false;
+      }
+      const sec = (performance.now() - t0) / 1000;
+      const simSec = mode === 'accelerated' ? (ST.simSeconds || 0) : sec;
+      const fps = mode === 'accelerated' ? 0 : (ST.frames - f0) / sec;
+      const uCalls = ST.origPerf.updateCalls - m0.calls;
+      const uMs = ST.origPerf.updateMs - m0.ms;
+      const rMs = ST.origPerf.renderMs - m0.rms;
+      let bad = 0, fxBad = 0, maxMismatch = 0, texMin = 1e9, texMax = 0, geoMin = 1e9, geoMax = 0;
+      ST.samples.forEach((s) => {
+        if (s.units !== s.entities) { bad++; maxMismatch = Math.max(maxMismatch, Math.abs(s.units - s.entities)); }
+        if (!s.fxMatch) fxBad++;
+        texMin = Math.min(texMin, s.textures); texMax = Math.max(texMax, s.textures);
+        geoMin = Math.min(geoMin, s.geometries); geoMax = Math.max(geoMax, s.geometries);
+      });
+      const errDelta = ST.errors.length - e0;
+      const s = ST.integ.snapshot();
+      const okCore = simSec >= total * 0.95 && ST.samples.length >= Math.floor(total / 2) - 3 &&
+        bad === 0 && fxBad === 0 && errDelta === 0;
+      return {
+        status: okCore ? 'pass' : 'fail',
+        detail: (mode === 'accelerated'
+          ? '背景加速模式：以原版 game.update 推進 ' + simSec.toFixed(1) + ' s 模擬時間（未渲染，FPS 不適用），實際耗時 ' + sec.toFixed(1) + ' s'
+          : '前景即時模式：' + sec.toFixed(1) + ' s 實際時間、平均 ' + fps.toFixed(1) + ' FPS') +
+          '（取樣 ' + ST.samples.length + ' 次）：開始 ' + unitsAtStart + ' 隻、同步點 units/entities 不一致 ' +
+          bad + '/' + ST.samples.length + '（最大差 ' + maxMismatch + '）、FX 與原版不同步 ' + fxBad +
+          '、errors +' + errDelta + '、原版 update ' + (uCalls ? (uMs / uCalls).toFixed(2) : '?') +
+          ' ms/call、原版 2D render ' + (rMs / Math.max(1, uCalls)).toFixed(2) +
+          ' ms/幀、textures ' + (texMin === 1e9 ? '?' : texMin + '–' + texMax) + '、geometries ' + geoMin + '–' + geoMax +
+          '、結束時 units ' + s.units + '（存活 ' + s.alive + '）'
+      };
+    }
+  }
+];
+
+function initChecks() {
+  ST.checks = CHECKS.map((c) => ({ id: c.id, name: c.name, status: 'pending', detail: '' }));
+}
+async function runOne(id) {
+  const idx = CHECKS.findIndex((c) => c.id === id);
+  if (idx < 0) return null;
+  const k = ST.checks[idx];
+  ST.currentCheck = k.name; k.status = 'running'; k.detail = '';
+  renderHud(); renderChecks();
+  try {
+    const r = await CHECKS[idx].run();
+    k.status = r.status; k.detail = r.detail;
+  } catch (e) {
+    k.status = 'fail'; k.detail = '例外：' + String(e && e.message ? e.message : e);
+    pushErr(e);
+  }
+  ST.currentCheck = null;
+  renderHud(); renderChecks();
+  return k;
+}
+async function runAll() {
+  if (ST.running) return { ok: false, reason: 'busy' };
+  if (!ST.ready) return { ok: false, reason: 'not ready' };
+  ST.running = true;
+  initChecks();
+  renderChecks();
+  const t0 = performance.now();
+  for (let i = 0; i < CHECKS.length; i++) {
+    await runOne(CHECKS[i].id);
+    await sleep(150);
+  }
+  ST.running = false;
+  const c = countChecks();
+  ST.summary = { ms: Math.round(performance.now() - t0), pass: c.pass, fail: c.fail, partial: c.partial, pending: c.pending };
+  renderHud(); renderChecks();
+  return ST.summary;
+}
+
+/* ============================================================
+   雜湊（唯讀檔未變）
+   ============================================================ */
+async function sha256Of(url) {
+  const buf = await (await fetch(url, { cache: 'no-store' })).arrayBuffer();
+  const dig = await crypto.subtle.digest('SHA-256', buf);
+  const hex = Array.from(new Uint8Array(dig)).map((b) => b.toString(16).padStart(2, '0')).join('');
+  return { bytes: buf.byteLength, sha256: hex };
+}
+async function hashReadOnly() {
+  const out = {};
+  for (let i = 0; i < READONLY.length; i++) {
+    const f = READONLY[i];
+    try { out[f] = await sha256Of(f); }
+    catch (e) { out[f] = { error: String(e && e.message ? e.message : e) }; }
+  }
+  ST.hashes = out;
+  renderHud();
+  return out;
+}
+
+/* ============================================================
+   主程式
+   ============================================================ */
+async function main() {
+  const box = D.getElementById('cvbox');
+  const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+  const dpr = Math.min(W.devicePixelRatio || 1, 2);
+  renderer.setPixelRatio(dpr);
+  renderer.setSize(W.innerWidth, W.innerHeight, false);
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.12;
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFShadowMap;
+  box.appendChild(renderer.domElement);
+  ST.renderer = renderer; ST.dpr = dpr.toFixed(2);
+  ST.viewW = W.innerWidth; ST.viewH = W.innerHeight;
+
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x0a0f15);
+  scene.fog = new THREE.Fog(0x0a0f15, 420, 1100);
+  scene.add(new THREE.HemisphereLight(0xbcd8ff, 0x2a2618, 2.2));
+  const sun = new THREE.DirectionalLight(0xfff2df, 3.0);
+  sun.position.set(30, 90, 60);
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(512, 512);
+  sun.shadow.camera.left = -80; sun.shadow.camera.right = 80;
+  sun.shadow.camera.top = 80; sun.shadow.camera.bottom = -80;
+  sun.shadow.camera.near = 10; sun.shadow.camera.far = 420;
+  sun.shadow.camera.updateProjectionMatrix();
+  sun.shadow.bias = -0.0005; sun.shadow.normalBias = 0.02;
+  scene.add(sun); scene.add(sun.target);
+  ST.sun = sun;
+  const fill = new THREE.DirectionalLight(0xdce9ff, 1.3);
+  fill.position.set(-20, 24, 60); scene.add(fill);
+
+  const groundGeo = new THREE.PlaneGeometry(MAP_W * MS, MAP_H * MS, 1, 1);
+  groundGeo.rotateX(-Math.PI / 2);
+  const ground = new THREE.Mesh(groundGeo, new THREE.MeshStandardMaterial({ color: 0x1b2a20, roughness: 0.95, metalness: 0.02 }));
+  ground.position.y = -0.02; ground.receiveShadow = true; scene.add(ground);
+  ST.ground = ground;
+  scene.add(new THREE.GridHelper(MAP_W * MS, 42, 0x2a4a6a, 0x16283a));
+
+  const camera = new THREE.PerspectiveCamera(FOV, W.innerWidth / W.innerHeight, 0.1, 2400);
+  camera.position.set(0, 220, 300);
+  camera.lookAt(0, 0, 0);
+  scene.add(camera);
+  ST.scene = scene; ST.camera = camera;
+
+  /* 選取環（本頁裝飾，只讀原版 selectedUnit 的位置） */
+  const ringGeo = new THREE.RingGeometry(1.0, 1.35, 32);
+  ringGeo.rotateX(-Math.PI / 2);
+  const ringMat = new THREE.MeshBasicMaterial({ color: 0x7fc4ff, transparent: true, opacity: 0.85, side: THREE.DoubleSide, depthWrite: false });
+  const selRing = new THREE.Mesh(ringGeo, ringMat);
+  selRing.visible = false; scene.add(selRing);
+  ST.selRing = selRing;
+
+  D.getElementById('selTpl').onchange = function () {
+    const v = this.value || null;
+    if (v) { ST.integ.setTerrainTool(null); D.getElementById('selTer').value = ''; }
+    ST.integ.setTemplate(v);
+    if (v) ST.integ.setDeleteMode(false);
+    syncButtons();
+  };
+  D.getElementById('selTer').onchange = function () {
+    const v = this.value || null;
+    if (v) { ST.integ.setTemplate(null); D.getElementById('selTpl').value = ''; }
+    ST.integ.setTerrainTool(v);
+    if (v) ST.integ.setDeleteMode(false);
+    syncButtons();
+  };
+
+  try {
+    ST.loading = '讀取 rig 對照 manifest…'; renderHud();
+    ST.mapper = await RigMapper.load('./E4_3_rig_model_manifest.json');
+    const modelIds = (ST.mapper.modelList ? ST.mapper.modelList() : []).filter((m) => m && m.official !== false).map((m) => m.modelId);
+    ST.loading = '等待原版遊戲核心…'; renderHud();
+    const og = await waitOriginal();
+    ST.win = og.win; ST.game = og.game;
+    try { og.win.__APP__.switchMode('battle'); } catch (e) { pushErr('switchMode: ' + e); }
+    installOrigProfiles(og.game);
+    ST.e4zeroDisabled = disableE4Zero(og.win);
+    /* 原版相機以本頁視窗尺寸計算（原版 2D 畫布不顯示；相機狀態仍是原版物件） */
+    try { og.game.camera.resize(ST.viewW, ST.viewH); } catch (e) { pushErr('camera.resize: ' + e); }
+
+    /* 預載正式模型＋貼圖上限 */
+    const tLoad = performance.now();
+    for (let i = 0; i < modelIds.length; i++) {
+      const id = modelIds[i];
+      ST.loading = '預載模型 ' + (i + 1) + '/' + modelIds.length + '：' + id; renderHud();
+      await sleep(0);
+      try {
+        const rec = await ST.mapper.ensureModel(id);
+        const cap = capModelTextures(rec, { maxSize: TEXTURE_MAX, maxAnisotropy: TEXTURE_ANISO });
+        ST.caps.push(cap);
+        ST.modelLoads.push({ id: id, textures: cap.textures, beforePixels: cap.beforePixels, afterPixels: cap.afterPixels });
+      } catch (e) { pushErr('ensureModel ' + id + ': ' + e); }
+    }
+    ST.modelMs = Math.round(performance.now() - tLoad);
+
+    ST.unitLayer = new UnitPerfLayer({
+      scene: scene, mapper: ST.mapper,
+      rigTypeOf: function (u) { try { return og.win.__SKEL__.rigType(u); } catch (e) { return null; } },
+      camera: camera, highDist: 130, midDist: 240, cullDist: 380, midEvery: 2,
+      shadowCasters: 4, maxProxies: 220, useLod: true, useFrustum: true, useDistance: true
+    });
+    ST.fx = new FxLayer({
+      scene: scene, mapScale: MS, worldW: MAP_W, worldH: MAP_H,
+      heightAt: function () { return 0; }, pixelRatio: dpr, viewH: W.innerHeight, fov: FOV
+    });
+    ST.integ = new IntegrationLayer({
+      game: og.game, unitLayer: ST.unitLayer, fx: ST.fx, camera: camera,
+      mapScale: MS, worldW: MAP_W, worldH: MAP_H, fov: FOV, pitchDeg: PITCH
+    });
+
+    /* 起始狀態：清場、金錢回到原版預設 6000、鏡頭回中心 */
+    og.game.clearField();
+    await sleep(260);
+    try { ST.unitLayer.clear(); ST.fx.clear(); } catch (e) {}
+    ST.integ.setTeam(1); setMoneyBoth(6000);
+    cameraHome();
+    await waitFrames(2);
+
+    /* 單位模板下拉（原版 __TEMPLATES__ 的正式清單，取前 160 筆） */
+    const T = og.win.__TEMPLATES__ || {};
+    const sel = D.getElementById('selTpl');
+    Object.keys(T).slice(0, 160).forEach((k) => {
+      const o = D.createElement('option');
+      o.value = k; o.textContent = (T[k].name || k) + '（' + T[k].cost + '）';
+      sel.appendChild(o);
+    });
+
+    ST.lastNow = performance.now(); ST.lastFpsT = 0;
+    schedule();
+    initChecks();
+    renderChecks();
+
+    ST.loading = '';
+    ST.ready = true; ST.phase = 'ready';
+    ST.loadMs = Math.round(performance.now() - ST.startedAt);
+    ST.readyAt = new Date().toISOString();
+    renderHud();
+  } catch (e) {
+    pushErr(e); ST.loading = '錯誤：' + (e && e.message ? e.message : e); renderHud();
+  }
+
+  /* ---------- 相機跟隨原版 ---------- */
+  function followCamera() {
+    try { ST.integ.syncCamera(); } catch (e) { pushErr('syncCamera: ' + e); }
+  }
+
+  function onResize() {
+    ST.viewW = W.innerWidth; ST.viewH = W.innerHeight;
+    renderer.setSize(W.innerWidth, W.innerHeight, false);
+    camera.aspect = W.innerWidth / W.innerHeight;
+    camera.updateProjectionMatrix();
+    try { ST.game.camera.resize(ST.viewW, ST.viewH); } catch (e) {}
+    renderHud();
+  }
+  W.addEventListener('resize', onResize);
+
+  /* ---------- 觸控／滑鼠：點擊＝原版放置／選取／刪除；拖曳＝原版平移 ---------- */
+  const ray = new THREE.Raycaster();
+  const groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+  const hitPoint = new THREE.Vector3();
+  const pointers = new Map();
+  let drag = { active: false, moved: 0, x0: 0, y0: 0, lx: 0, ly: 0, pinch: 0 };
+
+  function localXY(ev) {
+    const r = renderer.domElement.getBoundingClientRect();
+    return { x: ev.clientX - r.left, y: ev.clientY - r.top, w: r.width, h: r.height };
+  }
+  renderer.domElement.addEventListener('pointerdown', function (ev) {
+    const p = localXY(ev);
+    pointers.set(ev.pointerId, p);
+    if (pointers.size === 1) {
+      drag.active = true; drag.moved = 0; drag.x0 = p.x; drag.y0 = p.y; drag.lx = p.x; drag.ly = p.y;
+    } else if (pointers.size === 2) {
+      const arr = Array.from(pointers.values());
+      drag.pinch = Math.hypot(arr[0].x - arr[1].x, arr[0].y - arr[1].y);
+    }
+    try { renderer.domElement.setPointerCapture(ev.pointerId); } catch (e) {}
+  }, { passive: true });
+  renderer.domElement.addEventListener('pointermove', function (ev) {
+    const p = localXY(ev);
+    if (!pointers.has(ev.pointerId)) return;
+    pointers.set(ev.pointerId, p);
+    if (pointers.size === 2) {
+      const arr = Array.from(pointers.values());
+      const d = Math.hypot(arr[0].x - arr[1].x, arr[0].y - arr[1].y);
+      if (drag.pinch > 0 && d > 0) {
+        const f = d / drag.pinch;
+        if (Math.abs(f - 1) > 0.02) { ST.integ.zoomOriginal(f); drag.pinch = d; }
+      }
+      drag.moved += 10;
+      return;
+    }
+    if (!drag.active) return;
+    const dx = p.x - drag.lx, dy = p.y - drag.ly;
+    drag.lx = p.x; drag.ly = p.y;
+    drag.moved += Math.abs(dx) + Math.abs(dy);
+    if (drag.moved > 12) {
+      const z = Math.max(0.12, num(ST.game.camera.zoom, 0.45));
+      ST.integ.panOriginal(-dx / z, -dy / z);
+    }
+  }, { passive: true });
+  function endPointer(ev) {
+    const p = localXY(ev);
+    pointers.delete(ev.pointerId);
+    if (pointers.size === 0) {
+      const wasTap = drag.active && drag.moved <= 12;
+      drag.active = false; drag.pinch = 0;
+      if (wasTap) {
+        const nx = (p.x / p.w) * 2 - 1;
+        const ny = -(p.y / p.h) * 2 + 1;
+        followCamera();
+        const r = ST.integ.tapAtScreen(nx, ny, ray, groundPlane, hitPoint);
+        if (r && r.ok && r.kind === 'select') { /* 已選取 */ }
+        syncButtons(); renderInfo();
+      }
+    }
+  }
+  renderer.domElement.addEventListener('pointerup', endPointer, { passive: true });
+  renderer.domElement.addEventListener('pointercancel', function (ev) { pointers.delete(ev.pointerId); drag.active = false; drag.pinch = 0; }, { passive: true });
+  renderer.domElement.addEventListener('wheel', function (ev) {
+    ev.preventDefault();
+    ST.integ.zoomOriginal(ev.deltaY < 0 ? 1.12 : 0.89);
+  }, { passive: false });
+
+  /* ---------- 按鈕 ---------- */
+  function syncButtons() {
+    const s = ST.integ ? ST.integ.snapshot() : null;
+    D.getElementById('bDel').classList.toggle('on', !!(s && s.deleteMode));
+    D.getElementById('bUndo').classList.toggle('on', !!(s && s.canUndo));
+    D.getElementById('bRedo').classList.toggle('on', !!(s && s.canRedo));
+    D.getElementById('bPause').classList.toggle('on', !!(s && s.state === 'paused'));
+    D.getElementById('bStart').classList.toggle('on', !!(s && s.state === 'battle'));
+    if (s) {
+      D.getElementById('selTpl').value = s.selectedTemplate || '';
+      D.getElementById('selTer').value = s.selectedTool || '';
+    }
+  }
+  D.getElementById('bDel').onclick = function () {
+    const s = ST.integ.snapshot();
+    ST.integ.setDeleteMode(!s.deleteMode);
+    if (s.deleteMode === false) { D.getElementById('selTpl').value = ''; D.getElementById('selTer').value = ''; }
+    syncButtons(); renderHud();
+  };
+  D.getElementById('bUndo').onclick = function () { ST.integ.undo(); syncButtons(); renderHud(); };
+  D.getElementById('bRedo').onclick = function () { ST.integ.redo(); syncButtons(); renderHud(); };
+  D.getElementById('bStart').onclick = function () { ST.integ.startBattle(); syncButtons(); renderHud(); };
+  D.getElementById('bPause').onclick = function () { ST.integ.pauseBattle(); syncButtons(); renderHud(); };
+  D.getElementById('bClear').onclick = async function () {
+    if (ST.running) return;
+    resetField(); cameraHome(); await settle(200); syncButtons(); renderHud();
+  };
+  D.getElementById('bCamHome').onclick = function () { cameraHome(); renderHud(); };
+  D.getElementById('bChk').onclick = function () {
+    const el = D.getElementById('checks');
+    el.style.display = el.style.display === 'block' ? 'none' : 'block';
+  };
+  D.getElementById('bRun').onclick = async function () {
+    if (ST.running) return;
+    D.getElementById('checks').style.display = 'block';
+    const r = await runAll();
+    renderChecks(); renderHud();
+    return r;
+  };
+  D.getElementById('b115').onclick = async function () {
+    if (ST.running) return;
+    const i = CHECKS.findIndex((c) => c.id === 'units115');
+    ST.checks[i].status = 'running'; renderChecks();
+    const k = await runOne('units115');
+    ST.checks[i].status = k.status; ST.checks[i].detail = k.detail;
+    renderChecks(); renderHud();
+  };
+  D.getElementById('bLong').onclick = async function () {
+    if (ST.running) return;
+    if (!ST.game || ST.game.units.list.length < 50) {
+      const i0 = CHECKS.findIndex((c) => c.id === 'units115');
+      ST.checks[i0].status = 'running'; renderChecks();
+      await runOne('units115');
+      renderChecks();
+    }
+    const k = await runOne('longRun');
+    renderChecks(); renderHud();
+  };
+
+  /* ---------- 每幀 ---------- */
+  function schedule() {
+    if (ST.loopTimer) { clearTimeout(ST.loopTimer); ST.loopTimer = 0; }
+    if (D.hidden) ST.loopTimer = setTimeout(function () { ST.loopTimer = 0; frame(performance.now()); }, 66);
+    else W.requestAnimationFrame(frame);
+  }
+  D.addEventListener('visibilitychange', function () {
+    ST.lastNow = performance.now();
+    schedule();
+    renderHud();
+  });
+  function frame(now) {
+    if (ST.accelerating) { schedule(); return; }
+    const dtMs = Math.max(0, now - ST.lastNow);
+    ST.lastNow = now;
+    const dt = Math.min(0.05, dtMs / 1000);
+    try {
+      const g = ST.game;
+      if (g && ST.unitLayer && ST.fx) {
+        /* 長時間執行的測試設定：只補測試單位 hp（不寫入圖層資料） */
+        try {
+          const list = g.units.list || [];
+          for (let i = 0; i < list.length; i++) {
+            const u = list[i];
+            if (u && u.__e46aBench && u.alive !== false && u.hp < u.maxHp) u.hp = u.maxHp;
+          }
+        } catch (e) {}
+        const p1 = ST.unitLayer.sync(g, dt);
+        if (p1 && p1.then) p1.catch(pushErr);
+        ST.fx.sync(g, dt);
+        /* 同步點配對：同一幀的原版清單長度與圖層 entity 數（給一致性驗證用） */
+        ST.syncPair = { units: (g.units && g.units.list) ? g.units.list.length : 0, entities: ST.unitLayer.entities.size };
+      }
+      followCamera();
+      /* 選取環跟著原版 selectedUnit */
+      const sel = g && g.selectedUnit ? g.selectedUnit : null;
+      if (sel && ST.selRing) {
+        const p = ST.integ.to3d(sel.x, sel.y);
+        ST.selRing.position.set(p.x, 0.05, p.z);
+        ST.selRing.visible = true;
+        ST.selRing.rotation.y += dt * 0.6;
+      } else if (ST.selRing) ST.selRing.visible = false;
+      /* 前景才渲染；App 在背景時（static 模式）跳過 render，避免 WebGL 阻塞整個幀 */
+      if (!D.hidden) {
+        renderer.render(scene, camera);
+        ST.draw = renderer.info.render.calls;
+        ST.tris = renderer.info.render.triangles;
+      }
+      ST.frames++; ST.frameNo++;
+    } catch (e) { pushErr(e); }
+    ST.fpsFrames++;
+    if (ST.lastFpsT === 0) ST.lastFpsT = now;
+    const el = now - ST.lastFpsT;
+    if (el >= 500) {
+      ST.fps = ST.fpsFrames * 1000 / el;
+      ST.fpsFrames = 0; ST.lastFpsT = now;
+    }
+    if (now - ST.lastHud > 500) {
+      ST.lastHud = now;
+      renderHud(); renderInfo();
+      if (ST.ready) syncButtons();
+    }
+    schedule();
+  }
+
+  W.__E46A__ = {
+    state: ST,
+    get game() { return ST.game; }, get integ() { return ST.integ; },
+    get unitLayer() { return ST.unitLayer; }, get fx() { return ST.fx; },
+    get renderer() { return ST.renderer; }, get camera() { return ST.camera; }, get scene() { return ST.scene; },
+    runAll: runAll, runOne: runOne, resetField: resetField, place: place, cameraHome: cameraHome,
+    hashReadOnly: hashReadOnly, gameLogCounts: gameLogCounts, unitsSum: unitsSum,
+    counts: function () { return countChecks(); },
+    checks: function () { return ST.checks.slice(); },
+    samples: function () { return ST.samples.slice(); },
+    snapshot: function () { return ST.integ ? ST.integ.snapshot() : null; },
+    tapWorld: function (x, y) { return ST.integ.tapWorld(x, y); },
+    resetErrors: function () { ST.errors.length = 0; renderHud(); }
+  };
+}
+main().catch(function (e) { try { W.__E46A_ERR__ = String(e); } catch (x) {} pushErr(e); });
+</script>
+</body>
+</html>

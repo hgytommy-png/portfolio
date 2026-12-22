@@ -1,0 +1,1408 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<title>E4-6b 真機 30 分鐘穩定性驗證</title>
+<!--
+  E4-6b：iPhone 真機 Safari 前景 30 分鐘穩定性驗證 harness（新檔；不改任何既有檔）
+  - 以全螢幕 iframe 載入唯讀用的 E4_6a_整合驗證.html（原版核心＋E4 3D 圖層）
+  - 開始後：等待 E4-6a 就緒 → 呼叫其公開 API runOne('longRun') 擺 115 隻單位並開戰 → 前景量測
+  - 量測：前景秒數（document.hidden 時暫停）、FPS／frame time 百分位、1% low、draw／tri、errors、
+           中斷紀錄、WebGL 資源數、記憶體 API（performance.memory／measureUserAgentSpecificMemory 若可用）
+  - 每 15 秒存 localStorage（可續跑）；停止後可匯出／複製 JSON；可計算唯讀檔 SHA-256
+  - 用法：在 iPhone 的 Safari 開啟本頁（預覽網址）→ 下拉選「iPhone Safari（真機）」→ 按「開始 30 分鐘」
+           → 保持 Safari 在前景 30 分鐘 → 自動停止（或按「停止」）→ 面板開啟 → 按「SHA-256」（可選）
+           → 按「複製摘要」貼回對話（或「複製 JSON」／「下載 .json」）
+  - 預檢參數：?auto=1&seconds=90&nosave=1（自動開始、目標 90 秒、不寫 localStorage）
+-->
+<style>
+  html, body { margin: 0; width: 100%; height: 100%; background: #05080d; color: #cfe2ff;
+    font: 10px/1.35 -apple-system, BlinkMacSystemFont, "PingFang TC", sans-serif; overflow: hidden;
+    -webkit-text-size-adjust: 100%; }
+  #stage { position: fixed; inset: 0; width: 100%; height: 100%; border: 0; z-index: 0; background: #05080d; }
+  #hud { position: fixed; left: 0; right: 0; top: 0; z-index: 2;
+    padding: calc(5px + env(safe-area-inset-top)) 7px 5px;
+    background: rgba(6, 10, 16, .84); border-bottom: 1px solid rgba(90, 140, 220, .45);
+    white-space: pre-wrap; word-break: break-word; font-size: 10px; line-height: 1.4; }
+  #hud b { color: #7fc4ff; } #hud .ok { color: #7fe0a0; } #hud .bad { color: #ff9090; } #hud .warn { color: #ffd27f; }
+  #bar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 3; display: flex; flex-wrap: wrap; gap: 4px;
+    align-items: center; padding: 5px 6px calc(5px + env(safe-area-inset-bottom));
+    background: rgba(6, 10, 16, .9); border-top: 1px solid rgba(90, 140, 220, .45); }
+  button, select { font: 10.5px -apple-system, BlinkMacSystemFont, "PingFang TC", sans-serif; padding: 6px 7px;
+    border-radius: 6px; border: 1px solid rgba(90, 140, 220, .55); background: #18222f; color: #cfe2ff; }
+  button:active { background: #24384f; }
+  button:disabled { opacity: .45; }
+  #bStart { background: #1b3a2a; border-color: rgba(110, 210, 150, .65); }
+  #bStop { background: #3a1b1b; border-color: rgba(230, 120, 120, .65); }
+  #bReport { background: #1b2f4a; border-color: rgba(110, 170, 230, .65); }
+  #envLabel { max-width: 136px; font-size: 10px; }
+  #panel { position: fixed; inset: 0; z-index: 6; display: none; flex-direction: column; gap: 5px;
+    padding: calc(5px + env(safe-area-inset-top)) 6px calc(5px + env(safe-area-inset-bottom)); background: #060a10; }
+  #panelBar { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+  #out { flex: 1 1 auto; width: 100%; box-sizing: border-box; resize: none; border-radius: 6px;
+    border: 1px solid rgba(90, 140, 220, .5); background: #0a1018; color: #cfe2ff;
+    font: 9.5px/1.35 ui-monospace, Menlo, monospace; padding: 6px; }
+  #msg { font-size: 10px; color: #ffd27f; }
+</style>
+</head>
+<body>
+<iframe id="stage" src="./E4_6a_整合驗證.html" title="E4-6a 整合驗證（原版遊戲核心＋E4 3D 圖層）"></iframe>
+<div id="hud"><div id="hudMain">E4-6b 真機 30 分鐘穩定性驗證：啟動中…</div></div>
+<div id="bar">
+  <button id="bStart">開始 30 分鐘</button>
+  <button id="bStop" disabled>停止</button>
+  <button id="bReport" disabled>報告 JSON</button>
+  <button id="bHash">檢查 SHA-256</button>
+  <button id="bResume" style="display:none">續跑</button>
+  <select id="envLabel" title="請選實際開啟此頁的環境">
+    <option value="auto">環境：自動判斷</option>
+    <option value="iPhone Safari（真機）">iPhone Safari（真機）</option>
+    <option value="FreeMilk 內建瀏覽器（WebKit）">FreeMilk 內建瀏覽器</option>
+    <option value="iOS 模擬器">iOS 模擬器</option>
+    <option value="其他／桌機">其他／桌機</option>
+  </select>
+</div>
+<div id="panel">
+  <div id="panelBar">
+    <button id="bSummary">複製摘要</button>
+    <button id="bCopy">複製 JSON</button>
+    <button id="bDownload">下載 .json</button>
+    <button id="bHash2">SHA-256</button>
+    <button id="bRefresh">重新產生</button>
+    <button id="bClose">關閉</button>
+    <span id="msg"></span>
+  </div>
+  <textarea id="out" readonly spellcheck="false"></textarea>
+</div>
+<script>
+(function () {
+  'use strict';
+
+  var W = window, D = document;
+  var iframe = D.getElementById('stage');
+  function $(id) { return D.getElementById(id); }
+
+  function readParams() {
+    var o = {};
+    try {
+      var q = String(W.location.search || '').replace(/^\?/, '').split('&');
+      for (var i = 0; i < q.length; i++) {
+        if (!q[i]) continue;
+        var kv = q[i].split('=');
+        var k = decodeURIComponent(kv[0] || '');
+        if (!k) continue;
+        o[k] = kv.length > 1 ? decodeURIComponent(kv.slice(1).join('=')) : '1';
+      }
+    } catch (e) {}
+    return o;
+  }
+  var PARAMS = readParams();
+  var DEFAULT_TARGET = 1800;
+  var SAVE_KEY = 'e46b_run_v1';
+  var LAST_KEY = 'e46b_last_report_v1';
+  var NO_SAVE = (PARAMS.nosave === '1' || PARAMS.nosave === 'true');
+  var HASH_FILES = [
+    '../E3_3D引擎.js', '../E3_3D整合版.html', '../E3_libs/three.module.min.js', '../E3_models/RobotExpressive.glb',
+    'E4_3D引擎.js', 'E4_3D整合版.html', 'E4_AssetPipeline.js', 'E4_assets/manifest.json',
+    'E4_2_環境場景.js', 'E4_2_寫實環境展示.html', 'E4_3_rig_model_manifest.json', 'E4_3_RigMapper.js',
+    'E4_3_Rig模型驗證.html', '../3D戰爭測試.html', '../../standA.html', '../../index.html',
+    'E4_6a_整合層.js', 'E4_6a_整合驗證.html', 'E4_6b_真機30分鐘驗證.html'
+  ];
+
+  function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+  function num(v, d) { var n = Number(v); return isFinite(n) ? n : (d === undefined ? 0 : d); }
+  function clampInt(v, a, b) { v = Math.round(num(v, a)); return v < a ? a : (v > b ? b : v); }
+  function pad2(n) { return (n < 10 ? '0' : '') + n; }
+  function fmtClock(sec) {
+    sec = Math.max(0, Math.round(num(sec, 0)));
+    var h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), s = sec % 60;
+    return (h ? h + ':' : '') + pad2(m) + ':' + pad2(s);
+  }
+  function esc(s) {
+    return String(s === undefined || s === null ? '' : s)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  }
+  function errText(e) { return String(e && e.stack ? e.stack : (e && e.message ? e.message : e)).slice(0, 600); }
+  function iso(d) { try { return (d || new Date()).toISOString(); } catch (e) { return null; } }
+
+  /* ---------- 狀態 ---------- */
+  var H = {
+    phase: 'idle',            // idle | loading | setup | measuring | done | failed
+    loading: '啟動中…', failMsg: '',
+    targetSec: DEFAULT_TARGET,
+    envInfo: null, envSelected: 'auto', envLabel: '',
+    run: null, api: null,
+    longRunDone: false, longRunResult: null,
+    harnessErrors: [], childErrors: [],
+    lastHash: null, hashBusy: false,
+    lastReport: null, lastReportText: '',
+    savedInfo: null,
+    memorySamples: [], lastUasmAt: 0,
+    uasmProbe: { checked: false, available: false, reason: '尚未檢查' },
+    wakeLock: null, wakeState: '未要求',
+    attachedWin: null, pageLoads: 0,
+    lastNow: 0, lastHud: 0, lastHudHtml: '', lastSaveAt: 0, lastSaveFg: 0,
+    live: null
+  };
+
+  function pushHarnessError(s) {
+    var t = String(s || '').slice(0, 700);
+    var e = { iso: iso(), msg: t };
+    if (H.run && H.phase === 'measuring') e.t = +(H.run.fgMs / 1000).toFixed(1);
+    H.harnessErrors.push(e);
+    if (H.harnessErrors.length > 200) H.harnessErrors.shift();
+    try { console.warn('[E4-6b] ' + t); } catch (x) {}
+  }
+  function pushChildError(s) {
+    var t = String(s || '').slice(0, 700);
+    var e = { iso: iso(), msg: t };
+    if (H.run && H.phase === 'measuring') e.t = +(H.run.fgMs / 1000).toFixed(1);
+    H.childErrors.push(e);
+    if (H.childErrors.length > 150) H.childErrors.shift();
+    try { console.warn('[E4-6b child] ' + t); } catch (x) {}
+  }
+
+  /* ---------- 環境資訊 ---------- */
+  function guessEnv() {
+    var ua = String((W.navigator && W.navigator.userAgent) || '');
+    var iPadOS = /Macintosh/.test(ua) && (W.navigator && W.navigator.maxTouchPoints > 1);
+    var iOS = /iPhone|iPad|iPod/.test(ua) || iPadOS;
+    if (!iOS) return '非 iOS（桌機或其他）';
+    if (/CriOS|FxiOS|EdgiOS|OPiOS|GSA\//.test(ua)) return '其他 iOS 瀏覽器';
+    if (typeof W.navigator.standalone === 'boolean') return 'iOS Safari 或 WKWebView（無法只憑 UA 區分）';
+    return 'iOS WebKit（未知）';
+  }
+  function glProbe() {
+    var out = { available: false };
+    try {
+      var c = D.createElement('canvas');
+      var gl = c.getContext('webgl2') || c.getContext('webgl');
+      if (!gl) { out.reason = '沒有 WebGL context'; return out; }
+      var dbg = gl.getExtension('WEBGL_debug_renderer_info');
+      out.available = true;
+      out.version = gl.getParameter(gl.VERSION);
+      out.vendor = dbg ? gl.getParameter(dbg.UNMASKED_VENDOR_WEBGL) : gl.getParameter(gl.VENDOR);
+      out.renderer = dbg ? gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER);
+      out.shadingLanguageVersion = gl.getParameter(gl.SHADING_LANGUAGE_VERSION);
+      out.maxTextureSize = gl.getParameter(gl.MAX_TEXTURE_SIZE);
+      out.maxTextureUnits = gl.getParameter(gl.MAX_TEXTURE_IMAGE_UNITS);
+      out.timerQuery = !!(gl.getExtension('EXT_disjoint_timer_query_webgl2') || gl.getExtension('EXT_disjoint_timer_query'));
+      out.lost = gl.isContextLost ? gl.isContextLost() : null;
+      var lose = gl.getExtension('WEBGL_lose_context');
+      if (lose) lose.loseContext();
+    } catch (e) { out.reason = String(e); }
+    return out;
+  }
+  function collectEnv() {
+    var nav = W.navigator || {};
+    var mm = W.matchMedia ? function (q) { try { return W.matchMedia(q).matches; } catch (e) { return null; } } : null;
+    var tz = null;
+    try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone || null; } catch (e) {}
+    return {
+      userAgent: String(nav.userAgent || ''),
+      appVersion: String(nav.appVersion || ''),
+      platform: String(nav.platform || ''),
+      vendor: String(nav.vendor || ''),
+      maxTouchPoints: num(nav.maxTouchPoints, 0),
+      language: String(nav.language || ''),
+      hardwareConcurrency: nav.hardwareConcurrency === undefined ? null : nav.hardwareConcurrency,
+      deviceMemory: nav.deviceMemory === undefined ? null : nav.deviceMemory,
+      standalone: typeof nav.standalone === 'boolean' ? nav.standalone : null,
+      displayModeStandalone: mm ? mm('(display-mode: standalone)') : null,
+      dpr: num(W.devicePixelRatio, 1),
+      viewport: { w: W.innerWidth, h: W.innerHeight },
+      screen: { w: (W.screen && W.screen.width) || null, h: (W.screen && W.screen.height) || null },
+      colorSchemeDark: mm ? mm('(prefers-color-scheme: dark)') : null,
+      reducedMotion: mm ? mm('(prefers-reduced-motion: reduce)') : null,
+      timezone: tz,
+      timezoneOffsetMin: new Date().getTimezoneOffset(),
+      crossOriginIsolated: typeof W.crossOriginIsolated === 'boolean' ? W.crossOriginIsolated : null,
+      secureContext: typeof W.isSecureContext === 'boolean' ? W.isSecureContext : null,
+      pageProtocol: W.location.protocol,
+      pageHost: W.location.host,
+      pagePath: W.location.pathname,
+      guess: guessEnv(),
+      webgl: glProbe(),
+      memoryApis: {
+        performanceMemory: !!(W.performance && W.performance.memory),
+        measureUserAgentSpecificMemory: !!(W.performance && typeof W.performance.measureUserAgentSpecificMemory === 'function'),
+        crossOriginIsolated: typeof W.crossOriginIsolated === 'boolean' ? W.crossOriginIsolated : null
+      }
+    };
+  }
+  function probeUasm() {
+    return new Promise(function (res) {
+      var out = { checked: true, available: false, reason: '' };
+      try {
+        if (typeof performance.measureUserAgentSpecificMemory !== 'function') { out.reason = 'API 不存在'; return res(out); }
+        if (!W.crossOriginIsolated) { out.reason = 'crossOriginIsolated=false'; return res(out); }
+        performance.measureUserAgentSpecificMemory().then(function (r) {
+          out.available = true;
+          out.bytesMB = r && r.bytes ? +(r.bytes / 1048576).toFixed(2) : null;
+          out.breakdown = r && r.breakdown ? r.breakdown.length : null;
+          res(out);
+        }).catch(function (e) { out.reason = String(e && e.message ? e.message : e); res(out); });
+      } catch (e) { out.reason = String(e); res(out); }
+    });
+  }
+  function perfMemory() {
+    try {
+      var m = performance.memory;
+      if (!m) return null;
+      return {
+        usedMB: +(m.usedJSHeapSize / 1048576).toFixed(2),
+        totalMB: +(m.totalJSHeapSize / 1048576).toFixed(2),
+        limitMB: +(m.jsHeapSizeLimit / 1048576).toFixed(2)
+      };
+    } catch (e) { return null; }
+  }
+  function maybeUasm() {
+    if (!H.uasmProbe.available) return;
+    var now = performance.now();
+    if (now - H.lastUasmAt < 30000) return;
+    H.lastUasmAt = now;
+    try {
+      performance.measureUserAgentSpecificMemory().then(function (r) {
+        if (!r) return;
+        var t = (H.run && H.phase === 'measuring') ? +(H.run.fgMs / 1000).toFixed(1) : null;
+        H.memorySamples.push({ t: t, bytesMB: +(r.bytes / 1048576).toFixed(2), breakdown: (r.breakdown || []).length });
+        if (H.memorySamples.length > 200) H.memorySamples.shift();
+      }).catch(function (e) { H.uasmProbe.lastError = String(e && e.message ? e.message : e); });
+    } catch (e) { H.uasmProbe.lastError = String(e); }
+  }
+
+  /* ---------- E4-6a iframe API ---------- */
+  function attachChild() {
+    var w = null;
+    try { w = iframe.contentWindow; } catch (e) { return; }
+    if (!w) return;
+    try {
+      if (!w.document) return;
+      if (w.document.__e46bAttached) return;
+      w.document.__e46bAttached = true;
+    } catch (e) { return; }
+    try {
+      w.addEventListener('error', function (ev) {
+        var m = (ev && ev.message) ? ev.message : 'error';
+        var s = (ev && ev.filename ? ev.filename + ':' + ev.lineno + ' ' : '') + m;
+        pushChildError('error: ' + s);
+      });
+      w.addEventListener('unhandledrejection', function (ev) {
+        var r = ev ? ev.reason : null;
+        pushChildError('rejection: ' + (r && r.stack ? r.stack : String(r)));
+      });
+    } catch (e) { pushHarnessError('attachChild: ' + e); }
+  }
+  function getApi() {
+    try {
+      var w = iframe.contentWindow;
+      if (!w) return null;
+      return w.__E46A__ ? w.__E46A__ : null;
+    } catch (e) { return null; }
+  }
+  function waitApiReady(limitMs) {
+    return new Promise(function (res) {
+      var t0 = performance.now();
+      var tick = function () {
+        attachChild();
+        var api = getApi();
+        var st = null;
+        try { st = api ? api.state : null; } catch (e) {}
+        if (api && st && st.ready === true) return res(api);
+        if (performance.now() - t0 > limitMs) return res(null);
+        setTimeout(tick, 200);
+      };
+      tick();
+    });
+  }
+  function scenarioCond(api) {
+    try {
+      var st = api.state;
+      var g = st.game;
+      if (!g || !g.units || !g.units.list) return false;
+      var n = g.units.list.length;
+      var lr = st.longRun;
+      return g.state === 'battle' && n >= 100 && !!(lr && lr.active);
+    } catch (e) { return false; }
+  }
+  function waitScenario(api, limitMs, R) {
+    return new Promise(function (res) {
+      var t0 = performance.now();
+      var tick = function () {
+        if (!H.run || H.run !== R) return res({ ok: false, reason: '已停止' });
+        if (H.longRunDone && H.longRunResult && H.longRunResult.status && H.longRunResult.status !== 'pass') {
+          if (!scenarioCond(api)) {
+            return res({ ok: false, reason: 'longRun 檢查未通過（' + H.longRunResult.status + '：' +
+              String(H.longRunResult.detail || '').slice(0, 220) + '）' });
+          }
+        }
+        if (scenarioCond(api)) {
+          var s = safeSnapshot(api);
+          if (s && s.entities >= 100) return res({ ok: true });
+        }
+        if (performance.now() - t0 > limitMs) {
+          var g = null, lrA = false;
+          try { g = api.state.game; lrA = !!(api.state.longRun && api.state.longRun.active); } catch (e) {}
+          var n = g && g.units ? g.units.list.length : -1;
+          return res({ ok: false, reason: '等待 115 隻單位戰鬥情境逾時（units ' + n + '、longRunActive ' + lrA + '）' });
+        }
+        setTimeout(tick, 200);
+      };
+      tick();
+    });
+  }
+
+  /* ---------- 讀取原版／圖層狀態（只讀） ---------- */
+  function safeSnapshot(api) {
+    try {
+      if (!api) return null;
+      var s = api.snapshot();
+      return {
+        units: num(s.units, 0), alive: num(s.alive, 0), entities: num(s.entities, 0),
+        pending: num(s.pending, 0), missing: num(s.missing, 0),
+        state: s.state || null, battleTime: num(s.battleTime, 0),
+        terrain: num(s.terrain, 0), projectiles: num(s.projectiles, 0),
+        dangerZones: num(s.dangerZones, 0), smokeZones: num(s.smokeZones, 0), traps: num(s.traps, 0),
+        fxErrors: num(s.fxErrors, 0), fxOriginal: s.fxOriginal || null, fxLayer: s.fxLayer || null,
+        camera: s.camera || null
+      };
+    } catch (e) { return null; }
+  }
+  function rendererMem(api) {
+    var out = { textures: null, geometries: null, programs: null, calls: null, triangles: null };
+    try {
+      if (!api) return out;
+      var r = api.state.renderer;
+      if (r && r.info) {
+        out.textures = r.info.memory.textures;
+        out.geometries = r.info.memory.geometries;
+        out.programs = r.info.programs ? r.info.programs.length : null;
+        out.calls = r.info.render ? r.info.render.calls : null;
+        out.triangles = r.info.render ? r.info.render.triangles : null;
+      }
+    } catch (e) {}
+    return out;
+  }
+  function quickLive(api) {
+    var out = { units: null, alive: null, entities: null, missing: null, textures: null, geometries: null,
+      calls: null, triangles: null, errors: null };
+    try {
+      if (!api) return out;
+      var st = api.state, g = st.game;
+      if (g && g.units && g.units.list) {
+        out.units = g.units.list.length;
+        var a = 0;
+        for (var i = 0; i < g.units.list.length; i++) {
+          var u = g.units.list[i];
+          if (u && u.alive !== false) a++;
+        }
+        out.alive = a;
+      }
+      if (st.unitLayer) {
+        if (st.unitLayer.entities) out.entities = st.unitLayer.entities.size;
+        if (st.unitLayer.missing) out.missing = st.unitLayer.missing.size;
+      }
+      if (st.renderer && st.renderer.info) {
+        out.textures = st.renderer.info.memory.textures;
+        out.geometries = st.renderer.info.memory.geometries;
+        out.calls = st.renderer.info.render.calls;
+        out.triangles = st.renderer.info.render.triangles;
+      }
+      out.errors = (st.errors || []).length;
+    } catch (e) {}
+    return out;
+  }
+  function syncInnerErrors() {
+    var R = H.run, api = H.api || getApi();
+    if (!R || !api) return;
+    try {
+      var list = api.state.errors || [];
+      if (list.length > R.innerSeen) {
+        var from = R.innerSeen;
+        for (var i = from; i < list.length && i < from + 50; i++) {
+          R.errors.inner.push({ t: +(R.fgMs / 1000).toFixed(1), msg: String(list[i]).slice(0, 700) });
+        }
+        if (R.errors.inner.length > 300) R.errors.inner.splice(0, R.errors.inner.length - 300);
+        R.innerSeen = list.length;
+      } else if (list.length < R.innerSeen) {
+        R.innerSeen = list.length;
+      }
+    } catch (e) {}
+  }
+
+  /* ---------- 量測 ---------- */
+  function summarize(dts, fgMs, segStartFgMs) {
+    var n = dts ? dts.length : 0;
+    var sum = 0, max = 0, over50 = 0, over100 = 0, over200 = 0;
+    if (dts) {
+      for (var i = 0; i < n; i++) {
+        var d = dts[i]; sum += d;
+        if (d > max) max = d;
+        if (d > 50) over50++;
+        if (d > 100) over100++;
+        if (d > 200) over200++;
+      }
+    }
+    var sorted = dts ? dts.slice().sort(function (a, b) { return a - b; }) : [];
+    var pct = function (q) {
+      if (!n) return null;
+      var idx = Math.min(n - 1, Math.max(0, Math.floor(n * q)));
+      return +sorted[idx].toFixed(1);
+    };
+    var p50 = pct(0.5), p95 = pct(0.95), p99 = pct(0.99);
+    return {
+      foregroundSec: +((fgMs - segStartFgMs) / 1000).toFixed(1),
+      frames: n,
+      sumMs: +sum.toFixed(1),
+      avgFps: sum > 0 ? +(n / (sum / 1000)).toFixed(2) : null,
+      p50Ms: p50, p95Ms: p95, p99Ms: p99,
+      maxMs: +max.toFixed(1),
+      low1Fps: p99 ? +(1000 / p99).toFixed(2) : null,
+      over50: over50, over100: over100, over200: over200
+    };
+  }
+  function segmentFromAggregate(agg, note) {
+    var frames = num(agg.frames, 0), sumMs = num(agg.sumMs, 0);
+    return {
+      partial: true, foregroundSec: +(num(agg.fgMs, 0) / 1000).toFixed(1), frames: frames, sumMs: +sumMs.toFixed(1),
+      avgFps: sumMs > 0 ? +(frames / (sumMs / 1000)).toFixed(2) : null,
+      p50Ms: null, p95Ms: null, p99Ms: null, maxMs: null, low1Fps: null,
+      over50: num(agg.over50, 0), over100: num(agg.over100, 0), over200: num(agg.over200, 0),
+      note: note || ''
+    };
+  }
+  function newBucket(startFgMs) {
+    return { tStart: startFgMs, frames: 0, dts: [], sum: 0, max: 0, over50: 0 };
+  }
+  function finalizeBucket(api, force) {
+    var R = H.run;
+    if (!R || !R.bucket) return;
+    var b = R.bucket;
+    var span = R.fgMs - b.tStart;
+    if (!force && span < 10000) return;
+    if (b.frames > 0 && span > 0) {
+      var sorted = b.dts.slice().sort(function (x, y) { return x - y; });
+      var n = sorted.length;
+      var p95 = n ? sorted[Math.min(n - 1, Math.floor(n * 0.95))] : 0;
+      var a = api || getApi();
+      var s = safeSnapshot(a);
+      var rm = rendererMem(a);
+      var innerFps = null, innerErrors = null, innerFrames = null;
+      try {
+        var st = a ? a.state : null;
+        if (st) {
+          innerFps = num(st.fps, 0);
+          innerErrors = (st.errors || []).length;
+          innerFrames = num(st.frames, 0);
+        }
+      } catch (e) {}
+      var pm = perfMemory();
+      R.buckets.push({
+        t: +(b.tStart / 1000).toFixed(1),
+        sec: +(span / 1000).toFixed(1),
+        frames: b.frames,
+        avgFps: +(b.frames / (span / 1000)).toFixed(2),
+        p95Ms: +p95.toFixed(1),
+        maxMs: +b.max.toFixed(1),
+        over50: b.over50,
+        units: s ? s.units : null,
+        alive: s ? s.alive : null,
+        entities: s ? s.entities : null,
+        missing: s ? s.missing : null,
+        pending: s ? s.pending : null,
+        textures: rm.textures, geometries: rm.geometries, programs: rm.programs,
+        drawCalls: rm.calls, triangles: rm.triangles,
+        innerFps: innerFps === null ? null : +innerFps.toFixed(2),
+        innerFrames: innerFrames, innerErrors: innerErrors,
+        heapUsedMB: pm ? pm.usedMB : null
+      });
+      if (R.buckets.length > 400) R.buckets.shift();
+    }
+    R.bucket = force ? null : newBucket(R.fgMs);
+  }
+
+  function newRun(targetSec) {
+    return {
+      runId: 'e46b-' + Date.now().toString(36),
+      targetSec: targetSec,
+      pageStartPerf: performance.now(),
+      pageReadyMs: null,
+      measureStartISO: null, endedAtISO: null,
+      wallStartPerf: 0, lastNow: 0, wallSec: null,
+      fgMs: 0, segStartFgMs: 0,
+      frames: 0, sumMs: 0, allDts: [],
+      over50: 0, over100: 0, over200: 0,
+      bucket: null, buckets: [], gaps: [],
+      interruptions: [], hiddenMs: 0, hiddenAt: 0,
+      errors: { load: [], inner: [] },
+      innerSeen: 0, load: null,
+      measureStartSnapshot: null, longRunCheck: null,
+      segmentSummary: null, priorSegments: [],
+      hashes: null, end: null, endPaused: false,
+      complete: false, stopReason: '', resumed: false, resumeOf: null,
+      labelSelected: H.envSelected, labelResolved: H.envLabel, env: H.envInfo
+    };
+  }
+  function failRun(msg) {
+    if (H.phase !== 'loading' && H.phase !== 'setup' && H.phase !== 'measuring') return;
+    H.phase = 'failed';
+    H.failMsg = String(msg || '');
+    releaseWakeLock();
+    pushHarnessError('run failed: ' + msg);
+    if (H.run) {
+      H.run.stopReason = 'failed: ' + msg;
+      H.run.endedAtISO = iso();
+    }
+    renderHud(); setButtons();
+  }
+
+  async function startRun(opts) {
+    opts = opts || {};
+    if (H.phase === 'loading' || H.phase === 'setup' || H.phase === 'measuring') return false;
+    syncEnvLabel();
+    var target = clampInt(num(opts.targetSec, H.targetSec), 1, 14400);
+    var R = newRun(target);
+    H.run = R;
+    H.api = null;
+    H.longRunDone = false; H.longRunResult = null;
+    H.memorySamples = []; H.lastUasmAt = 0;
+    H.lastReport = null; H.lastReportText = '';
+    H.phase = 'loading';
+    H.loading = '等待 E4-6a 整合頁就緒（iframe 載入 9 個模型）…';
+    hideReport();
+    requestWakeLock();
+    renderHud(); setButtons();
+
+    var saved = opts.resume || null;
+    if (saved) {
+      R.resumed = true; R.resumeOf = saved.runId || null;
+      R.fgMs = num(saved.fgMs, 0);
+      R.segStartFgMs = R.fgMs;
+      R.buckets = Array.isArray(saved.buckets) ? saved.buckets.slice() : [];
+      R.interruptions = Array.isArray(saved.interruptions) ? saved.interruptions.slice() : [];
+      R.hiddenMs = num(saved.hiddenMs, 0);
+      R.priorSegments = Array.isArray(saved.priorSegments) ? saved.priorSegments.slice() : [];
+      if (saved.prior && num(saved.prior.frames, 0) > 0) {
+        R.priorSegments.push(segmentFromAggregate(saved.prior, '頁面重新載入前的未完成段；沒有逐幀資料，百分位未計算'));
+      }
+      if (saved.errors) {
+        R.errors.inner = Array.isArray(saved.errors.inner) ? saved.errors.inner.slice() : [];
+        if (Array.isArray(saved.errors.child)) H.childErrors = saved.errors.child.slice(0, 150);
+      }
+      R.innerSeen = num(saved.innerSeen, 0);
+    }
+
+    attachChild();
+    try {
+      var api = await waitApiReady(300000);
+      if (H.run !== R) return true;
+      if (!api) { failRun('E4-6a 頁面未就緒（300 秒逾時）'); return true; }
+      H.api = api;
+      R.pageReadyMs = Math.round(performance.now() - R.pageStartPerf);
+      try {
+        var st0 = api.state;
+        R.load = {
+          readyAt: st0.readyAt || null,
+          loadMs: st0.loadMs === undefined ? null : st0.loadMs,
+          modelMs: st0.modelMs === undefined ? null : st0.modelMs,
+          modelLoadCount: Array.isArray(st0.modelLoads) ? st0.modelLoads.length : null,
+          loadErrorCountBeforeReset: Array.isArray(st0.errors) ? st0.errors.length : null
+        };
+        R.errors.load = Array.isArray(st0.errors) ? st0.errors.slice(0, 40) : [];
+        try { api.resetErrors(); } catch (e) {}
+        R.innerSeen = (api.state.errors || []).length;
+      } catch (e) { pushHarnessError('load info: ' + e); }
+
+      H.phase = 'setup';
+      H.loading = '以原版 input.placeUnit 擺 115 隻單位並開戰（E4-6a longRun 設定）…';
+      renderHud(); setButtons();
+
+      /* 上一次停止時可能把原版戰鬥暫停；先恢復成 battle，longRun 才能繼續量 */
+      try {
+        if (api.state.game && api.state.game.state === 'paused') api.integ.pauseBattle();
+      } catch (e) {}
+
+      var p = null;
+      try { p = api.runOne('longRun'); }
+      catch (e) { failRun('runOne(longRun) 例外：' + errText(e)); return true; }
+      Promise.resolve(p).then(function (r) {
+        H.longRunDone = true; H.longRunResult = r || null;
+        if (H.run === R) {
+          R.longRunCheck = r || null;
+          if (H.phase === 'measuring') saveNow();
+        }
+        renderHud();
+      }).catch(function (e) {
+        H.longRunDone = true;
+        H.longRunResult = { status: 'exception', detail: errText(e) };
+        if (H.run === R) R.longRunCheck = H.longRunResult;
+        pushHarnessError('longRun promise: ' + errText(e));
+        renderHud();
+      });
+
+      var sw = await waitScenario(api, 200000, R);
+      if (H.run !== R) return true;
+      if (!sw.ok) { failRun(sw.reason || '115 隻戰鬥情境未就緒'); return true; }
+
+      var now = performance.now();
+      R.measureStartISO = iso();
+      R.wallStartPerf = now;
+      R.lastNow = now;
+      R.measureStartSnapshot = safeSnapshot(api);
+      R.bucket = null;
+      R.segStartFgMs = R.fgMs;
+      R.phase = 'measuring';
+      H.phase = 'measuring';
+      H.loading = '';
+      H.lastSaveFg = R.fgMs;
+      renderHud(); setButtons();
+      saveNow();
+      return true;
+    } catch (e) {
+      failRun('startRun：' + errText(e));
+      return false;
+    }
+  }
+
+  function stopRun(reason) {
+    var R = H.run;
+    if (!R || H.phase !== 'measuring') return false;
+    var api = H.api || getApi();
+    syncInnerErrors();
+    finalizeBucket(api, true);
+    var now = performance.now();
+    var seg = summarize(R.allDts || [], R.fgMs, R.segStartFgMs);
+    seg.gaps = R.gaps.slice();
+    R.segmentSummary = seg;
+    R.stopReason = reason || 'manual';
+    R.endedAtISO = iso();
+    R.wallSec = +((now - R.wallStartPerf) / 1000).toFixed(1);
+    R.complete = R.fgMs >= R.targetSec * 1000;
+    R.phase = 'done';
+    if (api) {
+      try {
+        R.end = {
+          snapshot: safeSnapshot(api), renderer: rendererMem(api),
+          innerFps: +num(api.state.fps, 0).toFixed(2),
+          innerErrors: (api.state.errors || []).length,
+          innerFrames: num(api.state.frames, 0)
+        };
+      } catch (e) {}
+      try {
+        if (api.state.game && api.state.game.state === 'battle') {
+          api.integ.pauseBattle(); R.endPaused = true;
+        }
+      } catch (e) {}
+    }
+    R.allDts = null;
+    R.bucket = null;
+    H.phase = 'done';
+    buildReport();
+    saveLastReport();
+    clearActiveSave();
+    releaseWakeLock();
+    showReport();
+    renderHud(); setButtons();
+    return true;
+  }
+
+  function buildReport() {
+    var R = H.run;
+    if (!R) return null;
+    var seg = R.segmentSummary || summarize(R.allDts || [], R.fgMs, R.segStartFgMs);
+    var prior = R.priorSegments || [];
+    var cFrames = num(seg.frames, 0), cMs = num(seg.sumMs, 0);
+    for (var i = 0; i < prior.length; i++) {
+      cFrames += num(prior[i].frames, 0);
+      cMs += num(prior[i].sumMs, 0);
+    }
+    var totalFg = +(R.fgMs / 1000).toFixed(1);
+    var rep = {
+      schema: 'e4-6b-foreground-stability-v1',
+      generatedAtISO: iso(),
+      runId: R.runId,
+      title: 'E4-6b 真機 30 分鐘穩定性驗證（iPhone Safari 前景）',
+      operatorLabel: {
+        selected: R.labelSelected, resolved: R.labelResolved,
+        autoGuess: R.env ? R.env.guess : null,
+        note: 'selected 是使用者在下拉選單選的；resolved 是實際套用；autoGuess 是依 UA 判斷。正式真機驗收需 selected 為 iPhone Safari（真機）。'
+      },
+      targetSec: R.targetSec,
+      complete: !!R.complete,
+      stopReason: R.stopReason || '',
+      time: {
+        startedAtISO: R.measureStartISO || null, endedAtISO: R.endedAtISO || null,
+        foregroundSec: totalFg, targetSec: R.targetSec,
+        wallSec: R.wallSec === null || R.wallSec === undefined ? null : R.wallSec,
+        resumed: !!R.resumed, resumeOf: R.resumeOf || null,
+        pageLoads: H.pageLoads
+      },
+      device: R.env || H.envInfo,
+      page: {
+        harness: 'E4_6b_真機30分鐘驗證.html', inner: 'E4_6a_整合驗證.html',
+        pageReadyMs: R.pageReadyMs === undefined ? null : R.pageReadyMs,
+        innerLoad: R.load || null,
+        viewport: { w: W.innerWidth, h: W.innerHeight, dpr: num(W.devicePixelRatio, 1) },
+        wakeLock: { supported: !!(W.navigator && W.navigator.wakeLock), state: H.wakeState }
+      },
+      scenario: {
+        name: '115 隻單位・原版戰鬥（原版 input.placeUnit ＋ 測試單位存活設定 setBenchMode）',
+        note: 'E4-6a 的 longRun 測試情境：原版仍是唯一戰鬥／AI／傷害判定來源；3D 圖層只讀狀態呈現。',
+        longRunCheck: R.longRunCheck || H.longRunResult || null,
+        measureStartSnapshot: R.measureStartSnapshot || null
+      },
+      fps: {
+        segment: seg,
+        priorSegments: prior,
+        combined: {
+          foregroundSec: totalFg, frames: cFrames, sumMs: +cMs.toFixed(1),
+          avgFps: cMs > 0 ? +(cFrames / (cMs / 1000)).toFixed(2) : null,
+          note: prior.length ? '重新載入前的段只有總和資料，百分位未合併；百分位見 segment／priorSegments。' :
+            '未重新載入，segment 即整體。'
+        }
+      },
+      buckets: R.buckets || [],
+      interruptions: R.interruptions || [],
+      hiddenSec: +(num(R.hiddenMs, 0) / 1000).toFixed(1),
+      gaps: R.gaps || [],
+      errors: {
+        load: R.errors.load || [],
+        inner: R.errors.inner || [],
+        child: H.childErrors || [],
+        harness: H.harnessErrors || [],
+        counts: {
+          load: (R.errors.load || []).length, inner: (R.errors.inner || []).length,
+          child: (H.childErrors || []).length, harness: (H.harnessErrors || []).length
+        }
+      },
+      end: R.end || null,
+      endPaused: !!R.endPaused,
+      memory: {
+        performanceMemory: perfMemory(),
+        performanceMemoryNote: perfMemory() ? null : '此 WebKit 沒有 performance.memory（Safari 通常沒有）→ JS heap 無數據，不是 0',
+        measureUserAgentSpecificMemory: H.uasmProbe,
+        samples: H.memorySamples || [],
+        note: 'Safari 沒有 performance.memory；measureUserAgentSpecificMemory 需 crossOriginIsolated。若皆無，以 renderer.info.memory（textures／geometries／programs）與 draw／tri 作間接指標，不宣稱 JS heap。'
+      },
+      hashes: R.hashes || H.lastHash || null
+    };
+    H.lastReport = rep;
+    try { H.lastReportText = JSON.stringify(rep, null, 1); } catch (e) { H.lastReportText = String(rep); }
+    return rep;
+  }
+
+  /* ---------- localStorage ---------- */
+  function saveObj() {
+    var R = H.run;
+    if (!R) return null;
+    return {
+      v: 1, active: true, savedAt: Date.now(),
+      runId: R.runId, targetSec: R.targetSec, fgMs: Math.round(R.fgMs),
+      frames: R.frames, sumMs: +num(R.sumMs, 0).toFixed(1),
+      over50: R.over50, over100: R.over100, over200: R.over200,
+      buckets: R.buckets || [], interruptions: R.interruptions || [],
+      hiddenMs: Math.round(R.hiddenMs), priorSegments: R.priorSegments || [],
+      innerSeen: R.innerSeen,
+      errors: { inner: (R.errors.inner || []).slice(-120), child: (H.childErrors || []).slice(-60) },
+      startedAtISO: R.measureStartISO || null,
+      resumed: !!R.resumed, resumeOf: R.resumeOf || null,
+      labelSelected: R.labelSelected, labelResolved: R.labelResolved
+    };
+  }
+  function saveNow() {
+    if (NO_SAVE) return;
+    var R = H.run;
+    if (!R || H.phase !== 'measuring') return;
+    try {
+      var o = saveObj();
+      if (!o) return;
+      W.localStorage.setItem(SAVE_KEY, JSON.stringify(o));
+      H.lastSaveAt = performance.now();
+      H.savedInfo = o;
+      updateResumeButton();
+    } catch (e) {}
+  }
+  function loadSaved() {
+    if (NO_SAVE) return null;
+    try {
+      var s = W.localStorage.getItem(SAVE_KEY);
+      if (!s) return null;
+      var o = JSON.parse(s);
+      if (!o || !o.active) return null;
+      if (Date.now() - num(o.savedAt, 0) > 12 * 3600 * 1000) return null;
+      if (num(o.fgMs, 0) >= num(o.targetSec, 1800) * 1000) return null;
+      return o;
+    } catch (e) { return null; }
+  }
+  function clearActiveSave() {
+    if (!NO_SAVE) { try { W.localStorage.removeItem(SAVE_KEY); } catch (e) {} }
+    H.savedInfo = null;
+    updateResumeButton();
+  }
+  function saveLastReport() {
+    if (NO_SAVE) return;
+    try {
+      W.localStorage.setItem(LAST_KEY, JSON.stringify({ savedAt: Date.now(), text: H.lastReportText, report: H.lastReport }));
+    } catch (e) {}
+  }
+  function restoreLastReport() {
+    if (NO_SAVE) return;
+    try {
+      var s = W.localStorage.getItem(LAST_KEY);
+      if (!s) return;
+      var o = JSON.parse(s);
+      if (o && o.text) { H.lastReportText = o.text; H.lastReport = o.report || null; }
+    } catch (e) {}
+  }
+  function clearLastReportStore() {
+    if (!NO_SAVE) { try { W.localStorage.removeItem(LAST_KEY); } catch (e) {} }
+  }
+
+  /* ---------- SHA-256 ---------- */
+  async function sha256Of(url) {
+    var r = await fetch(url, { cache: 'no-store' });
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    var buf = await r.arrayBuffer();
+    var dig = await crypto.subtle.digest('SHA-256', buf);
+    var b = new Uint8Array(dig);
+    var hex = '';
+    for (var i = 0; i < b.length; i++) hex += (b[i] < 16 ? '0' : '') + b[i].toString(16);
+    return { bytes: buf.byteLength, sha256: hex };
+  }
+  async function hashAll() {
+    var out = { at: iso(), algorithm: 'SHA-256', files: {} };
+    for (var i = 0; i < HASH_FILES.length; i++) {
+      var f = HASH_FILES[i];
+      try { out.files[f] = await sha256Of(f); }
+      catch (e) { out.files[f] = { error: String(e && e.message ? e.message : e) }; }
+      if (H.phase === 'idle' || H.phase === 'done' || H.phase === 'failed') {
+        var m = $('msg');
+        if (m) m.textContent = 'SHA-256 ' + (i + 1) + '/' + HASH_FILES.length + '…';
+      }
+    }
+    H.lastHash = out;
+    return out;
+  }
+  async function onHash() {
+    if (H.phase === 'measuring' || H.hashBusy) return;
+    H.hashBusy = true;
+    $('bHash').disabled = true;
+    $('msg').textContent = '計算 SHA-256…';
+    try {
+      var out = await hashAll();
+      if (H.run) H.run.hashes = out;
+      if (H.lastReport) {
+        H.lastReport.hashes = out;
+        H.lastReportText = JSON.stringify(H.lastReport, null, 1);
+      } else {
+        H.lastReportText = JSON.stringify({ schema: 'e4-6b-sha256-v1', at: out.at, hashes: out.files }, null, 1);
+      }
+      $('out').value = H.lastReportText;
+      $('panel').style.display = 'flex';
+      $('msg').textContent = 'SHA-256 完成';
+      renderHud(); setButtons();
+    } catch (e) {
+      $('msg').textContent = 'SHA-256 失敗：' + e;
+      pushHarnessError('hash: ' + e);
+    } finally {
+      H.hashBusy = false;
+      setButtons();
+    }
+  }
+
+  /* ---------- 摘要（給貼回對話用的精簡文字） ---------- */
+  function summaryText() {
+    var rep = H.lastReport;
+    if (!rep) return '';
+    var env = rep.device || {};
+    var seg = (rep.fps && rep.fps.segment) || {};
+    var bks = rep.buckets || [];
+    var L = [];
+    L.push('E4-6b 摘要 schema=e4-6b-summary-v1');
+    L.push('runId=' + rep.runId + '｜generatedAt=' + rep.generatedAtISO);
+    L.push('label=' + rep.operatorLabel.selected + '｜resolved=' + rep.operatorLabel.resolved +
+      '｜complete=' + !!rep.complete + '｜stop=' + rep.stopReason);
+    L.push('targetSec=' + rep.targetSec + '｜foregroundSec=' + rep.time.foregroundSec +
+      '｜wallSec=' + rep.time.wallSec + '｜resumed=' + !!rep.time.resumed + '｜pageLoads=' + rep.time.pageLoads);
+    L.push('FPS avg=' + seg.avgFps + '｜frames=' + seg.frames + '｜p50/p95/p99=' + seg.p50Ms + '/' + seg.p95Ms + '/' + seg.p99Ms +
+      'ms｜1%low=' + seg.low1Fps + '｜max=' + seg.maxMs + 'ms｜>50/>100/>200ms=' + seg.over50 + '/' + seg.over100 + '/' + seg.over200);
+    var mins = {}, order = [];
+    var uMin = 1e9, uMax = -1, eMin = 1e9, eMax = -1, tMin = 1e9, tMax = -1, gMin = 1e9, gMax = -1;
+    var missMax = 0, iErrSum = 0, heapSeen = 0;
+    for (var i = 0; i < bks.length; i++) {
+      var b = bks[i];
+      var m = Math.floor(num(b.t, 0) / 60);
+      if (!mins[m]) { mins[m] = { frames: 0, sec: 0 }; order.push(m); }
+      mins[m].frames += num(b.frames, 0); mins[m].sec += num(b.sec, 0);
+      if (b.units !== null && b.units !== undefined) { uMin = Math.min(uMin, b.units); uMax = Math.max(uMax, b.units); }
+      if (b.entities !== null && b.entities !== undefined) { eMin = Math.min(eMin, b.entities); eMax = Math.max(eMax, b.entities); }
+      if (b.textures !== null && b.textures !== undefined) { tMin = Math.min(tMin, b.textures); tMax = Math.max(tMax, b.textures); }
+      if (b.geometries !== null && b.geometries !== undefined) { gMin = Math.min(gMin, b.geometries); gMax = Math.max(gMax, b.geometries); }
+      if (b.missing !== null && b.missing !== undefined) missMax = Math.max(missMax, b.missing);
+      iErrSum += num(b.innerErrors, 0);
+      if (b.heapUsedMB !== null && b.heapUsedMB !== undefined) heapSeen++;
+    }
+    var ml = [];
+    for (var k = 0; k < order.length; k++) {
+      var mm = mins[order[k]];
+      ml.push(mm.sec > 0 ? (mm.frames / mm.sec).toFixed(1) : '-');
+    }
+    L.push('perMinFps[' + order.length + ']=' + ml.join(','));
+    var end = rep.end || null, es = end ? end.snapshot : null, er = end ? end.renderer : null;
+    L.push('end: units=' + (es ? es.units : null) + '｜alive=' + (es ? es.alive : null) + '｜entities=' + (es ? es.entities : null) +
+      '｜missing=' + (es ? es.missing : null) + '｜state=' + (es ? es.state : null) + '｜battleTime=' + (es ? es.battleTime : null) +
+      '｜textures=' + (er ? er.textures : null) + '｜geometries=' + (er ? er.geometries : null) +
+      '｜programs=' + (er ? er.programs : null) + '｜draw=' + (er ? er.calls : null) + '｜tri=' + (er ? er.triangles : null));
+    L.push('buckets=' + bks.length + '｜unitsRange=' + (uMin === 1e9 ? '-' : uMin + '-' + uMax) +
+      '｜entitiesRange=' + (eMin === 1e9 ? '-' : eMin + '-' + eMax) +
+      '｜texturesRange=' + (tMin === 1e9 ? '-' : tMin + '-' + tMax) +
+      '｜geometriesRange=' + (gMin === 1e9 ? '-' : gMin + '-' + gMax) +
+      '｜missingMax=' + missMax + '｜innerErrorsSum=' + iErrSum + '｜heapBuckets=' + heapSeen);
+    L.push('errors: load=' + rep.errors.counts.load + '｜inner=' + rep.errors.counts.inner +
+      '｜child=' + rep.errors.counts.child + '｜harness=' + rep.errors.counts.harness);
+    function ct(arr, n) {
+      return arr.slice(0, n).map(function (x) {
+        return (x && x.msg ? String(x.msg) : String(x)).slice(0, 160);
+      }).join(' | ');
+    }
+    if (rep.errors.inner.length) L.push('errInner: ' + ct(rep.errors.inner, 3));
+    if (rep.errors.child.length) L.push('errChild: ' + ct(rep.errors.child, 3));
+    if (rep.errors.harness.length) L.push('errHarness: ' + ct(rep.errors.harness, 3));
+    L.push('interruptions=' + rep.interruptions.length + '｜hiddenSec=' + rep.hiddenSec + '｜gaps=' + (rep.gaps ? rep.gaps.length : 0));
+    if (rep.interruptions.length) {
+      L.push('interruptionList: ' + rep.interruptions.slice(0, 12).map(function (x) {
+        return x.at + 's:' + (x.durationMs === null || x.durationMs === undefined ? '?' : (Math.round(x.durationMs / 100) / 10) + 's');
+      }).join(', '));
+    }
+    L.push('UA=' + env.userAgent);
+    L.push('platform=' + env.platform + '｜dpr=' + env.dpr + '｜viewport=' + (env.viewport ? env.viewport.w + 'x' + env.viewport.h : '?') +
+      '｜screen=' + (env.screen ? env.screen.w + 'x' + env.screen.h : '?') + '｜standalone=' + env.standalone +
+      '｜displayModeStandalone=' + env.displayModeStandalone + '｜hardwareConcurrency=' + env.hardwareConcurrency +
+      '｜timezone=' + env.timezone + '｜reducedMotion=' + env.reducedMotion);
+    if (env.webgl) {
+      L.push('webgl=' + env.webgl.version + '｜vendor=' + env.webgl.vendor + '｜renderer=' + env.webgl.renderer +
+        '｜maxTextureSize=' + env.webgl.maxTextureSize + '｜timerQuery=' + env.webgl.timerQuery + '｜lost=' + env.webgl.lost);
+    }
+    L.push('crossOriginIsolated=' + env.crossOriginIsolated + '｜secureContext=' + env.secureContext +
+      '｜performanceMemory=' + (env.memoryApis ? env.memoryApis.performanceMemory : '?') +
+      '｜measureUserAgentSpecificMemory=' + (env.memoryApis ? env.memoryApis.measureUserAgentSpecificMemory : '?') +
+      '｜memorySamples=' + (rep.memory && rep.memory.samples ? rep.memory.samples.length : 0));
+    L.push('wakeLock=' + (rep.page && rep.page.wakeLock ? (rep.page.wakeLock.supported + '/' + rep.page.wakeLock.state) : '?') +
+      '｜pageReadyMs=' + (rep.page ? rep.page.pageReadyMs : '?') +
+      '｜innerLoadMs=' + (rep.page && rep.page.innerLoad ? rep.page.innerLoad.loadMs : '?') +
+      '｜modelMs=' + (rep.page && rep.page.innerLoad ? rep.page.innerLoad.modelMs : '?') +
+      '｜startUnitsEntities=' + (rep.scenario && rep.scenario.measureStartSnapshot ?
+        (rep.scenario.measureStartSnapshot.units + '/' + rep.scenario.measureStartSnapshot.entities) : '?') +
+      '｜longRunCheck=' + (rep.scenario && rep.scenario.longRunCheck ? rep.scenario.longRunCheck.status : 'null'));
+    if (rep.hashes && rep.hashes.files) {
+      var names = Object.keys(rep.hashes.files), bad = 0;
+      var hl = [];
+      for (var hi = 0; hi < names.length; hi++) {
+        var nm = names[hi], v = rep.hashes.files[nm];
+        if (v && v.sha256) hl.push(nm.replace(/^(\.\.\/)+/, '') + ' ' + v.bytes + ' ' + v.sha256);
+        else { bad++; hl.push(nm.replace(/^(\.\.\/)+/, '') + ' ERR ' + (v && v.error ? v.error : '?')); }
+      }
+      L.push('hashes: ' + names.length + ' files｜at=' + (rep.hashes.at || '?') + '｜errors=' + bad);
+      for (var hj = 0; hj < hl.length; hj++) L.push(' ' + hl[hj]);
+    } else {
+      L.push('hashes: 未檢查');
+    }
+    return L.join('\n');
+  }
+
+  /* ---------- UI ---------- */
+  function phaseText() {
+    switch (H.phase) {
+      case 'idle': return '尚未開始';
+      case 'loading': return '等待 E4-6a 整合頁';
+      case 'setup': return '情境準備';
+      case 'measuring': return '量測中';
+      case 'done': return '已停止';
+      case 'failed': return '失敗';
+      default: return String(H.phase);
+    }
+  }
+  function targetLabel() {
+    return H.targetSec % 60 === 0 ? (H.targetSec / 60) + ' 分鐘' : H.targetSec + ' 秒';
+  }
+  function renderHud() {
+    var el = $('hudMain');
+    if (!el) return;
+    var L = [];
+    var ph = H.phase, R = H.run;
+    var lbl = (ph === 'measuring' && R) ? R.labelResolved : H.envLabel;
+    L.push('<b>E4-6b 真機 30 分鐘驗證</b> ' + esc(phaseText()) + '｜目標 ' + esc(fmtClock((R ? R.targetSec : H.targetSec))));
+    L.push('環境標籤：<b>' + esc(lbl || '--') + '</b>｜視窗 ' + W.innerWidth + '×' + W.innerHeight +
+      '｜DPR ' + num(W.devicePixelRatio, 1).toFixed(2) +
+      (D.hidden ? '｜<span class="warn">頁面在背景（前景計時暫停）</span>' : ''));
+    if (W.location.protocol === 'file:') {
+      L.push('<span class="warn">file:// 開啟：iframe／fetch 可能被 Safari 限制，請用預覽網址在 Safari 開。</span>');
+    }
+    if (ph === 'loading' || ph === 'setup') {
+      L.push('<span class="warn">' + esc(H.loading) + '</span>');
+      if (H.longRunDone && H.longRunResult) {
+        L.push('longRun 檢查：' + esc(String(H.longRunResult.status)) + ' ' +
+          esc(String(H.longRunResult.detail || '').slice(0, 140)));
+      }
+    } else if (ph === 'failed') {
+      L.push('<span class="bad">失敗：' + esc(H.failMsg || '') + '</span>');
+      L.push('可按「開始」重試；若一直失敗，請看 E4-6a 頁面本身的 HUD。');
+    } else if (ph === 'measuring' && R) {
+      var fg = R.fgMs / 1000, rem = Math.max(0, R.targetSec - fg);
+      var segSec = Math.max(0.001, fg - R.segStartFgMs / 1000);
+      var avg = R.frames > 0 ? R.frames / segSec : 0;
+      var cur = null;
+      if (R.bucket && R.bucket.frames > 0) {
+        var bSec = (R.fgMs - R.bucket.tStart) / 1000;
+        if (bSec >= 2) cur = R.bucket.frames / bSec;
+      }
+      var q = quickLive(H.api || getApi());
+      var errN = R.errors.inner.length + H.childErrors.length + H.harnessErrors.length;
+      L.push('進度 <b>' + fmtClock(fg) + '</b> / ' + fmtClock(R.targetSec) + '（前景）｜剩 ' + fmtClock(rem) +
+        '｜本段 ' + fmtClock(segSec) + (R.resumed ? '（續跑；之前 ' + fmtClock(R.segStartFgMs / 1000) + '）' : ''));
+      L.push('FPS 現在 ' + (cur === null ? '--' : cur.toFixed(1)) + '｜本段平均 <b>' + (avg ? avg.toFixed(1) : '--') + '</b>' +
+        '｜draw ' + (q.calls === null ? '--' : q.calls) + '／tri ' + (q.triangles === null ? '--' : q.triangles));
+      L.push('原版 units ' + (q.units === null ? '--' : q.units + '（存活 ' + q.alive + '）') +
+        '／3D entities ' + (q.entities === null ? '--' : q.entities) + '／missing ' + (q.missing === null ? '--' : q.missing) +
+        '｜tex ' + (q.textures === null ? '--' : q.textures) + '／geo ' + (q.geometries === null ? '--' : q.geometries));
+      L.push('原版 errors ' + (q.errors === null ? '--' : q.errors) + '／本頁 ' + errN +
+        '｜中斷 ' + R.interruptions.length + ' 次（背景 ' + (R.hiddenMs / 1000).toFixed(0) +
+        ' s）｜螢幕常亮 ' + esc(H.wakeState) +
+        '｜已存 ' + (H.lastSaveAt ? fmtClock((performance.now() - H.lastSaveAt) / 1000) + ' 前' : '—'));
+      L.push('<span class="warn">請保持此頁在前景；離開 Safari／鎖屏會暫停前景計時並記為中斷。</span>');
+    } else if (ph === 'done' && R) {
+      var seg = R.segmentSummary || null;
+      L.push(R.complete ? '<span class="ok">已完成 ' + fmtClock(R.fgMs / 1000) + '（目標 ' + fmtClock(R.targetSec) + '）</span>' :
+        '<span class="warn">已停止：' + fmtClock(R.fgMs / 1000) + '／' + fmtClock(R.targetSec) + '（未達標）</span>');
+      if (seg) {
+        L.push('本段平均 <b>' + (seg.avgFps === null ? '--' : seg.avgFps) + '</b> FPS｜frame p50 ' + seg.p50Ms +
+          '／p95 ' + seg.p95Ms + '／p99 ' + seg.p99Ms + ' ms｜1% low ' + seg.low1Fps + '｜max ' + seg.maxMs + ' ms');
+      }
+      L.push('原版 errors ' + (R.errors.inner || []).length + '／子頁 ' + H.childErrors.length + '／本頁 ' + H.harnessErrors.length +
+        '｜中斷 ' + (R.interruptions || []).length + ' 次｜按「複製摘要」或「報告 JSON」查看／匯出');
+    } else {
+      L.push('按「開始 ' + esc(targetLabel()) + '」→ 等待 E4-6a 載入 → 擺 115 隻並開戰 → 前景量測。');
+      if (H.savedInfo) {
+        L.push('<span class="warn">有未完成的紀錄（前景 ' + fmtClock(H.savedInfo.fgMs / 1000) + '）→ 按「續跑」。</span>');
+      }
+    }
+    var html = L.join('<br>');
+    if (html !== H.lastHudHtml) { H.lastHudHtml = html; el.innerHTML = html; }
+  }
+  function updateResumeButton() {
+    var b = $('bResume');
+    if (!b) return;
+    var s = H.savedInfo;
+    var busy = H.phase === 'loading' || H.phase === 'setup' || H.phase === 'measuring';
+    if (s && num(s.fgMs, 0) > 0 && !busy) {
+      b.style.display = '';
+      b.textContent = '續跑 ' + fmtClock(num(s.fgMs, 0) / 1000);
+    } else {
+      b.style.display = 'none';
+    }
+  }
+  function setButtons() {
+    var busy = H.phase === 'loading' || H.phase === 'setup' || H.phase === 'measuring';
+    $('bStart').disabled = busy;
+    $('bStop').disabled = H.phase !== 'measuring';
+    $('bReport').disabled = !H.lastReportText;
+    $('bHash').disabled = H.phase === 'measuring' || H.hashBusy;
+    $('bHash2').disabled = H.phase === 'measuring' || H.hashBusy;
+    $('bSummary').disabled = !H.lastReportText;
+    $('bRefresh').disabled = !H.run;
+    updateResumeButton();
+  }
+  function showReport() {
+    if (!H.lastReportText) return;
+    $('out').value = H.lastReportText;
+    $('panel').style.display = 'flex';
+  }
+  function hideReport() { $('panel').style.display = 'none'; }
+  function copyReport() {
+    var txt = $('out').value || H.lastReportText || '';
+    if (!txt) return;
+    function done(ok) {
+      $('msg').textContent = ok ? '已複製（貼到對話即可）' : '複製失敗：請長按文字全選複製';
+      if (ok) setTimeout(function () { if ($('msg').textContent.indexOf('已複製') === 0) $('msg').textContent = ''; }, 4000);
+    }
+    function legacy() {
+      try {
+        var ta = $('out');
+        ta.focus(); ta.select();
+        ta.setSelectionRange(0, txt.length);
+        done(!!(D.execCommand && D.execCommand('copy')));
+      } catch (e) { done(false); }
+    }
+    try {
+      if (W.navigator && W.navigator.clipboard && typeof W.navigator.clipboard.writeText === 'function') {
+        W.navigator.clipboard.writeText(txt).then(function () { done(true); }).catch(function () { legacy(); });
+      } else legacy();
+    } catch (e) { legacy(); }
+  }
+  function copyText(txt, okMsg, failMsg) {
+    if (!txt) return;
+    function report(ok) {
+      $('msg').textContent = ok ? okMsg : failMsg;
+      if (ok) setTimeout(function () { if ($('msg').textContent === okMsg) $('msg').textContent = ''; }, 4000);
+    }
+    function fallback() {
+      try {
+        var ta = D.createElement('textarea');
+        ta.value = txt;
+        ta.setAttribute('readonly', '');
+        ta.style.position = 'fixed';
+        ta.style.left = '-1000px';
+        ta.style.top = '0';
+        D.body.appendChild(ta);
+        ta.focus();
+        ta.select();
+        try { ta.setSelectionRange(0, txt.length); } catch (e) {}
+        var ok = !!(D.execCommand && D.execCommand('copy'));
+        D.body.removeChild(ta);
+        report(ok);
+      } catch (e) { report(false); }
+    }
+    try {
+      if (W.navigator && W.navigator.clipboard && typeof W.navigator.clipboard.writeText === 'function') {
+        W.navigator.clipboard.writeText(txt).then(function () { report(true); }).catch(function () { fallback(); });
+      } else fallback();
+    } catch (e) { fallback(); }
+  }
+  function copySummary() {
+    var t = summaryText();
+    if (!t) { $('msg').textContent = '尚無報告摘要（先完成一次量測）'; return; }
+    copyText(t, '已複製摘要（貼到對話即可）', '摘要複製失敗：請按「報告 JSON」長按選取，或再試一次');
+  }
+  function downloadReport() {
+    var txt = H.lastReportText || '';
+    if (!txt) return;
+    try {
+      var blob = new Blob([txt], { type: 'application/json' });
+      var url = URL.createObjectURL(blob);
+      var a = D.createElement('a');
+      var d = new Date();
+      var name = 'E4_6b_run_' + d.getFullYear() + pad2(d.getMonth() + 1) + pad2(d.getDate()) + '_' +
+        pad2(d.getHours()) + pad2(d.getMinutes()) + '.json';
+      a.href = url; a.download = name; a.style.display = 'none';
+      D.body.appendChild(a); a.click();
+      setTimeout(function () { try { D.body.removeChild(a); URL.revokeObjectURL(url); } catch (e) {} }, 4000);
+      $('msg').textContent = '已下載 ' + name + '（在「檔案」App 的下載項目）';
+    } catch (e) { $('msg').textContent = '下載失敗：' + e; }
+  }
+  function syncEnvLabel() {
+    var sel = $('envLabel');
+    H.envSelected = sel ? sel.value : 'auto';
+    var g = H.envInfo ? H.envInfo.guess : guessEnv();
+    H.envLabel = H.envSelected === 'auto' ? 'auto（' + g + '）' : H.envSelected;
+  }
+
+  /* ---------- 螢幕常亮（Wake Lock；Safari 16.4+） ---------- */
+  function requestWakeLock() {
+    try {
+      if (!W.navigator || !W.navigator.wakeLock || typeof W.navigator.wakeLock.request !== 'function') {
+        H.wakeState = 'API 不存在';
+        return;
+      }
+      if (H.wakeLock) return;
+      W.navigator.wakeLock.request('screen').then(function (s) {
+        H.wakeLock = s;
+        H.wakeState = 'active';
+        try {
+          s.addEventListener('release', function () {
+            if (H.wakeLock === s) {
+              H.wakeLock = null;
+              if (H.wakeState === 'active') H.wakeState = '已釋放';
+            }
+          });
+        } catch (e) {}
+        renderHud();
+      }).catch(function (e) {
+        H.wakeState = 'request 失敗：' + String(e && e.message ? e.message : e).slice(0, 120);
+        renderHud();
+      });
+    } catch (e) { H.wakeState = '例外：' + String(e).slice(0, 120); }
+  }
+  function releaseWakeLock() {
+    var had = !!H.wakeLock;
+    try { if (H.wakeLock && typeof H.wakeLock.release === 'function') H.wakeLock.release(); } catch (e) {}
+    H.wakeLock = null;
+    if (had || (W.navigator && W.navigator.wakeLock)) H.wakeState = '已釋放';
+    renderHud();
+  }
+
+  /* ---------- 前景／背景 ---------- */
+  function onVisibility() {
+    var R = H.run;
+    var now = performance.now();
+    if (D.hidden) {
+      if (H.phase === 'measuring' && R) {
+        R.hiddenAt = now;
+        R.interruptions.push({ at: +(R.fgMs / 1000).toFixed(1), hiddenStartISO: iso(), durationMs: null, resumedAtISO: null });
+        if (R.interruptions.length > 60) R.interruptions.shift();
+        if (H.wakeLock) { H.wakeLock = null; H.wakeState = '頁面背景（已釋放）'; }
+        saveNow();
+        renderHud();
+      }
+    } else {
+      if (H.phase === 'measuring' && R && R.hiddenAt) {
+        var d = now - R.hiddenAt;
+        R.hiddenMs += d;
+        var last = R.interruptions[R.interruptions.length - 1];
+        if (last && last.durationMs === null) { last.durationMs = Math.round(d); last.resumedAtISO = iso(); }
+        R.hiddenAt = 0;
+        R.lastNow = now;
+        renderHud();
+      }
+      if (H.phase === 'measuring' || H.phase === 'loading' || H.phase === 'setup') requestWakeLock();
+    }
+  }
+
+  /* ---------- 每幀 ---------- */
+  var rafScheduled = false;
+  function schedule() {
+    if (rafScheduled) return;
+    rafScheduled = true;
+    W.requestAnimationFrame(frame);
+  }
+  function frame(now) {
+    rafScheduled = false;
+    if (H.phase === 'measuring' && H.run && !D.hidden) {
+      var R = H.run;
+      if (!R.lastNow) R.lastNow = now;
+      var dt = now - R.lastNow;
+      R.lastNow = now;
+      if (!(dt > 0)) dt = 0;
+      if (dt > 3000) {
+        if (R.gaps.length < 100) R.gaps.push({ t: +(R.fgMs / 1000).toFixed(1), ms: Math.round(dt) });
+      } else if (dt > 0) {
+        R.fgMs += dt; R.frames++; R.sumMs += dt; R.allDts.push(dt);
+        if (dt > 50) R.over50++;
+        if (dt > 100) R.over100++;
+        if (dt > 200) R.over200++;
+        if (!R.bucket) R.bucket = newBucket(R.fgMs);
+        var b = R.bucket;
+        b.frames++; b.dts.push(dt); b.sum += dt;
+        if (dt > b.max) b.max = dt;
+        if (dt > 50) b.over50++;
+        if (R.fgMs - b.tStart >= 10000) finalizeBucket(H.api || getApi(), false);
+        if (R.fgMs >= R.targetSec * 1000) {
+          stopRun('target');
+        } else if (R.fgMs - (H.lastSaveFg || 0) >= 15000) {
+          H.lastSaveFg = R.fgMs;
+          saveNow();
+        }
+      }
+      if (H.phase === 'measuring') {
+        syncInnerErrors();
+        maybeUasm();
+      }
+    }
+    if (now - H.lastHud >= 400) {
+      H.lastHud = now;
+      renderHud();
+    }
+    schedule();
+  }
+
+  /* ---------- 初始化 ---------- */
+  async function init() {
+    H.envInfo = collectEnv();
+    var sel = $('envLabel');
+    sel.value = 'auto';
+    sel.addEventListener('change', function () { syncEnvLabel(); renderHud(); });
+    syncEnvLabel();
+    H.targetSec = (function () {
+      var s = num(PARAMS.seconds, 0);
+      return s > 0 ? clampInt(Math.round(s), 1, 14400) : DEFAULT_TARGET;
+    })();
+    $('bStart').textContent = '開始 ' + targetLabel();
+    $('bStart').addEventListener('click', function () {
+      startRun({}).catch(function (e) { failRun('startRun：' + errText(e)); });
+    });
+    $('bStop').addEventListener('click', function () { stopRun('manual'); });
+    $('bReport').addEventListener('click', function () { showReport(); });
+    $('bCopy').addEventListener('click', copyReport);
+    $('bSummary').addEventListener('click', copySummary);
+    $('bDownload').addEventListener('click', downloadReport);
+    $('bClose').addEventListener('click', hideReport);
+    $('bRefresh').addEventListener('click', function () {
+      if (H.phase === 'measuring') return;
+      if (!H.run) return;
+      buildReport();
+      $('out').value = H.lastReportText;
+      $('msg').textContent = '已重新產生';
+    });
+    $('bHash').addEventListener('click', function () { onHash(); });
+    $('bHash2').addEventListener('click', function () { onHash(); });
+    $('bResume').addEventListener('click', function () {
+      var s = loadSaved();
+      if (!s) { $('bResume').style.display = 'none'; return; }
+      startRun({ resume: s, targetSec: num(s.targetSec, H.targetSec) }).catch(function (e) { failRun('startRun：' + errText(e)); });
+    });
+    iframe.addEventListener('load', function () { H.pageLoads++; attachChild(); });
+    D.addEventListener('visibilitychange', onVisibility);
+    W.addEventListener('error', function (ev) {
+      pushHarnessError('error: ' + ((ev && ev.message) || ev) +
+        (ev && ev.filename ? ' @' + ev.filename + ':' + ev.lineno : ''));
+    });
+    W.addEventListener('unhandledrejection', function (ev) {
+      var r = ev ? ev.reason : null;
+      pushHarnessError('rejection: ' + (r && r.stack ? r.stack : String(r)));
+    });
+
+    restoreLastReport();
+    H.savedInfo = loadSaved();
+    updateResumeButton();
+
+    probeUasm().then(function (r) { H.uasmProbe = r; renderHud(); }).catch(function (e) {
+      H.uasmProbe = { checked: true, available: false, reason: String(e) };
+    });
+
+    renderHud(); setButtons();
+    schedule();
+
+    if (PARAMS.auto === '1' || PARAMS.auto === 'true') {
+      setTimeout(function () {
+        startRun({ targetSec: H.targetSec }).catch(function (e) { failRun('startRun：' + errText(e)); });
+      }, 100);
+    }
+  }
+
+  W.__E46B__ = {
+    state: H,
+    start: function (opts) { return startRun(opts || {}); },
+    stop: function (reason) { return stopRun(reason || 'manual'); },
+    report: function () { return H.lastReport; },
+    reportText: function () { return H.lastReportText; },
+    summaryText: summaryText,
+    hashReadOnly: hashAll,
+    env: function () { return H.envInfo; },
+    api: function () { return getApi(); },
+    snapshot: function () { return safeSnapshot(H.api || getApi()); },
+    counts: function () {
+      return {
+        phase: H.phase,
+        fgSec: H.run ? +(H.run.fgMs / 1000).toFixed(1) : null,
+        targetSec: H.run ? H.run.targetSec : H.targetSec,
+        frames: H.run ? H.run.frames : null,
+        buckets: H.run ? (H.run.buckets || []).length : 0,
+        errors: {
+          load: H.run ? (H.run.errors.load || []).length : 0,
+          inner: H.run ? (H.run.errors.inner || []).length : 0,
+          child: H.childErrors.length, harness: H.harnessErrors.length
+        },
+        longRunDone: H.longRunDone, longRun: H.longRunResult,
+        hashAt: H.lastHash ? H.lastHash.at : null,
+        savedFgSec: H.savedInfo ? +(num(H.savedInfo.fgMs, 0) / 1000).toFixed(1) : null
+      };
+    }
+  };
+
+  if (D.readyState === 'loading') D.addEventListener('DOMContentLoaded', function () { init(); });
+  else init();
+})();
+</script>
+</body>
+</html>
