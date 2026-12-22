@@ -8,7 +8,8 @@
    *  留言：{ id, n: 名字, t: 內容, w: 時間, rp: [作者回覆], pin: 1（置頂）, lk: [按讚的玩家 key] }
    *  作者回覆：{ n, t, w, a: 1, lk: [按讚的玩家 key] }
    *  有登入玩家帳號才能留言與評分；顯示的名字就是登入的帳號名稱。
-   *  會員身分存在玩家帳號資料（m: 1，只有作者能開通），會員的名字旁多一個「會員」徽章。
+   *  會員身分存在玩家帳號資料（m: 1，只有作者能開通），會員的名字旁多一個「會員」徽章，
+   *  會員的留言排在一般留言前面（置頂仍然最上面）。
    *  作者（作者面板登入）可以回覆某一則留言、刪除不適當的留言。
    * ------------------------------------------------------------------ */
 
@@ -416,8 +417,9 @@
 
   function renderList() {
     listEl.replaceChildren();
-    // 置頂留言固定在最上面，其他照時間新到舊
-    const sorted = [...items].sort((a, b) => (b.pin ? 1 : 0) - (a.pin ? 1 : 0) || b.w - a.w);
+    // 三層：置頂永遠最上面 → 會員的留言 → 一般留言（同層照時間新到舊）
+    const rank = (c) => (c.pin ? 2 : isMemberName(c.n) ? 1 : 0);
+    const sorted = [...items].sort((a, b) => rank(b) - rank(a) || b.w - a.w);
     emptyEl.hidden = sorted.length > 0;
     sorted.forEach((c) => listEl.append(commentNode(c)));
   }
