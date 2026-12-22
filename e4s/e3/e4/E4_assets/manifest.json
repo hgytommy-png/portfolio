@@ -1,0 +1,112 @@
+{
+  "version": 1,
+  "generated": "2026-01-01",
+  "note": "E4-1 資產清單。正式資產必須有可追溯來源與授權；測試代理 official=false、verified 一律 false。animationClips / textureInfo / measured 由 E4_1_資產驗證.html 實測後填入。",
+  "models": [
+    {
+      "modelId": "cesium_man",
+      "rigType": "humanoid",
+      "file": "cesium_man/CesiumMan.glb",
+      "license": "CC-BY-4.0",
+      "licenseFile": "cesium_man/LICENSE.md",
+      "attribution": "Cesium Man — Cesium (2017), CC BY 4.0",
+      "source": "https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CesiumMan",
+      "scale": 1,
+      "rotationOffset": [0, 0, 0],
+      "groundOffset": [0, 0, 0],
+      "animationClips": [{ "name": "animation_0", "duration": 2 }],
+      "textureInfo": { "maps": 1, "mapSize": [1024, 1024], "materials": 1, "pbr": true },
+      "lodLevels": [],
+      "verified": true,
+      "official": true,
+      "measured": { "tris": 4672, "meshes": 1, "skinned": 1, "bones": 19, "height": 1.507, "minY": 0, "bytes": 438044 }
+    },
+    {
+      "modelId": "cesium_milk_truck",
+      "rigType": "vehicle",
+      "file": "cesium_milk_truck/CesiumMilkTruck.glb",
+      "license": "CC-BY-4.0",
+      "licenseFile": "cesium_milk_truck/LICENSE.md",
+      "attribution": "Cesium Milk Truck — Cesium (2017), CC BY 4.0",
+      "source": "https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CesiumMilkTruck",
+      "scale": 1,
+      "rotationOffset": [0, 0, 0],
+      "groundOffset": [0, 0, 0],
+      "animationClips": [{ "name": "Wheels", "duration": 1.25 }],
+      "textureInfo": { "maps": 2, "mapSize": [2048, 2048], "materials": 4, "pbr": true },
+      "lodLevels": [],
+      "verified": true,
+      "official": true,
+      "measured": { "tris": 3624, "meshes": 5, "skinned": 0, "bones": 0, "height": 2.653, "minY": -0.069, "bytes": 369980 }
+    },
+    {
+      "modelId": "fox",
+      "rigType": "quadruped",
+      "file": "fox/Fox.glb",
+      "license": "CC0-1.0 / CC-BY-4.0",
+      "licenseFile": "fox/LICENSE.md",
+      "attribution": "Fox — PixelMannen (CC0-1.0); rigging & animation tomkranis (CC-BY-4.0); glTF conversion @AsoboStudio & @scurest (CC-BY-4.0)",
+      "source": "https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/Fox",
+      "scale": 1,
+      "rotationOffset": [0, 0, 0],
+      "groundOffset": [0, 0, 0],
+      "animationClips": [
+        { "name": "Survey", "duration": 3.417 },
+        { "name": "Walk", "duration": 0.708 },
+        { "name": "Run", "duration": 1.158 }
+      ],
+      "textureInfo": { "maps": 1, "mapSize": [1024, 1024], "materials": 1, "pbr": true },
+      "lodLevels": [],
+      "verified": true,
+      "official": true,
+      "measured": { "tris": 576, "meshes": 1, "skinned": 1, "bones": 24, "height": 79.029, "minY": -0.122, "bytes": 162852 }
+    }
+  ],
+  "proxies": [
+    {
+      "modelId": "proxy_robot",
+      "rigType": "humanoid",
+      "file": "../E4_models/RobotExpressive.glb",
+      "license": "UNCONFIRMED test asset",
+      "attribution": "three.js examples RobotExpressive — 僅測試代理，非正式模型",
+      "scale": 1,
+      "rotationOffset": [0, 0, 0],
+      "groundOffset": [0, 0, 0],
+      "animationClips": [],
+      "textureInfo": {},
+      "lodLevels": [],
+      "verified": false,
+      "official": false
+    },
+    {
+      "modelId": "proxy_horse",
+      "rigType": "quadruped",
+      "file": "../E4_models/Horse.glb",
+      "license": "UNCONFIRMED test asset",
+      "attribution": "three.js examples Horse — 僅測試代理，非正式模型",
+      "scale": 1,
+      "rotationOffset": [0, 0, 0],
+      "groundOffset": [0, 0, 0],
+      "animationClips": [],
+      "textureInfo": {},
+      "lodLevels": [],
+      "verified": false,
+      "official": false
+    },
+    {
+      "modelId": "proxy_flamingo",
+      "rigType": "bird",
+      "file": "../E4_models/Flamingo.glb",
+      "license": "UNCONFIRMED test asset",
+      "attribution": "three.js examples Flamingo — 僅測試代理，非正式模型",
+      "scale": 1,
+      "rotationOffset": [0, 0, 0],
+      "groundOffset": [0, 0, 0],
+      "animationClips": [],
+      "textureInfo": {},
+      "lodLevels": [],
+      "verified": false,
+      "official": false
+    }
+  ]
+}

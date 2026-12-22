@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>E4-2 寫實環境展示</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #10151c; color: #dbe6f5;
+    font: 11px/1.5 -apple-system, BlinkMacSystemFont, sans-serif; overflow: hidden; }
+  #cvbox { position: absolute; inset: 0; }
+  canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+  #hud { position: absolute; left: 8px; top: calc(8px + env(safe-area-inset-top)); right: 8px; max-width: 74vw;
+    padding: 6px 8px; border: 1px solid rgba(90,140,220,.5); border-radius: 8px;
+    background: rgba(8,12,20,.78); pointer-events: none; font-size: 10px; line-height: 1.45;
+    white-space: pre-wrap; word-break: break-word; }
+  #hud b { color: #8fd0ff; }
+  .ok { color: #86e2a6; } .bad { color: #ff9292; } .warn { color: #ffd68a; }
+  #btns { position: absolute; left: 8px; bottom: calc(8px + env(safe-area-inset-bottom)); right: 8px;
+    display: flex; flex-wrap: wrap; gap: 4px; }
+  button { font: 11px -apple-system, sans-serif; padding: 6px 9px; border-radius: 7px;
+    border: 1px solid rgba(90,140,220,.55); background: rgba(18,26,38,.9); color: #d7e6ff; }
+  button:active { background: #24354d; }
+  #list { position: absolute; left: 10px; right: 10px; top: calc(12px + env(safe-area-inset-top));
+    bottom: calc(74px + env(safe-area-inset-bottom)); overflow: auto; padding: 10px 12px;
+    border: 1px solid rgba(90,140,220,.6); border-radius: 10px; background: rgba(8,12,20,.95);
+    display: none; font-size: 10px; line-height: 1.5; }
+  #list h3 { font-size: 12px; margin: 9px 0 4px; color: #8fd0ff; }
+  #list table { border-collapse: collapse; width: 100%; }
+  #list th, #list td { border: 1px solid rgba(120,150,190,.3); padding: 3px 4px;
+    text-align: left; vertical-align: top; word-break: break-word; }
+  #list th { color: #9fc6ee; font-weight: 600; }
+</style>
+</head>
+<body>
+<div id="cvbox"></div>
+<div id="hud">E4-2 寫實環境展示載入中…</div>
+<div id="btns">
+  <button id="bDef">預設視角</button>
+  <button id="bBank">河岸低角</button>
+  <button id="bBridge">道路橋</button>
+  <button id="bRidge">高地岩石</button>
+  <button id="bOver">高空全覽</button>
+  <button id="bAuto">自動環繞：開</button>
+  <button id="bQual">畫質：平衡</button>
+  <button id="bList">材質／授權清單</button>
+</div>
+<div id="list"></div>
+<script type="module" src="./E4_2_環境場景.js"></script>
+</body>
+</html>
