@@ -561,6 +561,11 @@
     <label class="check"><input type="checkbox" id="rememberToken"> 記住這台裝置（不勾只留在這個分頁，關掉就沒了）</label>
     <div class="row"><button type="button" class="pill" id="saveTokenBtn">儲存 token</button></div>
     <p class="msg" id="syncMsg" role="status"></p>
+
+    <h3>備份留言資料</h3>
+    <p class="hint">把每款遊戲的留言、評分和玩家帳號抓下來，打包成一個 JSON 檔下載（檔名帶日期），方便自己留底；讀不到的遊戲會跳過。</p>
+    <div class="row"><button type="button" class="pill" id="backupBtn">備份留言</button></div>
+    <p class="msg" id="backupMsg" role="status"></p>
   </section>
 
   <footer>
@@ -1344,9 +1349,9 @@ function startGallery() {
   route();
 }
 </script>
-<script src="site.js?v=4"></script>
+<script src="site.js?v=5"></script>
 <script src="help.js?v=1"></script>
 <script src="player.js?v=7"></script>
-<script src="comments.js?v=17"></script>
+<script src="comments.js?v=18"></script>
 </body>
 </html>

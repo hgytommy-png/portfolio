@@ -573,6 +573,97 @@
     if (token) syncMsg.classList.add('ok');
   });
 
+  /* ---------- 備份留言：每款遊戲的留言、評分和玩家帳號打包成一個 JSON 下載 ---------- */
+  const BACKUP_API = 'https://textdb.online/';
+  const PLAYERS_KEY = 'hgytommy-pf-players';
+  const backupBtn = $('backupBtn');
+  const backupMsg = $('backupMsg');
+  let backingUp = false;
+
+  const decodeB64uText = (text) => new TextDecoder().decode(unb64uBytes(text));
+
+  async function backupRead(key) {
+    const res = await fetch(BACKUP_API + key + '?t=' + Date.now(), { cache: 'no-store' });
+    if (res.status === 404) return '';
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    return (await res.text()).trim();
+  }
+
+  function backupDecode(raw) {
+    if (!raw) return null;
+    return JSON.parse(decodeB64uText(raw));
+  }
+
+  function backupName(d) {
+    const p = (n) => String(n).padStart(2, '0');
+    return 'portfolio-backup-' + d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + '.json';
+  }
+
+  backupBtn.addEventListener('click', async () => {
+    if (backingUp) return;
+    if (!window.gameCommentKey) {
+      backupMsg.classList.remove('ok');
+      backupMsg.textContent = '留言區還沒準備好，稍後再試。';
+      return;
+    }
+    backingUp = true;
+    backupBtn.disabled = true;
+    backupMsg.classList.remove('ok');
+    backupMsg.textContent = '正在備份留言…';
+    try {
+      const list = currentGames();
+      const results = new Array(list.length).fill(null);
+      for (let i = 0; i < list.length; i += 5) {
+        const chunk = list.slice(i, i + 5);
+        await Promise.all(chunk.map(async (g, j) => {
+          const idx = i + j;
+          const key = window.gameCommentKey(g);
+          try {
+            const data = backupDecode(await backupRead(key));
+            results[idx] = {
+              title: g.title || '',
+              key,
+              comments: data && Array.isArray(data.c) ? data.c : [],
+              ratings: data && Array.isArray(data.r) ? data.r : [],
+            };
+          } catch (e) {
+            results[idx] = null;
+          }
+        }));
+      }
+      const games = [];
+      let skipped = 0;
+      results.forEach((r) => { if (r) games.push(r); else skipped += 1; });
+      let players = [];
+      let playersOk = true;
+      try {
+        const pdata = backupDecode(await backupRead(PLAYERS_KEY));
+        players = pdata && Array.isArray(pdata.p) ? pdata.p : [];
+      } catch (e) { playersOk = false; }
+      const now = new Date();
+      const out = { exportedAt: now.toISOString(), games, players };
+      const blob = new Blob([JSON.stringify(out, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = backupName(now);
+      document.body.append(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 4000);
+      backupMsg.textContent = '成功備份 ' + games.length + ' 款遊戲' +
+        (skipped ? '（' + skipped + ' 款讀不到，已跳過）' : '') +
+        (playersOk ? '' : '；玩家帳號讀不到') +
+        '，檔案已開始下載。';
+      backupMsg.classList.add('ok');
+    } catch (e) {
+      backupMsg.textContent = '備份失敗，請檢查網路後再試。';
+    } finally {
+      backingUp = false;
+      backupBtn.disabled = false;
+    }
+  });
+
   /* ---------- 隱私與資料：看狀態、登出、清除這台裝置的資料 ---------- */
   const privacyDlg = $('privacyDlg');
   const privacyState = $('privacyState');

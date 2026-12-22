@@ -765,6 +765,8 @@
   });
 
   window.showGameComments = openComments;
+  // 讓作者面板的「備份留言」用同一個 textdb key 算法
+  window.gameCommentKey = gameKey;
 
   // 如果 startGallery 比這支 script 先跑（games.js 從快取載入），這時才抓得到卡片統計
   if (window.refreshGameStats) window.refreshGameStats();

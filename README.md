@@ -25,8 +25,9 @@
 右上「作者登入」用 `authors.js` 的帳號密碼登入；登入後（存在分頁的 sessionStorage）可以：
 
 - 看 **今日／本週／本月／總計** 瀏覽次數：用 [Abacus](https://abacus.jasoncameron.dev) 免費計數 API（命名空間 `hgytommy-portfolio`），每個新分頁算一次，重新整理不重複算。
-- **新增／刪除作品**、**新增作者帳號**：
+- **新增／刪除作品**、**新增作者帳號**、**留言備份**：
   - 在作者面板最下面貼上 GitHub **fine-grained token**（只給這個 repo 的 Contents 讀寫）→ 變更會直接 commit 到 `games.js`／`authors.js`，GitHub Pages 約 1 分鐘後更新。
+  - 「備份留言」按鈕會把每款遊戲的留言、評分和玩家帳號抓下來，打包成一個 JSON 檔下載（檔名 `portfolio-backup-YYYY-MM-DD.json`），讀不到的遊戲會跳過並顯示成功備份幾款。
   - 沒有 token 時，變更留在這台裝置的 `localStorage` 草稿（其他訪客看不到）；等 `games.js` 跟草稿一樣時草稿會自動清掉。
 - token 只存在這台裝置的瀏覽器：勾「記住這台裝置」放 `localStorage`，不勾只放這個分頁的 `sessionStorage`（關掉就沒了），登出作者時也會清掉分頁的 token；不會進 repo。
 
