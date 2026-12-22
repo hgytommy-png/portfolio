@@ -32,6 +32,10 @@
   const asEl = $('commentAs');
   const loginHintEl = $('commentLoginHint');
   const authorHintEl = $('commentAuthorHint');
+  const searchBox = $('commentSearchBox');
+  const searchInput = $('commentSearch');
+  const searchClear = $('commentSearchClear');
+  const noMatchEl = $('commentNoMatch');
 
   let player = null;
   let author = null;
@@ -42,6 +46,34 @@
   let loadSeq = 0;
   let sending = false;
   let ratingBusy = false;
+  let query = '';
+
+  // 留言搜尋：輸入 1 個字以上就只顯示內容包含關鍵字的留言（大小寫不分）
+  function applyQuery() {
+    query = searchInput ? searchInput.value.trim().toLowerCase() : '';
+    if (searchBox) searchBox.classList.toggle('has-text', !!(searchInput && searchInput.value));
+    renderList();
+  }
+
+  if (searchInput) {
+    searchInput.addEventListener('input', applyQuery);
+    searchInput.addEventListener('search', applyQuery);
+  }
+  if (searchClear) {
+    searchClear.addEventListener('click', () => {
+      if (!searchInput) return;
+      searchInput.value = '';
+      applyQuery();
+      searchInput.focus();
+    });
+  }
+
+  function resetQuery() {
+    query = '';
+    if (searchInput) searchInput.value = '';
+    if (searchBox) searchBox.classList.remove('has-text');
+    if (noMatchEl) noMatchEl.hidden = true;
+  }
 
   const getMe = () => (window.getPlayer ? window.getPlayer() : null);
 
@@ -307,14 +339,15 @@
     }
   }
 
-  function commentNode(c) {
+  function commentNode(c, onlyReplies) {
     const li = document.createElement('li');
     const text = document.createElement('p');
     text.textContent = c.t;
     li.append(whoLine(c.n, !!c.a, c.w, !!c.pin), text);
     li.append(likeRow(c, c.n, (btn) => toggleLike(false, c, null, btn)));
 
-    const replies = (Array.isArray(c.rp) ? c.rp : []).filter(validReply).sort((a, b) => a.w - b.w);
+    const allReplies = (Array.isArray(c.rp) ? c.rp : []).filter(validReply).sort((a, b) => a.w - b.w);
+    const replies = Array.isArray(onlyReplies) ? onlyReplies : allReplies;
     if (replies.length) {
       const ul = document.createElement('ul');
       ul.className = 'c-replies';
@@ -537,8 +570,25 @@
     // 三層：置頂永遠最上面 → 會員的留言 → 一般留言（同層照時間新到舊）
     const rank = (c) => (c.pin ? 2 : isMemberName(c.n) ? 1 : 0);
     const sorted = [...items].sort((a, b) => rank(b) - rank(a) || b.w - a.w);
+    const q = query;
     emptyEl.hidden = sorted.length > 0;
-    sorted.forEach((c) => listEl.append(commentNode(c)));
+    let shown = 0;
+    sorted.forEach((c) => {
+      if (!q) {
+        listEl.append(commentNode(c));
+        shown += 1;
+        return;
+      }
+      const hit = (t) => String(t == null ? '' : t).toLowerCase().includes(q);
+      const commentHit = hit(c.t);
+      const replies = (Array.isArray(c.rp) ? c.rp : []).filter(validReply).sort((a, b) => a.w - b.w);
+      const matched = replies.filter((r) => hit(r.t));
+      if (!commentHit && !matched.length) return;
+      // 留言本身符合就整串顯示；只有作者回覆符合時，保留符合的回覆在該留言下
+      listEl.append(commentNode(c, commentHit ? null : matched));
+      shown += 1;
+    });
+    if (noMatchEl) noMatchEl.hidden = !(q && sorted.length > 0 && shown === 0);
   }
 
   /* ---------- 星級評分 ---------- */
@@ -676,6 +726,7 @@
     myRating = 0;
     listEl.replaceChildren();
     emptyEl.hidden = true;
+    resetQuery();
     ratingTextEl.textContent = '讀取評分中…';
     ratingMineEl.hidden = true;
     paintStars();
