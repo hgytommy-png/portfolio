@@ -154,6 +154,7 @@
   .pc-av .av{width:64px; height:64px}
   .pc-av .av.av-init{font-size:26px; line-height:64px}
   .pcard h2{margin:10px 0 0; font-size:19px; text-align:center; overflow-wrap:anywhere}
+  .pc-title{margin:6px 0 0; font-size:13px; font-weight:700; text-align:center; color:var(--text); overflow-wrap:anywhere}
   .pc-meta{display:flex; flex-wrap:wrap; gap:8px; justify-content:center; align-items:center; margin-top:10px; font-size:12.5px; color:var(--muted)}
   .pc-meta .c-member{font-size:11.5px; padding:2px 9px}
   .pc-count{margin:6px 0 0; font-size:12.5px; color:var(--muted)}
@@ -724,6 +725,7 @@
 <dialog id="playerCardDlg" class="pcard" aria-labelledby="pcName">
   <div class="pc-av" id="pcAvatar"></div>
   <h2 id="pcName"></h2>
+  <p class="pc-title" id="pcTitle" hidden></p>
   <div class="pc-meta" id="pcMeta"></div>
   <p class="pc-count" id="pcCount"></p>
   <div class="row"><button type="button" class="pill solid" id="pcClose">關閉</button></div>
@@ -1373,7 +1375,7 @@ function startGallery() {
 </script>
 <script src="site.js?v=6"></script>
 <script src="help.js?v=1"></script>
-<script src="player.js?v=10"></script>
-<script src="comments.js?v=21"></script>
+<script src="player.js?v=11"></script>
+<script src="comments.js?v=22"></script>
 </body>
 </html>

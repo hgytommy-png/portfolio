@@ -113,6 +113,7 @@
   const cardDlg = $('playerCardDlg');
   const cardAvatar = $('pcAvatar');
   const cardName = $('pcName');
+  const cardTitle = $('pcTitle');
   const cardMeta = $('pcMeta');
   const cardCount = $('pcCount');
   const nameKey = (name) => String(name == null ? '' : name).trim().toLowerCase();
@@ -127,6 +128,12 @@
       if (window.buildAvatar) cardAvatar.append(window.buildAvatar(who, acc ? acc.av : ''));
     }
     if (cardName) cardName.textContent = who;
+    // 有稱號的會員，小卡名字下方多顯示「會員・稱號」；沒填就維持原樣
+    if (cardTitle) {
+      const ttl = acc && acc.m && typeof acc.ttl === 'string' ? acc.ttl : '';
+      cardTitle.hidden = !ttl;
+      cardTitle.textContent = ttl ? '會員・' + ttl : '';
+    }
     if (cardMeta) {
       cardMeta.replaceChildren();
       if (acc && acc.m) {

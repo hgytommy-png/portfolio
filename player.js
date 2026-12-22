@@ -369,7 +369,9 @@
       return;
     }
     const st = memberStyles.get(player.key);
-    btn.replaceChildren(avatarEl(player.name, st ? st.av : ''), document.createTextNode('玩家：' + player.name));
+    // 會員有填稱號時，右上角標籤在名字後面顯示「・稱號」；沒填就維持原樣
+    const ttl = st && st.ttl ? '・' + st.ttl : '';
+    btn.replaceChildren(avatarEl(player.name, st ? st.av : ''), document.createTextNode('玩家：' + player.name + ttl));
   }
 
   function paint(message, ok) {
