@@ -296,6 +296,29 @@
   .mc-pink{color:var(--mc-pink)}
   .c-bdg{font-weight:400; margin-left:3px; font-size:12px}
   .swatches{display:flex; flex-wrap:wrap; gap:9px; margin-top:10px}
+  .av{
+    display:inline-block; width:20px; height:20px; border-radius:50%; flex:0 0 auto;
+    overflow:hidden; line-height:0; vertical-align:middle;
+  }
+  .av svg{display:block; width:100%; height:100%}
+  .av.av-init{
+    background:color-mix(in srgb, var(--muted) 24%, transparent); color:var(--text);
+    font-size:11px; line-height:20px; text-align:center; font-weight:700;
+  }
+  .c-replies .av{width:18px; height:18px}
+  .c-replies .av.av-init{font-size:10px; line-height:18px}
+  .pill .av{width:18px; height:18px}
+  .pill .av.av-init{font-size:10px; line-height:18px}
+  .avatars{display:flex; flex-wrap:wrap; gap:8px; margin-top:10px}
+  .avatar-pick{
+    width:36px; height:36px; padding:0; border-radius:50%; border:2px solid transparent; background:none;
+    cursor:pointer; -webkit-tap-highlight-color:transparent; touch-action:manipulation;
+    transition:transform .12s ease, border-color .15s ease, box-shadow .15s ease;
+  }
+  .avatar-pick .av{display:block; width:100%; height:100%}
+  .avatar-pick .av.av-init{font-size:13px; line-height:32px}
+  .avatar-pick[aria-pressed="true"]{border-color:var(--text); box-shadow:0 0 0 3px color-mix(in srgb, var(--text) 24%, transparent)}
+  .avatar-pick:active{transform:scale(.9)}
   .swatch{
     width:30px; height:30px; padding:0; border-radius:999px; border:2px solid var(--line);
     background:currentColor; cursor:pointer;
@@ -602,7 +625,8 @@
     <p class="hint">已登入：<b id="playerWho"></b> <span class="c-member" id="playerMemberTag" hidden>會員</span></p>
     <p class="hint" id="playerMemberState"></p>
     <div id="playerStyle" hidden>
-      <p class="hint">留言樣式：名字顏色與徽章會顯示在留言串，所有訪客都看得到。</p>
+      <p class="hint">留言樣式：頭像、名字顏色與徽章會顯示在留言串，所有訪客都看得到。</p>
+      <div class="avatars" id="styleAvatars" role="group" aria-label="留言頭像"></div>
       <div class="swatches" id="styleColors" role="group" aria-label="留言名稱顏色"></div>
       <div class="badge-picks" id="styleBadges" role="group" aria-label="留言名字後的徽章"></div>
       <p class="msg" id="styleMsg" role="status"></p>
@@ -1285,7 +1309,7 @@ function startGallery() {
 </script>
 <script src="site.js?v=4"></script>
 <script src="help.js?v=1"></script>
-<script src="player.js?v=4"></script>
-<script src="comments.js?v=13"></script>
+<script src="player.js?v=5"></script>
+<script src="comments.js?v=14"></script>
 </body>
 </html>

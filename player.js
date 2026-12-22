@@ -29,6 +29,7 @@
   const memberTag = $('playerMemberTag');
   const memberState = $('playerMemberState');
   const styleBox = $('playerStyle');
+  const styleAvatars = $('styleAvatars');
   const styleColors = $('styleColors');
   const styleBadges = $('styleBadges');
   const styleMsg = $('styleMsg');
@@ -60,10 +61,48 @@
   const PALETTE = ['violet', 'blue', 'teal', 'green', 'amber', 'pink'];
   const PALETTE_LABEL = { violet: '紫', blue: '藍', teal: '青', green: '綠', amber: '黃', pink: '粉' };
   const BADGES = ['star', 'heart'];
+  // 會員頭像：12 個內建圖示（色塊＋簡單白色圖案），存在帳號資料的 av
+  const AVATARS = [
+    { id: 'star', label: '紫星', bg: '#7c5cff', shape: '<path d="M12 4.4l2.5 5.2 5.7.7-4.2 3.9 1.1 5.7L12 17l-5.1 2.9 1.1-5.7-4.2-3.9 5.7-.7z" fill="#fff"/>' },
+    { id: 'heart', label: '粉心', bg: '#e0508f', shape: '<path d="M12 19.2S5 14.9 5 9.8C5 7.7 6.7 6.4 8.4 6.4c1.4 0 2.7.8 3.6 2 .9-1.2 2.2-2 3.6-2C17.3 6.4 19 7.7 19 9.8c0 5.1-7 9.4-7 9.4z" fill="#fff"/>' },
+    { id: 'moon', label: '藍月', bg: '#4f6bd5', shape: '<circle cx="12" cy="12" r="7.2" fill="#fff"/><circle cx="15.2" cy="10" r="6.2" fill="{bg}"/>' },
+    { id: 'sun', label: '黃日', bg: '#e0a012', shape: '<circle cx="12" cy="12" r="3.8" fill="#fff"/><g stroke="#fff" stroke-width="1.8" stroke-linecap="round" fill="none"><path d="M12 4.6v2M12 17.4v2M4.6 12h2M17.4 12h2M6.8 6.8l1.4 1.4M15.8 15.8l1.4 1.4M17.2 6.8l-1.4 1.4M8.2 15.8l-1.4 1.4"/></g>' },
+    { id: 'bolt', label: '橘電', bg: '#f06a3a', shape: '<path d="M13.4 4.4L6.8 13h4.2l-1 6.6L16.8 11h-4.2z" fill="#fff"/>' },
+    { id: 'drop', label: '青滴', bg: '#0fa3b5', shape: '<path d="M12 4.4c3.4 4 5.4 6.6 5.4 9.3a5.4 5.4 0 01-10.8 0c0-2.7 2-5.3 5.4-9.3z" fill="#fff"/>' },
+    { id: 'leaf', label: '綠葉', bg: '#2f9e5f', shape: '<path d="M6.4 17.6C6.4 11 10 6.5 17.6 6.4c0 7.6-4.5 11.2-11.2 11.2z" fill="#fff"/><path d="M7.2 16.8L14.6 9.4" stroke="{bg}" stroke-width="1.6" stroke-linecap="round"/>' },
+    { id: 'cloud', label: '灰雲', bg: '#64748b', shape: '<g fill="#fff"><circle cx="9" cy="13" r="3.4"/><circle cx="13" cy="10.8" r="4"/><circle cx="16" cy="13.4" r="2.8"/><rect x="8" y="13" width="9" height="3.6" rx="1.8"/></g>' },
+    { id: 'note', label: '紫音', bg: '#c026a8', shape: '<g fill="#fff"><circle cx="9.4" cy="16" r="2.6"/><rect x="11.3" y="5.4" width="1.9" height="10.6"/><path d="M13.2 5.4l4 1.2v2.6l-4-1.2z"/></g>' },
+    { id: 'flame', label: '紅焰', bg: '#d63b2f', shape: '<path d="M12 4.6c2.8 3 5 5.4 5 8.8a5 5 0 01-10 0c0-1.8 1-3 2-4 .2 1.3.9 2 1.6 2-.4-2.4-.2-4.6 1.4-6.8z" fill="#fff"/>' },
+    { id: 'peak', label: '褐山', bg: '#8a6a4a', shape: '<path d="M4.2 17.6l4.6-8.2 3 4.6 1.7-2.5 6.3 6.1z" fill="#fff"/>' },
+    { id: 'bloom', label: '綠花', bg: '#6b8f1f', shape: '<g fill="#fff"><circle cx="12" cy="8.2" r="2.8"/><circle cx="12" cy="15.8" r="2.8"/><circle cx="8.2" cy="12" r="2.8"/><circle cx="15.8" cy="12" r="2.8"/></g><circle cx="12" cy="12" r="2.2" fill="{bg}"/>' },
+  ];
+  const AVATAR_IDS = AVATARS.map((a) => a.id);
   const readStyle = (p) => ({
     col: PALETTE.includes(p.col) ? p.col : '',
     bdg: BADGES.includes(p.bdg) ? p.bdg : '',
+    av: AVATAR_IDS.includes(p.av) ? p.av : '',
   });
+  // 名字左邊的頭像：會員挑了就用內建頭像，其他一律用名字的第一個字
+  const initialOf = (name) => {
+    const s = String(name == null ? '' : name).trim();
+    if (!s) return '?';
+    return [...s][0].toUpperCase();
+  };
+  function avatarEl(name, avId) {
+    const av = AVATARS.find((a) => a.id === avId);
+    const el = document.createElement('span');
+    el.className = 'av' + (av ? '' : ' av-init');
+    el.setAttribute('aria-hidden', 'true');
+    if (av) {
+      el.innerHTML = '<svg viewBox="0 0 24 24" focusable="false"><circle cx="12" cy="12" r="12" fill="' + av.bg + '"/>' +
+        av.shape.replace(/\{bg\}/g, av.bg) + '</svg>';
+    } else {
+      el.textContent = initialOf(name);
+    }
+    return el;
+  }
+  window.buildAvatar = avatarEl;
+  window.getAvatarList = () => AVATARS;
   const applyMembers = (list) => {
     const members = list.filter((p) => p && p.m);
     memberKeys = new Set(members.map((p) => p.k));
@@ -143,6 +182,7 @@
 
   function paintMember() {
     const member = !!(player && memberKeys.has(player.key));
+    paintTopbar();
     if (memberTag) memberTag.hidden = !member;
     if (memberState) {
       if (!player) memberState.textContent = '';
@@ -158,19 +198,45 @@
     }
   }
 
-  /* ---------- 會員的留言樣式：名稱顏色與徽章（存在帳號資料裡，換裝置也一樣） ---------- */
-  let styleSel = { col: '', bdg: '' };
+  /* ---------- 會員的留言樣式：頭像、名稱顏色與徽章（存在帳號資料裡，換裝置也一樣） ---------- */
+  let styleSel = { col: '', bdg: '', av: '' };
   let styleOwner = '';
   const swatches = [];
+  const avatarPicks = [];
 
   function buildStylePicks() {
     if (!styleColors || !styleBadges) return;
+    if (styleAvatars) {
+      const none = document.createElement('button');
+      none.type = 'button';
+      none.className = 'avatar-pick none';
+      const noneAv = document.createElement('span');
+      noneAv.className = 'av av-init';
+      noneAv.setAttribute('aria-hidden', 'true');
+      noneAv.textContent = '預';
+      none.append(noneAv);
+      none.setAttribute('aria-label', '頭像：預設（名字首字）');
+      none.addEventListener('click', () => pickStyle(styleSel.col, styleSel.bdg, ''));
+      avatarPicks.push({ id: '', btn: none });
+      styleAvatars.append(none);
+      AVATARS.forEach((av) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'avatar-pick';
+        b.setAttribute('aria-label', '頭像：' + av.label);
+        b.setAttribute('aria-pressed', 'false');
+        b.append(avatarEl(av.label, av.id));
+        b.addEventListener('click', () => pickStyle(styleSel.col, styleSel.bdg, av.id));
+        avatarPicks.push({ id: av.id, btn: b });
+        styleAvatars.append(b);
+      });
+    }
     const none = document.createElement('button');
     none.type = 'button';
     none.className = 'swatch none';
     none.textContent = '預';
     none.setAttribute('aria-label', '預設（不指定顏色）');
-    none.addEventListener('click', () => pickStyle('', styleSel.bdg));
+    none.addEventListener('click', () => pickStyle('', styleSel.bdg, styleSel.av));
     swatches.push({ col: '', btn: none });
     styleColors.append(none);
     PALETTE.forEach((col) => {
@@ -178,7 +244,7 @@
       b.type = 'button';
       b.className = 'swatch mc-' + col;
       b.setAttribute('aria-label', '顏色：' + PALETTE_LABEL[col]);
-      b.addEventListener('click', () => pickStyle(col, styleSel.bdg));
+      b.addEventListener('click', () => pickStyle(col, styleSel.bdg, styleSel.av));
       swatches.push({ col, btn: b });
       styleColors.append(b);
     });
@@ -189,13 +255,13 @@
       b.dataset.bdg = p.bdg;
       b.textContent = p.text;
       b.setAttribute('aria-pressed', 'false');
-      b.addEventListener('click', () => pickStyle(styleSel.col, p.bdg));
+      b.addEventListener('click', () => pickStyle(styleSel.col, p.bdg, styleSel.av));
       styleBadges.append(b);
     });
   }
 
-  function pickStyle(col, bdg) {
-    styleSel = { col, bdg };
+  function pickStyle(col, bdg, av) {
+    styleSel = { col, bdg, av };
     if (styleMsg) {
       styleMsg.textContent = '';
       styleMsg.classList.remove('ok');
@@ -207,6 +273,7 @@
     const member = !!(player && memberKeys.has(player.key));
     if (styleBox) styleBox.hidden = !member;
     if (!member) return;
+    avatarPicks.forEach(({ id, btn }) => btn.setAttribute('aria-pressed', String(id === styleSel.av)));
     swatches.forEach(({ col, btn }) => btn.setAttribute('aria-pressed', String(col === styleSel.col)));
     if (styleBadges) {
       [...styleBadges.children].forEach((b) => {
@@ -221,7 +288,7 @@
   function syncStyle() {
     const me = player ? memberStyles.get(player.key) : null;
     styleOwner = player ? player.key : '';
-    styleSel = me ? { col: me.col, bdg: me.bdg } : { col: '', bdg: '' };
+    styleSel = me ? { col: me.col, bdg: me.bdg, av: me.av } : { col: '', bdg: '', av: '' };
     if (styleMsg) {
       styleMsg.textContent = '';
       styleMsg.classList.remove('ok');
@@ -229,8 +296,18 @@
     paintStyle();
   }
 
+  // 右上角的玩家標籤：名字左邊帶頭像（會員挑的，或名字首字）
+  function paintTopbar() {
+    if (!player) {
+      btn.textContent = '玩家登入';
+      return;
+    }
+    const st = memberStyles.get(player.key);
+    btn.replaceChildren(avatarEl(player.name, st ? st.av : ''), document.createTextNode('玩家：' + player.name));
+  }
+
   function paint(message, ok) {
-    btn.textContent = player ? '玩家：' + player.name : '玩家登入';
+    paintTopbar();
     signedIn.hidden = !player;
     form.hidden = !!player;
     if (player) whoEl.textContent = player.name;
@@ -424,12 +501,13 @@
 
   document.addEventListener('members:change', paintMember);
 
-  // 會員儲存自己的留言樣式（只有會員能存；顏色與徽章都限於預設清單）
+  // 會員儲存自己的留言樣式（只有會員能存；頭像、顏色與徽章都限於預設清單）
   window.savePlayerStyle = async (sel) => {
     if (!player) throw new Error('not signed in');
     if (!memberKeys.has(player.key)) throw new Error('not member');
     const col = PALETTE.includes(sel && sel.col) ? sel.col : '';
     const bdg = BADGES.includes(sel && sel.bdg) ? sel.bdg : '';
+    const av = AVATAR_IDS.includes(sel && sel.av) ? sel.av : '';
     const list = await load();
     const next = list.map((p) => {
       if (!p || p.k !== player.key) return p;
@@ -438,12 +516,14 @@
       else delete copy.col;
       if (bdg) copy.bdg = bdg;
       else delete copy.bdg;
+      if (av) copy.av = av;
+      else delete copy.av;
       return copy;
     });
     await save(next);
     applyMembers(next);
     document.dispatchEvent(new CustomEvent('members:change'));
-    return { col, bdg };
+    return { col, bdg, av };
   };
 
   buildStylePicks();

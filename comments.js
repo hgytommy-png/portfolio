@@ -104,12 +104,12 @@
     return !!(keys && keys.has(String(name == null ? '' : name).trim().toLowerCase()));
   };
 
-  // 會員自選的留言樣式（名稱顏色、徽章）；非會員或沒設定就是 null
+  // 會員自選的留言樣式（名稱顏色、徽章、頭像）；非會員或沒設定就是 null
   const memberStyleOf = (name) => {
     if (!window.getMemberStyles) return null;
     const map = window.getMemberStyles();
     const st = map ? map.get(String(name == null ? '' : name).trim().toLowerCase()) : null;
-    return st && (st.col || st.bdg) ? st : null;
+    return st && (st.col || st.bdg || st.av) ? st : null;
   };
 
   async function load(key) {
@@ -146,16 +146,19 @@
     head.className = 'c-head';
     const who = document.createElement('div');
     who.className = 'c-name';
+    const style = memberStyleOf(name);
+    // 名字左邊的頭像：會員挑的內建頭像，沒挑或一般玩家就用名字首字
+    if (window.buildAvatar) who.append(window.buildAvatar(name, style ? style.av : ''));
     const b = document.createElement('b');
     b.textContent = name;
     // 會員自選的名稱顏色與徽章（作者回覆維持原樣）
-    const style = isAuthor ? null : memberStyleOf(name);
-    if (style && style.col) b.classList.add('mc-' + style.col);
-    if (style && style.bdg) {
+    const colorStyle = isAuthor ? null : style;
+    if (colorStyle && colorStyle.col) b.classList.add('mc-' + colorStyle.col);
+    if (colorStyle && colorStyle.bdg) {
       const glyph = document.createElement('span');
       glyph.className = 'c-bdg';
       glyph.setAttribute('aria-hidden', 'true');
-      glyph.textContent = style.bdg === 'heart' ? '♥' : '★';
+      glyph.textContent = colorStyle.bdg === 'heart' ? '♥' : '★';
       b.append(glyph);
     }
     who.append(b);
