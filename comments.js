@@ -316,9 +316,46 @@
       li.append(ul);
     }
 
-    // 只有作者看得到「回覆」「置頂」「刪除」，訪客的畫面完全一樣
+    // 作者看得到「回覆」「置頂」「刪除」；登入的玩家在自己的留言旁也看得到「刪除」
     if (author) li.append(authorActions(c));
+    else if (canDeleteOwn(c)) li.append(ownActions(c));
     return li;
+  }
+
+  const canDeleteOwn = (c) => {
+    const me = getMe();
+    return !!(me && c && !c.a && nameKey(c.n) === me.key);
+  };
+
+  // 玩家自己的留言：只有一顆「刪除」（按兩次確認）
+  function ownActions(c) {
+    const row = document.createElement('div');
+    row.className = 'c-actions';
+    const delBtn = document.createElement('button');
+    delBtn.type = 'button';
+    delBtn.textContent = '刪除';
+    delBtn.setAttribute('aria-label', '刪除 ' + c.n + ' 的留言');
+    let armed = 0;
+    const disarm = () => {
+      armed = 0;
+      delBtn.textContent = '刪除';
+      delBtn.classList.remove('armed');
+    };
+    delBtn.addEventListener('click', () => {
+      const now = Date.now();
+      if (!armed || now - armed > 4000) {
+        armed = now;
+        delBtn.textContent = '再按一次';
+        delBtn.classList.add('armed');
+        setTimeout(() => { if (armed && Date.now() - armed >= 4000) disarm(); }, 4200);
+        return;
+      }
+      disarm();
+      delBtn.disabled = true;
+      removeComment(c, delBtn);
+    });
+    row.append(delBtn);
+    return row;
   }
 
   function authorActions(c) {
@@ -466,6 +503,9 @@
 
   async function removeComment(c, btn) {
     if (!currentKey) return;
+    // 只有作者，或登入同一個玩家帳號的本人，才能刪掉自己的留言
+    const me = getMe();
+    if (!getAuthor() && !(me && !c.a && nameKey(c.n) === me.key)) return;
     const key = currentKey;
     const seq = loadSeq;
     const target = cid(c);
