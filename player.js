@@ -515,7 +515,9 @@
       styleSave.disabled = true;
       try {
         styleSel = { ...styleSel, ttl: styleTitle ? styleTitle.value : '' };
-        await window.savePlayerStyle(styleSel);
+        const saved = await window.savePlayerStyle(styleSel);
+        styleSel = { ...styleSel, ...saved };
+        if (styleTitle) styleTitle.value = styleSel.ttl;
         styleMsg.textContent = '樣式已儲存，留言馬上換成新的樣子。';
         styleMsg.classList.add('ok');
       } catch (e) {
