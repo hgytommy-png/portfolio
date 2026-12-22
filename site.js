@@ -517,7 +517,45 @@
           memberMsg.classList.remove('ok');
         }
       });
-      li.append(b, state, btn);
+      // 刪除帳號：按兩次確認才從共用玩家帳號資料刪掉（之後不能用原本的名稱密碼登入）
+      const delBtn = document.createElement('button');
+      delBtn.type = 'button';
+      delBtn.className = 'pill thin';
+      delBtn.textContent = '刪除帳號';
+      delBtn.setAttribute('aria-label', '刪除 ' + p.n + ' 的玩家帳號');
+      let armed = 0;
+      delBtn.addEventListener('click', async () => {
+        const now = Date.now();
+        if (now - armed > 4000) {
+          armed = now;
+          delBtn.textContent = '再按一次';
+          delBtn.classList.add('solid');
+          delBtn.setAttribute('aria-label', '再按一次確認刪除 ' + p.n + ' 的玩家帳號');
+          return;
+        }
+        if (!window.deletePlayerAccount) {
+          memberMsg.textContent = '玩家帳號模組沒有載入，重新整理頁面後再試。';
+          memberMsg.classList.remove('ok');
+          return;
+        }
+        delBtn.disabled = true;
+        btn.disabled = true;
+        delBtn.textContent = '刪除中…';
+        try {
+          await window.deletePlayerAccount(p.k);
+          await drawPlayers();
+        } catch (e) {
+          delBtn.disabled = false;
+          btn.disabled = false;
+          delBtn.textContent = '刪除帳號';
+          delBtn.classList.remove('solid');
+          armed = 0;
+          delBtn.setAttribute('aria-label', '刪除 ' + p.n + ' 的玩家帳號');
+          memberMsg.textContent = '刪除失敗，請檢查網路後再試。';
+          memberMsg.classList.remove('ok');
+        }
+      });
+      li.append(b, state, btn, delBtn);
       memberListEl.append(li);
     });
     const members = list.filter((p) => p.m).length;

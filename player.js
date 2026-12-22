@@ -572,6 +572,18 @@
     return next.map((p) => ({ n: p.n, k: p.k, m: !!p.m }));
   };
 
+  // 作者刪除玩家帳號：從共用帳號資料移除，之後不能用原本的名稱密碼登入
+  window.deletePlayerAccount = async (key) => {
+    const list = await load();
+    const next = list.filter((p) => p && p.k !== key);
+    await save(next);
+    applyMembers(next);
+    if (player && player.key === key) doLogout('帳號已被作者刪除。');
+    else paintMember();
+    document.dispatchEvent(new CustomEvent('members:change'));
+    return next.map((p) => ({ n: p.n, k: p.k, m: !!p.m }));
+  };
+
   document.addEventListener('members:change', paintMember);
 
   // 會員儲存自己的留言樣式（只有會員能存；頭像、顏色、徽章與稱號都限於預設格式）
