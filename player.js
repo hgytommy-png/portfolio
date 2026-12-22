@@ -34,6 +34,64 @@
   const styleBadges = $('styleBadges');
   const styleMsg = $('styleMsg');
   const styleSave = $('styleSave');
+  const pwForm = $('pwForm');
+  const pwOld = $('pwOld');
+  const pwNew = $('pwNew');
+  const pwNew2 = $('pwNew2');
+  const pwMsg = $('pwMsg');
+  const pwSave = $('pwSave');
+
+  function clearPwForm(message) {
+    if (pwOld) pwOld.value = '';
+    if (pwNew) pwNew.value = '';
+    if (pwNew2) pwNew2.value = '';
+    if (pwMsg) {
+      pwMsg.textContent = message || '';
+      pwMsg.classList.remove('ok');
+    }
+  }
+
+  // 改密碼：先確認舊密碼，再存新的加鹽 PBKDF2 雜湊（其他裝置要用新密碼登入）
+  if (pwForm) {
+    pwForm.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      if (!player || busy) return;
+      const oldPass = pwOld.value;
+      const newPass = pwNew.value;
+      const again = pwNew2.value;
+      pwMsg.classList.remove('ok');
+      if (!oldPass) { pwMsg.textContent = '請輸入舊密碼。'; pwOld.focus(); return; }
+      if (newPass.length < 6) { pwMsg.textContent = '新密碼至少 6 個字。'; pwNew.focus(); return; }
+      if (newPass !== again) { pwMsg.textContent = '兩次新密碼不一樣。'; pwNew2.focus(); return; }
+      if (!window.crypto || !crypto.subtle) { pwMsg.textContent = '要在 https 的頁面才能改密碼。'; return; }
+      busy = true;
+      pwSave.disabled = true;
+      pwMsg.textContent = '更新密碼中…';
+      try {
+        const list = await load();
+        const existing = list.find((p) => p.k === player.key);
+        const ok = existing ? await matchPassword(player.key + ':' + oldPass, existing.h) : false;
+        if (!ok) {
+          pwMsg.textContent = '舊密碼不對。';
+          pwOld.focus();
+          return;
+        }
+        const hash = await newPasswordHash(player.key + ':' + newPass);
+        const next = list.map((p) => (p.k === player.key ? { ...p, h: hash } : p));
+        await save(next);
+        applyMembers(next);
+        document.dispatchEvent(new CustomEvent('members:change'));
+        clearPwForm();
+        pwMsg.textContent = '密碼已更新，其他裝置要用新密碼登入。';
+        pwMsg.classList.add('ok');
+      } catch (e) {
+        pwMsg.textContent = '更新失敗，請檢查網路後再試。';
+      } finally {
+        busy = false;
+        pwSave.disabled = false;
+      }
+    });
+  }
 
   const b64url = (text) => {
     const bytes = new TextEncoder().encode(text);
@@ -383,6 +441,7 @@
         player = { name, key };
         try { localStorage.setItem(SESSION, JSON.stringify(player)); } catch (e) {}
         passInput.value = '';
+        clearPwForm();
         busy = false;
         armIdle();
         paint('帳號建立了，已幫你登入。', true);
@@ -405,6 +464,7 @@
         applyMembers(list);
         try { localStorage.setItem(SESSION, JSON.stringify(player)); } catch (e) {}
         passInput.value = '';
+        clearPwForm();
         busy = false;
         armIdle();
         paint('已登入。', true);
@@ -429,6 +489,7 @@
     clearTimeout(idleTimer);
     player = null;
     try { localStorage.removeItem(SESSION); } catch (e) {}
+    clearPwForm();
     paint(message === undefined ? '已登出。' : message, true);
   }
 

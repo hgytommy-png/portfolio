@@ -320,6 +320,7 @@
   .avatar-pick .av.av-init{font-size:13px; line-height:32px}
   .avatar-pick[aria-pressed="true"]{border-color:var(--text); box-shadow:0 0 0 3px color-mix(in srgb, var(--text) 24%, transparent)}
   .avatar-pick:active{transform:scale(.9)}
+  .pw-title{margin-top:16px; padding-top:12px; border-top:1px solid var(--line); font-weight:700; color:var(--text)}
   .swatch{
     width:30px; height:30px; padding:0; border-radius:999px; border:2px solid var(--line);
     background:currentColor; cursor:pointer;
@@ -632,6 +633,16 @@
       <div class="badge-picks" id="styleBadges" role="group" aria-label="留言名字後的徽章"></div>
       <p class="msg" id="styleMsg" role="status"></p>
       <div class="row"><button type="button" class="pill" id="styleSave">儲存樣式</button></div>
+    </div>
+    <div id="pwBox">
+      <p class="hint pw-title">改密碼</p>
+      <form id="pwForm" novalidate>
+        <label class="field">舊密碼<input id="pwOld" type="password" autocomplete="current-password" required></label>
+        <label class="field">新密碼（至少 6 個字）<input id="pwNew" type="password" autocomplete="new-password" required></label>
+        <label class="field">再填一次新密碼<input id="pwNew2" type="password" autocomplete="new-password" required></label>
+        <p class="msg" id="pwMsg" role="status"></p>
+        <div class="row"><button type="submit" class="pill solid" id="pwSave">更新密碼</button></div>
+      </form>
     </div>
     <div class="row"><button type="button" class="pill" id="playerLogout">登出</button></div>
   </div>
@@ -1310,7 +1321,7 @@ function startGallery() {
 </script>
 <script src="site.js?v=4"></script>
 <script src="help.js?v=1"></script>
-<script src="player.js?v=5"></script>
+<script src="player.js?v=6"></script>
 <script src="comments.js?v=15"></script>
 </body>
 </html>
