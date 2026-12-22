@@ -146,12 +146,17 @@
     return !!(keys && keys.has(String(name == null ? '' : name).trim().toLowerCase()));
   };
 
-  // 會員自選的留言樣式（名稱顏色、徽章、頭像）；非會員或沒設定就是 null
+  // 會員自選的留言樣式（名稱顏色、徽章、頭像、稱號）；非會員或沒設定就是 null
   const memberStyleOf = (name) => {
     if (!window.getMemberStyles) return null;
     const map = window.getMemberStyles();
     const st = map ? map.get(String(name == null ? '' : name).trim().toLowerCase()) : null;
-    return st && (st.col || st.bdg || st.av) ? st : null;
+    return st && (st.col || st.bdg || st.av || st.ttl) ? st : null;
+  };
+  // 會員的稱號（最多 8 個字；沒填或不是會員就是空字串）
+  const memberTitleOf = (name) => {
+    const st = memberStyleOf(name);
+    return st && typeof st.ttl === 'string' ? st.ttl : '';
   };
 
   async function load(key) {
@@ -212,10 +217,11 @@
     // （在 DOM 裡放在名字後面、用 CSS 排到最前面，才不會把名字列的基線往下撐高）
     if (window.buildAvatar) whoBtn.append(window.buildAvatar(name, style ? style.av : ''));
     who.append(whoBtn);
-    if (!isAuthor && isMemberName(name)) {
+    if (isMemberName(name)) {
       const tag = document.createElement('span');
       tag.className = 'c-member';
-      tag.textContent = '會員';
+      const title = memberTitleOf(name);
+      tag.textContent = '會員' + (title ? '・' + title : '');
       who.append(tag);
     }
     if (pinned) {

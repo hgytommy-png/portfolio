@@ -31,6 +31,7 @@
   const styleBox = $('playerStyle');
   const styleAvatars = $('styleAvatars');
   const styleColors = $('styleColors');
+  const styleTitle = $('styleTitle');
   const styleBadges = $('styleBadges');
   const styleMsg = $('styleMsg');
   const styleSave = $('styleSave');
@@ -140,6 +141,7 @@
     col: PALETTE.includes(p.col) ? p.col : '',
     bdg: BADGES.includes(p.bdg) ? p.bdg : '',
     av: AVATAR_IDS.includes(p.av) ? p.av : '',
+    ttl: Array.from(String(p.ttl == null ? '' : p.ttl).trim()).slice(0, 8).join(''),
   });
   // 名字左邊的頭像：會員挑了就用內建頭像，其他一律用名字的第一個字
   const initialOf = (name) => {
@@ -262,7 +264,7 @@
   }
 
   /* ---------- 會員的留言樣式：頭像、名稱顏色與徽章（存在帳號資料裡，換裝置也一樣） ---------- */
-  let styleSel = { col: '', bdg: '', av: '' };
+  let styleSel = { col: '', bdg: '', av: '', ttl: '' };
   let styleOwner = '';
   const swatches = [];
   const avatarPicks = [];
@@ -324,7 +326,7 @@
   }
 
   function pickStyle(col, bdg, av) {
-    styleSel = { col, bdg, av };
+    styleSel = { col, bdg, av, ttl: styleTitle ? styleTitle.value : styleSel.ttl };
     if (styleMsg) {
       styleMsg.textContent = '';
       styleMsg.classList.remove('ok');
@@ -351,7 +353,8 @@
   function syncStyle() {
     const me = player ? memberStyles.get(player.key) : null;
     styleOwner = player ? player.key : '';
-    styleSel = me ? { col: me.col, bdg: me.bdg, av: me.av } : { col: '', bdg: '', av: '' };
+    styleSel = me ? { col: me.col, bdg: me.bdg, av: me.av, ttl: me.ttl } : { col: '', bdg: '', av: '', ttl: '' };
+    if (styleTitle) styleTitle.value = styleSel.ttl;
     if (styleMsg) {
       styleMsg.textContent = '';
       styleMsg.classList.remove('ok');
@@ -511,6 +514,7 @@
       styleMsg.textContent = '儲存中…';
       styleSave.disabled = true;
       try {
+        styleSel = { ...styleSel, ttl: styleTitle ? styleTitle.value : '' };
         await window.savePlayerStyle(styleSel);
         styleMsg.textContent = '樣式已儲存，留言馬上換成新的樣子。';
         styleMsg.classList.add('ok');
@@ -568,13 +572,14 @@
 
   document.addEventListener('members:change', paintMember);
 
-  // 會員儲存自己的留言樣式（只有會員能存；頭像、顏色與徽章都限於預設清單）
+  // 會員儲存自己的留言樣式（只有會員能存；頭像、顏色、徽章與稱號都限於預設格式）
   window.savePlayerStyle = async (sel) => {
     if (!player) throw new Error('not signed in');
     if (!memberKeys.has(player.key)) throw new Error('not member');
     const col = PALETTE.includes(sel && sel.col) ? sel.col : '';
     const bdg = BADGES.includes(sel && sel.bdg) ? sel.bdg : '';
     const av = AVATAR_IDS.includes(sel && sel.av) ? sel.av : '';
+    const ttl = Array.from(String(sel && sel.ttl == null ? '' : sel.ttl).trim()).slice(0, 8).join('');
     const list = await load();
     const next = list.map((p) => {
       if (!p || p.k !== player.key) return p;
@@ -585,12 +590,14 @@
       else delete copy.bdg;
       if (av) copy.av = av;
       else delete copy.av;
+      if (ttl) copy.ttl = ttl;
+      else delete copy.ttl;
       return copy;
     });
     await save(next);
     applyMembers(next);
     document.dispatchEvent(new CustomEvent('members:change'));
-    return { col, bdg, av };
+    return { col, bdg, av, ttl };
   };
 
   buildStylePicks();
