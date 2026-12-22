@@ -45,6 +45,48 @@
 
   const getMe = () => (window.getPlayer ? window.getPlayer() : null);
 
+  /* ---------- 玩家小卡：點名字或頭像打開（頭像、名字、會員、加入日期、這款遊戲的留言數） ---------- */
+  const cardDlg = $('playerCardDlg');
+  const cardAvatar = $('pcAvatar');
+  const cardName = $('pcName');
+  const cardMeta = $('pcMeta');
+  const cardCount = $('pcCount');
+  const nameKey = (name) => String(name == null ? '' : name).trim().toLowerCase();
+
+  function openCard(name) {
+    if (!cardDlg) return;
+    const key = nameKey(name);
+    const acc = window.getPlayerAccount ? window.getPlayerAccount(key) : null;
+    const who = acc ? acc.n : String(name == null ? '' : name).trim();
+    if (cardAvatar) {
+      cardAvatar.replaceChildren();
+      if (window.buildAvatar) cardAvatar.append(window.buildAvatar(who, acc ? acc.av : ''));
+    }
+    if (cardName) cardName.textContent = who;
+    if (cardMeta) {
+      cardMeta.replaceChildren();
+      if (acc && acc.m) {
+        const tag = document.createElement('span');
+        tag.className = 'c-member';
+        tag.textContent = '會員';
+        cardMeta.append(tag);
+      }
+      const date = document.createElement('span');
+      date.textContent = '加入日期：' + (acc && acc.w ? when(acc.w).split(' ')[0] : '—');
+      cardMeta.append(date);
+    }
+    if (cardCount) {
+      const count = items.filter((c) => c && nameKey(c.n) === key).length;
+      cardCount.textContent = '這款遊戲的留言數：' + count;
+    }
+    if (!cardDlg.open) cardDlg.showModal();
+  }
+
+  if (cardDlg) {
+    $('pcClose').addEventListener('click', () => cardDlg.close());
+    cardDlg.addEventListener('click', (event) => { if (event.target === cardDlg) cardDlg.close(); });
+  }
+
   const b64url = (text) => {
     const bytes = new TextEncoder().encode(text);
     let bin = '';
@@ -159,10 +201,17 @@
       glyph.textContent = colorStyle.bdg === 'heart' ? '♥' : '★';
       b.append(glyph);
     }
-    who.append(b);
+    // 名字與頭像是一顆按鈕：點下去打開玩家小卡
+    const whoBtn = document.createElement('button');
+    whoBtn.type = 'button';
+    whoBtn.className = 'c-who';
+    whoBtn.setAttribute('aria-haspopup', 'dialog');
+    whoBtn.addEventListener('click', () => openCard(name));
+    whoBtn.append(b);
     // 名字左邊的頭像：會員挑的內建頭像，沒挑或一般玩家就用名字首字
     // （在 DOM 裡放在名字後面、用 CSS 排到最前面，才不會把名字列的基線往下撐高）
-    if (window.buildAvatar) who.append(window.buildAvatar(name, style ? style.av : ''));
+    if (window.buildAvatar) whoBtn.append(window.buildAvatar(name, style ? style.av : ''));
+    who.append(whoBtn);
     if (!isAuthor && isMemberName(name)) {
       const tag = document.createElement('span');
       tag.className = 'c-member';

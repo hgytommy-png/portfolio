@@ -149,6 +149,15 @@
     box-shadow:var(--shadow);
   }
   dialog::backdrop{background:rgba(0,0,0,.6)}
+  dialog.pcard{width:min(300px, 88vw); text-align:center; padding:22px 18px 16px}
+  .pc-av{display:flex; justify-content:center}
+  .pc-av .av{width:64px; height:64px}
+  .pc-av .av.av-init{font-size:26px; line-height:64px}
+  .pcard h2{margin:10px 0 0; font-size:19px; text-align:center; overflow-wrap:anywhere}
+  .pc-meta{display:flex; flex-wrap:wrap; gap:8px; justify-content:center; align-items:center; margin-top:10px; font-size:12.5px; color:var(--muted)}
+  .pc-meta .c-member{font-size:11.5px; padding:2px 9px}
+  .pc-count{margin:6px 0 0; font-size:12.5px; color:var(--muted)}
+  .pcard .row{justify-content:center}
   dialog h2{margin:0 0 4px; font-size:18px}
   .field{display:flex; flex-direction:column; gap:6px; margin-top:10px; font-size:12.5px; color:var(--muted)}
   .field input{
@@ -272,6 +281,14 @@
   .comment-list p{margin:6px 0 0; font-size:14px; line-height:1.6; white-space:pre-wrap; overflow-wrap:anywhere}
   .comment-loading{color:var(--muted); font-size:13.5px}
   .comment-list .c-name{display:flex; align-items:center; gap:6px; min-width:0}
+  .c-who{
+    display:inline-flex; align-items:center; gap:6px; min-width:0;
+    border:0; background:none; padding:0; margin:0; font:inherit; color:inherit; text-align:left;
+    cursor:pointer; border-radius:6px;
+    -webkit-tap-highlight-color:transparent; touch-action:manipulation;
+  }
+  .c-who:active{opacity:.75}
+  .c-who:focus-visible{outline:2px solid var(--accent); outline-offset:2px}
   .c-author{
     font-size:10.5px; font-weight:700; letter-spacing:.04em; color:var(--accent);
     border:1px solid color-mix(in srgb, var(--accent) 42%, var(--line));
@@ -675,6 +692,14 @@
     <button type="button" class="pill thin" id="privacyClear">清除這台裝置的資料</button>
   </div>
   <p class="hint">「清除這台裝置的資料」會登出玩家和作者、清掉 token、玩過紀錄與偏好；作者草稿會保留。要按兩次確認。</p>
+</dialog>
+
+<dialog id="playerCardDlg" class="pcard" aria-labelledby="pcName">
+  <div class="pc-av" id="pcAvatar"></div>
+  <h2 id="pcName"></h2>
+  <div class="pc-meta" id="pcMeta"></div>
+  <p class="pc-count" id="pcCount"></p>
+  <div class="row"><button type="button" class="pill solid" id="pcClose">關閉</button></div>
 </dialog>
 
 <script>
@@ -1321,7 +1346,7 @@ function startGallery() {
 </script>
 <script src="site.js?v=4"></script>
 <script src="help.js?v=1"></script>
-<script src="player.js?v=6"></script>
-<script src="comments.js?v=15"></script>
+<script src="player.js?v=7"></script>
+<script src="comments.js?v=16"></script>
 </body>
 </html>

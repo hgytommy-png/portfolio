@@ -114,6 +114,7 @@
   /* 會員身分：跟帳號一起存在共用資料裡（p.m = 1），只有作者面板能開通 */
   let memberKeys = new Set();
   let memberStyles = new Map();
+  let playerIndex = new Map();
   let membersReady = false;
   // 留言名稱可選的顏色與徽章（顏色用 CSS 變數，淺色／深色主題各有一套）
   const PALETTE = ['violet', 'blue', 'teal', 'green', 'amber', 'pink'];
@@ -165,6 +166,10 @@
     const members = list.filter((p) => p && p.m);
     memberKeys = new Set(members.map((p) => p.k));
     memberStyles = new Map(members.map((p) => [p.k, readStyle(p)]));
+    // 玩家小卡用：每個帳號的名稱、加入時間、會員與樣式（不含密碼雜湊）
+    playerIndex = new Map(list.filter((p) => p && typeof p.k === 'string').map((p) => [p.k, {
+      n: p.n, k: p.k, w: typeof p.w === 'number' ? p.w : 0, m: !!p.m, ...readStyle(p),
+    }]));
     membersReady = true;
   };
 
@@ -524,6 +529,7 @@
   /* ---------- 會員：留言區讀徽章與樣式、作者面板開通／取消 ---------- */
   window.getMemberKeys = () => memberKeys;
   window.getMemberStyles = () => memberStyles;
+  window.getPlayerAccount = (name) => playerIndex.get(String(name == null ? '' : name).trim().toLowerCase()) || null;
 
   window.refreshMemberKeys = async () => {
     try {
