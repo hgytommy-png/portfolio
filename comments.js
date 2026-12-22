@@ -8,6 +8,7 @@
    *  留言：{ id, n: 名字, t: 內容, w: 時間, rp: [作者回覆], pin: 1（置頂）, lk: [按讚的玩家 key] }
    *  作者回覆：{ n, t, w, a: 1, lk: [按讚的玩家 key] }
    *  有登入玩家帳號才能留言與評分；顯示的名字就是登入的帳號名稱。
+   *  會員身分存在玩家帳號資料（m: 1，只有作者能開通），會員的名字旁多一個「會員」徽章。
    *  作者（作者面板登入）可以回覆某一則留言、刪除不適當的留言。
    * ------------------------------------------------------------------ */
 
@@ -95,6 +96,13 @@
 
   const likeList = (x) => (Array.isArray(x && x.lk) ? x.lk : []).filter((k) => typeof k === 'string');
 
+  // 會員身分由 player.js 從共用帳號資料讀出來（玩家 key 就是名稱去空白轉小寫）
+  const isMemberName = (name) => {
+    if (!window.getMemberKeys) return false;
+    const keys = window.getMemberKeys();
+    return !!(keys && keys.has(String(name == null ? '' : name).trim().toLowerCase()));
+  };
+
   async function load(key) {
     const res = await fetch(API + key + '?t=' + Date.now(), { cache: 'no-store' });
     if (!res.ok) throw new Error('HTTP ' + res.status);
@@ -124,7 +132,7 @@
   };
 
   /* ---------- 留言列表（含作者回覆與刪除） ---------- */
-  function whoLine(name, isAuthor, w, pinned) {
+  function whoLine(name, isAuthor, w, pinned, member) {
     const head = document.createElement('div');
     head.className = 'c-head';
     const who = document.createElement('div');
@@ -132,6 +140,12 @@
     const b = document.createElement('b');
     b.textContent = name;
     who.append(b);
+    if (member) {
+      const tag = document.createElement('span');
+      tag.className = 'c-member';
+      tag.textContent = '會員';
+      who.append(tag);
+    }
     if (pinned) {
       const pin = document.createElement('span');
       pin.className = 'c-pin';
@@ -154,7 +168,7 @@
     const li = document.createElement('li');
     const p = document.createElement('p');
     p.textContent = r.t;
-    li.append(whoLine(r.n, !!r.a, r.w), p);
+    li.append(whoLine(r.n, !!r.a, r.w, false, !r.a && isMemberName(r.n)), p);
     li.append(likeRow(r, r.n, (btn) => toggleLike(true, c, r, btn)));
     return li;
   }
@@ -219,7 +233,7 @@
     const li = document.createElement('li');
     const text = document.createElement('p');
     text.textContent = c.t;
-    li.append(whoLine(c.n, !!c.a, c.w, !!c.pin), text);
+    li.append(whoLine(c.n, !!c.a, c.w, !!c.pin, !c.a && isMemberName(c.n)), text);
     li.append(likeRow(c, c.n, (btn) => toggleLike(false, c, null, btn)));
 
     const replies = (Array.isArray(c.rp) ? c.rp : []).filter(validReply).sort((a, b) => a.w - b.w);
@@ -534,6 +548,7 @@
   function openComments(g) {
     currentKey = gameKey(g);
     author = getAuthor();
+    if (window.refreshMemberKeys) window.refreshMemberKeys();
     msg.textContent = '';
     msg.classList.remove('ok');
     textInput.value = '';
@@ -629,6 +644,11 @@
     author = getAuthor();
     applyAccess();
     renderList();
+  });
+
+  // 作者在作者面板開通／取消會員後，留言串的「會員」徽章跟著更新
+  document.addEventListener('members:change', () => {
+    if (currentKey) renderList();
   });
 
   window.showGameComments = openComments;

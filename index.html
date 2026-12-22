@@ -274,6 +274,11 @@
     border:1px solid color-mix(in srgb, #c9962e 45%, var(--line));
     border-radius:999px; padding:1px 7px; white-space:nowrap;
   }
+  .c-member{
+    font-size:10.5px; font-weight:700; letter-spacing:.04em; color:#8b7cf6;
+    border:1px solid color-mix(in srgb, #8b7cf6 48%, var(--line));
+    border-radius:999px; padding:1px 7px; white-space:nowrap;
+  }
   .c-replies{list-style:none; margin:9px 0 0; padding:0 0 0 11px; border-left:2px solid var(--line); display:flex; flex-direction:column; gap:9px}
   .c-replies li{border:0; border-radius:0; padding:0}
   .c-replies .c-head b{font-size:12.5px}
@@ -470,6 +475,11 @@
       <div class="row"><button type="submit" class="pill solid">建立帳號</button></div>
     </form>
 
+    <h3>會員管理</h3>
+    <p class="hint">只有作者能開通會員，一般玩家在自己的帳號面板沒有申請入口。會員在留言串的名字旁會顯示「會員」徽章；身分存在共用的帳號資料，換裝置登入也一樣。</p>
+    <ul class="work-list" id="memberList"></ul>
+    <p class="msg" id="memberMsg" role="status"></p>
+
     <h3>GitHub 同步</h3>
     <p class="hint">沒有 token 時，變更只留在這台裝置（草稿）。在 GitHub 建一個 fine-grained token（只給這個 repo 的 Contents 讀寫）貼在這裡，變更就會 commit 到 <code>games.js</code>／<code>authors.js</code>，所有訪客都看得到；token 只存在這台裝置的瀏覽器，不會上傳。</p>
     <div class="field">
@@ -562,7 +572,8 @@
     <button type="button" class="pill thin" id="playerClose" aria-label="關閉玩家登入">✕</button>
   </div>
   <div id="playerSignedIn" hidden>
-    <p class="hint">已登入：<b id="playerWho"></b></p>
+    <p class="hint">已登入：<b id="playerWho"></b> <span class="c-member" id="playerMemberTag" hidden>會員</span></p>
+    <p class="hint" id="playerMemberState"></p>
     <div class="row"><button type="button" class="pill" id="playerLogout">登出</button></div>
   </div>
   <p class="msg" id="playerMsg" role="status"></p>
@@ -1238,9 +1249,9 @@ function startGallery() {
   route();
 }
 </script>
-<script src="site.js?v=3"></script>
+<script src="site.js?v=4"></script>
 <script src="help.js?v=1"></script>
-<script src="player.js?v=2"></script>
-<script src="comments.js?v=10"></script>
+<script src="player.js?v=3"></script>
+<script src="comments.js?v=11"></script>
 </body>
 </html>

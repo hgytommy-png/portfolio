@@ -343,6 +343,8 @@
   const authorListEl = $('authorList');
   const authorForm = $('authorForm');
   const authorMsg = $('authorMsg');
+  const memberListEl = $('memberList');
+  const memberMsg = $('memberMsg');
   const syncMsg = $('syncMsg');
   const ghToken = $('ghToken');
   const rememberToken = $('rememberToken');
@@ -387,6 +389,7 @@
     if (pending) { syncMsg.textContent = pending; syncMsg.classList.add('ok'); }
     drawWorks();
     drawAuthors();
+    drawPlayers();
     loadStats();
     paintToken();
     armIdle();
@@ -465,6 +468,61 @@
       li.append(b, role);
       authorListEl.append(li);
     });
+  }
+
+  /* ---------- 會員管理：列出玩家帳號，作者可以開通／取消（一般玩家沒有入口） ---------- */
+  async function drawPlayers() {
+    if (!memberListEl) return;
+    clearNode(memberListEl);
+    memberMsg.classList.remove('ok');
+    if (!window.loadPlayerAccounts) { memberMsg.textContent = '玩家帳號模組沒有載入，重新整理頁面後再試。'; return; }
+    memberMsg.textContent = '正在讀取玩家帳號…';
+    let list = [];
+    try {
+      list = await window.loadPlayerAccounts();
+    } catch (e) {
+      memberMsg.textContent = '讀不到玩家帳號，請檢查網路後再試。';
+      return;
+    }
+    clearNode(memberListEl);
+    if (!list.length) {
+      const li = document.createElement('li');
+      li.textContent = '目前沒有玩家帳號。';
+      memberListEl.append(li);
+      memberMsg.textContent = '還沒有人建立玩家帳號。';
+      return;
+    }
+    list.slice().sort((a, b) => (b.m ? 1 : 0) - (a.m ? 1 : 0) || a.n.localeCompare(b.n)).forEach((p) => {
+      const li = document.createElement('li');
+      const b = document.createElement('b');
+      b.textContent = p.n;
+      const state = document.createElement('span');
+      state.className = 'hint';
+      state.textContent = p.m ? '會員' : '一般';
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'pill thin' + (p.m ? ' solid' : '');
+      btn.textContent = p.m ? '取消會員' : '設為會員';
+      btn.setAttribute('aria-label', (p.m ? '取消 ' : '把 ') + p.n + (p.m ? ' 的會員身分' : ' 設為會員'));
+      btn.addEventListener('click', async () => {
+        btn.disabled = true;
+        btn.textContent = '設定中…';
+        try {
+          await window.setPlayerMember(p.k, !p.m);
+          await drawPlayers();
+        } catch (e) {
+          btn.disabled = false;
+          btn.textContent = p.m ? '取消會員' : '設為會員';
+          memberMsg.textContent = '設定失敗，請檢查網路後再試。';
+          memberMsg.classList.remove('ok');
+        }
+      });
+      li.append(b, state, btn);
+      memberListEl.append(li);
+    });
+    const members = list.filter((p) => p.m).length;
+    memberMsg.textContent = '共 ' + list.length + ' 個帳號，' + members + ' 個會員。會員在留言串的名字旁會顯示「會員」徽章。';
+    memberMsg.classList.add('ok');
   }
 
   authorForm.addEventListener('submit', async (event) => {

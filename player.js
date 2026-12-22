@@ -5,6 +5,7 @@
    *  玩家帳號：存在 textdb.online 的共用紀錄，所有裝置都讀得到。
    *  密碼只存加鹽的 PBKDF2-SHA-256 雜湊（舊帳號是 SHA-256，登入時自動升級），不存明文。
    *  登入狀態只留在這台裝置（localStorage）；閒置 30 分鐘會自動登出。
+   *  會員身分（p.m: 1）跟帳號存在同一份紀錄裡，只有作者面板能開通或取消。
    * ------------------------------------------------------------------ */
 
   const API = 'https://textdb.online/';
@@ -25,6 +26,8 @@
   const loginBtn = $('playerLogin');
   const registerBtn = $('playerRegister');
   const logoutBtn = $('playerLogout');
+  const memberTag = $('playerMemberTag');
+  const memberState = $('playerMemberState');
 
   const b64url = (text) => {
     const bytes = new TextEncoder().encode(text);
@@ -43,6 +46,14 @@
 
   let player = null;
   let busy = false;
+
+  /* 會員身分：跟帳號一起存在共用資料裡（p.m = 1），只有作者面板能開通 */
+  let memberKeys = new Set();
+  let membersReady = false;
+  const applyMembers = (list) => {
+    memberKeys = new Set(list.filter((p) => p && p.m).map((p) => p.k));
+    membersReady = true;
+  };
 
   try {
     const saved = JSON.parse(localStorage.getItem(SESSION) || 'null');
@@ -114,11 +125,21 @@
     if (!res.ok || !json || json.status !== 1) throw new Error('HTTP ' + res.status);
   }
 
+  function paintMember() {
+    const member = !!(player && memberKeys.has(player.key));
+    if (memberTag) memberTag.hidden = !member;
+    if (!memberState) return;
+    if (!player) memberState.textContent = '';
+    else if (!membersReady) memberState.textContent = '正在確認會員身分…';
+    else memberState.textContent = member ? '會員：留言的名字旁會顯示「會員」徽章。' : '一般玩家帳號。';
+  }
+
   function paint(message, ok) {
     btn.textContent = player ? '玩家：' + player.name : '玩家登入';
     signedIn.hidden = !player;
     form.hidden = !!player;
     if (player) whoEl.textContent = player.name;
+    paintMember();
     nameInput.disabled = busy;
     passInput.disabled = busy;
     loginBtn.disabled = busy;
@@ -186,6 +207,7 @@
         const hash = await newPasswordHash(key + ':' + pass);
         const next = [...list, { n: name, k: key, h: hash, w: Date.now() }];
         await save(next);
+        applyMembers(next);
         player = { name, key };
         try { localStorage.setItem(SESSION, JSON.stringify(player)); } catch (e) {}
         passInput.value = '';
@@ -208,6 +230,7 @@
           } catch (e) {}
         }
         player = { name: existing.n, key: existing.k };
+        applyMembers(list);
         try { localStorage.setItem(SESSION, JSON.stringify(player)); } catch (e) {}
         passInput.value = '';
         busy = false;
@@ -246,6 +269,47 @@
   window.getPlayer = () => player;
   window.openPlayerDialog = openDialog;
 
+  /* ---------- 會員：留言區讀徽章、作者面板開通／取消 ---------- */
+  window.getMemberKeys = () => memberKeys;
+
+  window.refreshMemberKeys = async () => {
+    try {
+      applyMembers(await load());
+      paintMember();
+      document.dispatchEvent(new CustomEvent('members:change'));
+    } catch (e) {}
+    return memberKeys;
+  };
+
+  // 作者面板列出的帳號清單（只有名稱與會員與否對外；雜湊留在模組裡）
+  window.loadPlayerAccounts = async () => {
+    const list = await load();
+    applyMembers(list);
+    paintMember();
+    return list.map((p) => ({ n: p.n, k: p.k, m: !!p.m }));
+  };
+
+  window.setPlayerMember = async (key, on) => {
+    const list = await load();
+    const next = list.map((p) => {
+      if (!p || p.k !== key) return p;
+      if (!on) {
+        const copy = { ...p };
+        delete copy.m;
+        return copy;
+      }
+      return { ...p, m: 1 };
+    });
+    await save(next);
+    applyMembers(next);
+    paintMember();
+    document.dispatchEvent(new CustomEvent('members:change'));
+    return next.map((p) => ({ n: p.n, k: p.k, m: !!p.m }));
+  };
+
+  document.addEventListener('members:change', paintMember);
+
   paint();
   if (player) armIdle();
+  window.refreshMemberKeys();
 })();
