@@ -104,6 +104,14 @@
     return !!(keys && keys.has(String(name == null ? '' : name).trim().toLowerCase()));
   };
 
+  // 會員自選的留言樣式（名稱顏色、徽章）；非會員或沒設定就是 null
+  const memberStyleOf = (name) => {
+    if (!window.getMemberStyles) return null;
+    const map = window.getMemberStyles();
+    const st = map ? map.get(String(name == null ? '' : name).trim().toLowerCase()) : null;
+    return st && (st.col || st.bdg) ? st : null;
+  };
+
   async function load(key) {
     const res = await fetch(API + key + '?t=' + Date.now(), { cache: 'no-store' });
     if (!res.ok) throw new Error('HTTP ' + res.status);
@@ -133,15 +141,25 @@
   };
 
   /* ---------- 留言列表（含作者回覆與刪除） ---------- */
-  function whoLine(name, isAuthor, w, pinned, member) {
+  function whoLine(name, isAuthor, w, pinned) {
     const head = document.createElement('div');
     head.className = 'c-head';
     const who = document.createElement('div');
     who.className = 'c-name';
     const b = document.createElement('b');
     b.textContent = name;
+    // 會員自選的名稱顏色與徽章（作者回覆維持原樣）
+    const style = isAuthor ? null : memberStyleOf(name);
+    if (style && style.col) b.classList.add('mc-' + style.col);
+    if (style && style.bdg) {
+      const glyph = document.createElement('span');
+      glyph.className = 'c-bdg';
+      glyph.setAttribute('aria-hidden', 'true');
+      glyph.textContent = style.bdg === 'heart' ? '♥' : '★';
+      b.append(glyph);
+    }
     who.append(b);
-    if (member) {
+    if (!isAuthor && isMemberName(name)) {
       const tag = document.createElement('span');
       tag.className = 'c-member';
       tag.textContent = '會員';
@@ -169,7 +187,7 @@
     const li = document.createElement('li');
     const p = document.createElement('p');
     p.textContent = r.t;
-    li.append(whoLine(r.n, !!r.a, r.w, false, !r.a && isMemberName(r.n)), p);
+    li.append(whoLine(r.n, !!r.a, r.w, false), p);
     li.append(likeRow(r, r.n, (btn) => toggleLike(true, c, r, btn)));
     return li;
   }
@@ -234,7 +252,7 @@
     const li = document.createElement('li');
     const text = document.createElement('p');
     text.textContent = c.t;
-    li.append(whoLine(c.n, !!c.a, c.w, !!c.pin, !c.a && isMemberName(c.n)), text);
+    li.append(whoLine(c.n, !!c.a, c.w, !!c.pin), text);
     li.append(likeRow(c, c.n, (btn) => toggleLike(false, c, null, btn)));
 
     const replies = (Array.isArray(c.rp) ? c.rp : []).filter(validReply).sort((a, b) => a.w - b.w);

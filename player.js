@@ -28,6 +28,11 @@
   const logoutBtn = $('playerLogout');
   const memberTag = $('playerMemberTag');
   const memberState = $('playerMemberState');
+  const styleBox = $('playerStyle');
+  const styleColors = $('styleColors');
+  const styleBadges = $('styleBadges');
+  const styleMsg = $('styleMsg');
+  const styleSave = $('styleSave');
 
   const b64url = (text) => {
     const bytes = new TextEncoder().encode(text);
@@ -49,9 +54,20 @@
 
   /* 會員身分：跟帳號一起存在共用資料裡（p.m = 1），只有作者面板能開通 */
   let memberKeys = new Set();
+  let memberStyles = new Map();
   let membersReady = false;
+  // 留言名稱可選的顏色與徽章（顏色用 CSS 變數，淺色／深色主題各有一套）
+  const PALETTE = ['violet', 'blue', 'teal', 'green', 'amber', 'pink'];
+  const PALETTE_LABEL = { violet: '紫', blue: '藍', teal: '青', green: '綠', amber: '黃', pink: '粉' };
+  const BADGES = ['star', 'heart'];
+  const readStyle = (p) => ({
+    col: PALETTE.includes(p.col) ? p.col : '',
+    bdg: BADGES.includes(p.bdg) ? p.bdg : '',
+  });
   const applyMembers = (list) => {
-    memberKeys = new Set(list.filter((p) => p && p.m).map((p) => p.k));
+    const members = list.filter((p) => p && p.m);
+    memberKeys = new Set(members.map((p) => p.k));
+    memberStyles = new Map(members.map((p) => [p.k, readStyle(p)]));
     membersReady = true;
   };
 
@@ -128,10 +144,89 @@
   function paintMember() {
     const member = !!(player && memberKeys.has(player.key));
     if (memberTag) memberTag.hidden = !member;
-    if (!memberState) return;
-    if (!player) memberState.textContent = '';
-    else if (!membersReady) memberState.textContent = '正在確認會員身分…';
-    else memberState.textContent = member ? '會員：留言的名字旁會顯示「會員」徽章。' : '一般玩家帳號。';
+    if (memberState) {
+      if (!player) memberState.textContent = '';
+      else if (!membersReady) memberState.textContent = '正在確認會員身分…';
+      else memberState.textContent = member ? '會員：留言的名字旁會顯示「會員」徽章。' : '一般玩家帳號。';
+    }
+    if (member) {
+      if (styleOwner !== player.key) syncStyle();
+      else paintStyle();
+    } else if (styleBox) {
+      styleBox.hidden = true;
+      styleOwner = '';
+    }
+  }
+
+  /* ---------- 會員的留言樣式：名稱顏色與徽章（存在帳號資料裡，換裝置也一樣） ---------- */
+  let styleSel = { col: '', bdg: '' };
+  let styleOwner = '';
+  const swatches = [];
+
+  function buildStylePicks() {
+    if (!styleColors || !styleBadges) return;
+    const none = document.createElement('button');
+    none.type = 'button';
+    none.className = 'swatch none';
+    none.textContent = '預';
+    none.setAttribute('aria-label', '預設（不指定顏色）');
+    none.addEventListener('click', () => pickStyle('', styleSel.bdg));
+    swatches.push({ col: '', btn: none });
+    styleColors.append(none);
+    PALETTE.forEach((col) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'swatch mc-' + col;
+      b.setAttribute('aria-label', '顏色：' + PALETTE_LABEL[col]);
+      b.addEventListener('click', () => pickStyle(col, styleSel.bdg));
+      swatches.push({ col, btn: b });
+      styleColors.append(b);
+    });
+    [{ bdg: '', text: '不用徽章' }, { bdg: 'star', text: '★ 星星' }, { bdg: 'heart', text: '♥ 愛心' }].forEach((p) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'pill thin';
+      b.dataset.bdg = p.bdg;
+      b.textContent = p.text;
+      b.setAttribute('aria-pressed', 'false');
+      b.addEventListener('click', () => pickStyle(styleSel.col, p.bdg));
+      styleBadges.append(b);
+    });
+  }
+
+  function pickStyle(col, bdg) {
+    styleSel = { col, bdg };
+    if (styleMsg) {
+      styleMsg.textContent = '';
+      styleMsg.classList.remove('ok');
+    }
+    paintStyle();
+  }
+
+  function paintStyle() {
+    const member = !!(player && memberKeys.has(player.key));
+    if (styleBox) styleBox.hidden = !member;
+    if (!member) return;
+    swatches.forEach(({ col, btn }) => btn.setAttribute('aria-pressed', String(col === styleSel.col)));
+    if (styleBadges) {
+      [...styleBadges.children].forEach((b) => {
+        const on = (b.dataset.bdg || '') === styleSel.bdg;
+        b.setAttribute('aria-pressed', String(on));
+        b.classList.toggle('solid', on);
+      });
+    }
+    if (styleSave) styleSave.disabled = busy;
+  }
+
+  function syncStyle() {
+    const me = player ? memberStyles.get(player.key) : null;
+    styleOwner = player ? player.key : '';
+    styleSel = me ? { col: me.col, bdg: me.bdg } : { col: '', bdg: '' };
+    if (styleMsg) {
+      styleMsg.textContent = '';
+      styleMsg.classList.remove('ok');
+    }
+    paintStyle();
   }
 
   function paint(message, ok) {
@@ -266,11 +361,31 @@
 
   logoutBtn.addEventListener('click', () => doLogout('已登出。'));
 
+  if (styleSave) {
+    styleSave.addEventListener('click', async () => {
+      if (!player || busy || !memberKeys.has(player.key)) return;
+      styleMsg.classList.remove('ok');
+      styleMsg.textContent = '儲存中…';
+      styleSave.disabled = true;
+      try {
+        await window.savePlayerStyle(styleSel);
+        styleMsg.textContent = '樣式已儲存，留言馬上換成新的樣子。';
+        styleMsg.classList.add('ok');
+      } catch (e) {
+        styleMsg.textContent = '儲存失敗，請檢查網路後再試。';
+      } finally {
+        styleSave.disabled = false;
+        paintStyle();
+      }
+    });
+  }
+
   window.getPlayer = () => player;
   window.openPlayerDialog = openDialog;
 
-  /* ---------- 會員：留言區讀徽章、作者面板開通／取消 ---------- */
+  /* ---------- 會員：留言區讀徽章與樣式、作者面板開通／取消 ---------- */
   window.getMemberKeys = () => memberKeys;
+  window.getMemberStyles = () => memberStyles;
 
   window.refreshMemberKeys = async () => {
     try {
@@ -309,6 +424,29 @@
 
   document.addEventListener('members:change', paintMember);
 
+  // 會員儲存自己的留言樣式（只有會員能存；顏色與徽章都限於預設清單）
+  window.savePlayerStyle = async (sel) => {
+    if (!player) throw new Error('not signed in');
+    if (!memberKeys.has(player.key)) throw new Error('not member');
+    const col = PALETTE.includes(sel && sel.col) ? sel.col : '';
+    const bdg = BADGES.includes(sel && sel.bdg) ? sel.bdg : '';
+    const list = await load();
+    const next = list.map((p) => {
+      if (!p || p.k !== player.key) return p;
+      const copy = { ...p };
+      if (col) copy.col = col;
+      else delete copy.col;
+      if (bdg) copy.bdg = bdg;
+      else delete copy.bdg;
+      return copy;
+    });
+    await save(next);
+    applyMembers(next);
+    document.dispatchEvent(new CustomEvent('members:change'));
+    return { col, bdg };
+  };
+
+  buildStylePicks();
   paint();
   if (player) armIdle();
   window.refreshMemberKeys();

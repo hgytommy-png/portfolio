@@ -24,18 +24,26 @@
     --accent:#7cc4ff;
     --shadow:0 12px 32px rgba(0,0,0,.38);
     --radius:18px;
+    /* 會員自訂的留言名稱顏色（深色主題用亮一點的） */
+    --mc-violet:#a99bff; --mc-blue:#7cb3ff; --mc-teal:#5ad3e6;
+    --mc-green:#6ede9a; --mc-amber:#f3c04b; --mc-pink:#ff9ecb;
   }
   @media (prefers-color-scheme: light){
     :root:not([data-theme]){
       color-scheme: light;
       --bg:#f6f7f9; --panel:#fff; --line:#e3e7ed; --text:#11161c;
       --muted:#5b6672; --accent:#0b66c3; --shadow:0 10px 26px rgba(18,28,45,.09);
+      /* 淺色主題用深一點的，白底上也看得清楚 */
+      --mc-violet:#6d4fd8; --mc-blue:#2563eb; --mc-teal:#0e7490;
+      --mc-green:#15803d; --mc-amber:#a16207; --mc-pink:#be185d;
     }
   }
   :root[data-theme="light"]{
     color-scheme: light;
     --bg:#f6f7f9; --panel:#fff; --line:#e3e7ed; --text:#11161c;
     --muted:#5b6672; --accent:#0b66c3; --shadow:0 10px 26px rgba(18,28,45,.09);
+    --mc-violet:#6d4fd8; --mc-blue:#2563eb; --mc-teal:#0e7490;
+    --mc-green:#15803d; --mc-amber:#a16207; --mc-pink:#be185d;
   }
   :root[data-theme="dark"]{ color-scheme: dark; }
   *{box-sizing:border-box}
@@ -279,6 +287,25 @@
     border:1px solid color-mix(in srgb, #8b7cf6 48%, var(--line));
     border-radius:999px; padding:1px 7px; white-space:nowrap;
   }
+  /* 會員自選的留言名稱顏色與徽章 */
+  .mc-violet{color:var(--mc-violet)}
+  .mc-blue{color:var(--mc-blue)}
+  .mc-teal{color:var(--mc-teal)}
+  .mc-green{color:var(--mc-green)}
+  .mc-amber{color:var(--mc-amber)}
+  .mc-pink{color:var(--mc-pink)}
+  .c-bdg{font-weight:400; margin-left:3px; font-size:12px}
+  .swatches{display:flex; flex-wrap:wrap; gap:9px; margin-top:10px}
+  .swatch{
+    width:30px; height:30px; padding:0; border-radius:999px; border:2px solid var(--line);
+    background:currentColor; cursor:pointer;
+    -webkit-tap-highlight-color:transparent; touch-action:manipulation;
+    transition:transform .12s ease, border-color .15s ease, box-shadow .15s ease;
+  }
+  .swatch.none{background:transparent; color:var(--muted); border-style:dashed; font:inherit; font-size:11px; font-weight:700}
+  .swatch[aria-pressed="true"]{border-color:var(--text); box-shadow:0 0 0 3px color-mix(in srgb, var(--text) 24%, transparent)}
+  .swatch:active{transform:scale(.9)}
+  .badge-picks{display:flex; flex-wrap:wrap; gap:8px; margin-top:10px}
   .c-replies{list-style:none; margin:9px 0 0; padding:0 0 0 11px; border-left:2px solid var(--line); display:flex; flex-direction:column; gap:9px}
   .c-replies li{border:0; border-radius:0; padding:0}
   .c-replies .c-head b{font-size:12.5px}
@@ -574,6 +601,13 @@
   <div id="playerSignedIn" hidden>
     <p class="hint">已登入：<b id="playerWho"></b> <span class="c-member" id="playerMemberTag" hidden>會員</span></p>
     <p class="hint" id="playerMemberState"></p>
+    <div id="playerStyle" hidden>
+      <p class="hint">留言樣式：名字顏色與徽章會顯示在留言串，所有訪客都看得到。</p>
+      <div class="swatches" id="styleColors" role="group" aria-label="留言名稱顏色"></div>
+      <div class="badge-picks" id="styleBadges" role="group" aria-label="留言名字後的徽章"></div>
+      <p class="msg" id="styleMsg" role="status"></p>
+      <div class="row"><button type="button" class="pill" id="styleSave">儲存樣式</button></div>
+    </div>
     <div class="row"><button type="button" class="pill" id="playerLogout">登出</button></div>
   </div>
   <p class="msg" id="playerMsg" role="status"></p>
@@ -1251,7 +1285,7 @@ function startGallery() {
 </script>
 <script src="site.js?v=4"></script>
 <script src="help.js?v=1"></script>
-<script src="player.js?v=3"></script>
-<script src="comments.js?v=12"></script>
+<script src="player.js?v=4"></script>
+<script src="comments.js?v=13"></script>
 </body>
 </html>
