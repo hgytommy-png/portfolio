@@ -313,11 +313,60 @@
     return head;
   }
 
+  /* ---------- 長留言折疊：超過 4 行先只顯示前 4 行，下面一顆「看更多」 ---------- */
+  const LINE_LIMIT = 4;
+
+  function moreBtnFor(p) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'more-btn';
+    btn.textContent = '看更多';
+    btn.hidden = true;
+    btn.setAttribute('aria-expanded', 'false');
+    btn.addEventListener('click', () => {
+      const expanded = p.classList.contains('clamped');
+      if (expanded) {
+        p.classList.remove('clamped');
+        p.style.maxHeight = '';
+        btn.textContent = '收起';
+      } else {
+        const lh = parseFloat(getComputedStyle(p).lineHeight) || 0;
+        if (lh) {
+          p.classList.add('clamped');
+          p.style.maxHeight = lh * LINE_LIMIT + 'px';
+        }
+        btn.textContent = '看更多';
+      }
+      btn.setAttribute('aria-expanded', String(expanded));
+    });
+    return btn;
+  }
+
+  // 每段文字先量自然高度，真的超過 4 行才折起來（沒超過就不顯示按鈕）
+  function clampLongText() {
+    listEl.querySelectorAll('.c-text').forEach((p) => {
+      const btn = p.nextElementSibling;
+      if (!btn || !btn.classList || !btn.classList.contains('more-btn')) return;
+      p.classList.remove('clamped');
+      p.style.maxHeight = '';
+      const lh = parseFloat(getComputedStyle(p).lineHeight) || 0;
+      if (!lh) return;
+      if (p.scrollHeight <= lh * LINE_LIMIT + 1) {
+        btn.hidden = true;
+        return;
+      }
+      p.classList.add('clamped');
+      p.style.maxHeight = lh * LINE_LIMIT + 'px';
+      btn.hidden = false;
+    });
+  }
+
   function replyNode(c, r) {
     const li = document.createElement('li');
     const p = document.createElement('p');
+    p.className = 'c-text';
     p.textContent = r.t;
-    li.append(whoLine(r.n, !!r.a, r.w, false), p);
+    li.append(whoLine(r.n, !!r.a, r.w, false), p, moreBtnFor(p));
     li.append(likeRow(r, r.n, (btn) => toggleLike(true, c, r, btn)));
     return li;
   }
@@ -381,8 +430,9 @@
   function commentNode(c, onlyReplies) {
     const li = document.createElement('li');
     const text = document.createElement('p');
+    text.className = 'c-text';
     text.textContent = c.t;
-    li.append(whoLine(c.n, !!c.a, c.w, !!c.pin), text);
+    li.append(whoLine(c.n, !!c.a, c.w, !!c.pin), text, moreBtnFor(text));
     li.append(likeRow(c, c.n, (btn) => toggleLike(false, c, null, btn)));
 
     const allReplies = (Array.isArray(c.rp) ? c.rp : []).filter(validReply).sort((a, b) => a.w - b.w);
@@ -629,6 +679,7 @@
       shown += 1;
     });
     if (noMatchEl) noMatchEl.hidden = !(q && sorted.length > 0 && shown === 0);
+    clampLongText();
   }
 
   /* ---------- 星級評分 ---------- */

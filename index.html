@@ -384,6 +384,15 @@
   .c-actions button:hover{color:var(--text); border-color:var(--muted)}
   .c-actions button:active{transform:scale(.93)}
   .c-actions button.armed{color:#e0655f; border-color:#e0655f}
+  /* 長留言折疊：超過 4 行就只顯示前 4 行 */
+  .c-text.clamped{overflow:hidden}
+  .more-btn{
+    border:0; background:none; padding:4px 0 0; margin:0;
+    font:inherit; font-size:12.5px; font-weight:700; color:var(--muted); cursor:pointer;
+    -webkit-tap-highlight-color:transparent; touch-action:manipulation;
+  }
+  .more-btn:hover{color:var(--text); text-decoration:underline}
+  .more-btn[hidden]{display:none}
   .c-like{display:flex; margin-top:8px}
   .like-btn{
     display:inline-flex; align-items:center; gap:4px;
@@ -1387,6 +1396,6 @@ function startGallery() {
 <script src="site.js?v=6"></script>
 <script src="help.js?v=1"></script>
 <script src="player.js?v=12"></script>
-<script src="comments.js?v=24"></script>
+<script src="comments.js?v=25"></script>
 </body>
 </html>
