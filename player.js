@@ -433,7 +433,8 @@
     paint();
     if (!dlg.open) dlg.showModal();
     if (!player) nameInput.focus();
-    if (player && myCommentsFor !== player.key && window.renderMyComments) {
+    // 每次打開帳號面板都重新讀一次「我的留言」（剛留完言再打開才看得到新的）
+    if (player && window.renderMyComments) {
       myCommentsFor = player.key;
       window.renderMyComments();
     }
