@@ -159,6 +159,118 @@
     cardDlg.addEventListener('click', (event) => { if (event.target === cardDlg) cardDlg.close(); });
   }
 
+  /* ---------- 我的留言：這位玩家在每款遊戲留過幾則、最後一則時間；點一列跳到該遊戲的留言串 ---------- */
+  const myListEl = $('myCommentsList');
+  const myStateEl = $('myCommentsState');
+  let mySeq = 0;
+  let myBusy = false;
+
+  function gotoGameComments(slug) {
+    const dlg = $('playerDlg');
+    if (dlg && dlg.open) dlg.close();
+    const target = '#game=' + slug;
+    if (location.hash !== target) location.hash = target;
+    setTimeout(() => {
+      const detail = $('detail');
+      const el = $('commentsSection');
+      if (el && detail && !detail.hidden) el.scrollIntoView({ block: 'start' });
+    }, 150);
+  }
+
+  function drawMyComments(results) {
+    if (!myListEl || !myStateEl) return;
+    myListEl.replaceChildren();
+    const rows = results.filter((r) => r && !r.unreadable && r.count > 0);
+    const bad = results.filter((r) => r && r.unreadable);
+    rows.forEach((r) => {
+      const li = document.createElement('li');
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'my-row';
+      btn.setAttribute('aria-label', '前往 ' + r.title + ' 的留言串');
+      const b = document.createElement('b');
+      b.textContent = r.title;
+      const cnt = document.createElement('span');
+      cnt.className = 'hint';
+      cnt.textContent = r.count + ' 則';
+      const last = document.createElement('span');
+      last.className = 'hint';
+      last.textContent = '最後一則：' + (r.last ? when(r.last) : '—');
+      const go = document.createElement('span');
+      go.className = 'go';
+      go.setAttribute('aria-hidden', 'true');
+      go.textContent = '前往留言 ›';
+      btn.append(b, cnt, last, go);
+      btn.addEventListener('click', () => gotoGameComments(r.slug));
+      li.append(btn);
+      myListEl.append(li);
+    });
+    bad.forEach((r) => {
+      const li = document.createElement('li');
+      li.className = 'bad';
+      const b = document.createElement('b');
+      b.textContent = r.title;
+      const s = document.createElement('span');
+      s.className = 'hint';
+      s.textContent = '讀不到';
+      li.append(b, s);
+      myListEl.append(li);
+    });
+    if (!rows.length && !bad.length) {
+      myStateEl.textContent = '你在看得到的遊戲裡還沒有留言。';
+    } else if (!rows.length) {
+      myStateEl.textContent = '其他遊戲目前讀不到，稍後再試。';
+    } else {
+      myStateEl.textContent = '點一列就跳到該遊戲的留言串。';
+    }
+  }
+
+  // 玩家帳號面板打開時呼叫（只讀共用留言資料，不會改到其他帳號）
+  window.renderMyComments = () => {
+    if (!myListEl || !myStateEl) return;
+    const me = getMe();
+    myListEl.replaceChildren();
+    if (!me) { myStateEl.textContent = ''; return; }
+    if (myBusy) return;
+    const games = Array.isArray(window.GAMES) ? window.GAMES.slice() : [];
+    const seq = ++mySeq;
+    myBusy = true;
+    myStateEl.textContent = '正在讀取你的留言…';
+    const results = new Array(games.length).fill(null);
+    (async () => {
+      try {
+        for (let i = 0; i < games.length; i += 5) {
+          const chunk = games.slice(i, i + 5);
+          await Promise.all(chunk.map(async (g, j) => {
+            const idx = i + j;
+            const key = gameKey(g);
+            const title = (g && g.title) || '未命名';
+            const slug = key.slice(PREFIX.length);
+            try {
+              const data = await load(key);
+              const mine = data.comments.filter((c) => c && nameKey(c.n) === me.key);
+              results[idx] = {
+                title,
+                slug,
+                count: mine.length,
+                last: mine.reduce((m, c) => Math.max(m, c.w || 0), 0),
+                unreadable: false,
+              };
+            } catch (e) {
+              results[idx] = { title, slug, count: 0, last: 0, unreadable: true };
+            }
+          }));
+        }
+        if (seq !== mySeq) return;
+        const now = getMe();
+        if (!now || now.key !== me.key) return;
+        drawMyComments(results);
+      } finally {
+        if (seq === mySeq) myBusy = false;
+      }
+    })();
+  };
+
   const b64url = (text) => {
     const bytes = new TextEncoder().encode(text);
     let bin = '';

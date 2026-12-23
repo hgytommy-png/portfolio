@@ -404,6 +404,8 @@
     );
   }
 
+  let myCommentsFor = '';
+
   function paint(message, ok) {
     paintTopbar();
     signedIn.hidden = !player;
@@ -414,6 +416,12 @@
     passInput.disabled = busy;
     loginBtn.disabled = busy;
     registerBtn.disabled = busy;
+    // 帳號面板打開且登入玩家變了（或剛登入）才重新讀取「我的留言」，避免每次重畫都抓 17 款
+    if (!player) myCommentsFor = '';
+    else if (dlg.open && myCommentsFor !== player.key) {
+      myCommentsFor = player.key;
+      if (window.renderMyComments) window.renderMyComments();
+    }
     if (message !== undefined) {
       msg.textContent = message;
       msg.classList.toggle('ok', !!ok);
@@ -425,6 +433,10 @@
     paint();
     if (!dlg.open) dlg.showModal();
     if (!player) nameInput.focus();
+    if (player && myCommentsFor !== player.key && window.renderMyComments) {
+      myCommentsFor = player.key;
+      window.renderMyComments();
+    }
   }
 
   btn.addEventListener('click', openDialog);
