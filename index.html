@@ -190,6 +190,14 @@
   .work-list{list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:6px}
   .work-list li{display:flex; align-items:center; gap:8px; border:1px solid var(--line); border-radius:10px; padding:8px 10px; font-size:13.5px}
   .work-list li b{flex:1; min-width:0; font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+  .report-list{list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:8px}
+  .report-list li{border:1px solid var(--line); border-radius:10px; padding:9px 11px; font-size:13.5px}
+  .report-list li.hint{border:0; padding:0}
+  .rp-head{display:flex; align-items:baseline; gap:8px; justify-content:space-between}
+  .rp-head b{font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+  .rp-head span{flex:0 0 auto; font-size:11.5px; color:var(--muted)}
+  .rp-text{display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; margin:4px 0 0; color:var(--muted); font-size:12.5px; line-height:1.5; overflow-wrap:anywhere}
+  .rp-actions{display:flex; gap:6px; justify-content:flex-end; margin-top:7px}
   #memberList li{flex-wrap:wrap}
   #memberList li b{flex:1 1 6em}
   .add-work{margin-top:10px; border:1px dashed var(--line); border-radius:12px; padding:10px 12px}
@@ -406,6 +414,18 @@
   .like-btn:active{transform:scale(.93)}
   .like-btn.on{color:#e0657f; border-color:color-mix(in srgb, #e0657f 45%, var(--line))}
   .like-btn:disabled{opacity:.6; cursor:default}
+  .flag-btn{
+    display:inline-flex; align-items:center;
+    border:1px solid var(--line); background:transparent; color:var(--muted);
+    border-radius:999px; padding:3px 10px; font:inherit; font-size:12px; font-weight:600;
+    cursor:pointer; white-space:nowrap; margin-left:6px;
+    -webkit-tap-highlight-color:transparent; touch-action:manipulation;
+    transition:transform .12s ease, color .15s ease, border-color .15s ease;
+  }
+  .flag-btn:hover{color:var(--text); border-color:var(--muted)}
+  .flag-btn:active{transform:scale(.93)}
+  .flag-btn.on{color:#c9962e; border-color:color-mix(in srgb, #c9962e 45%, var(--line))}
+  .flag-btn:disabled{opacity:.6; cursor:default}
   .reply-form{margin-top:9px}
   .comments-panel .reply-form textarea{min-height:64px}
   .reply-form .row{margin-top:8px}
@@ -575,6 +595,11 @@
       <div class="row"><button type="submit" class="pill solid">建立帳號</button></div>
     </form>
 
+    <h3>被檢舉的留言</h3>
+    <p class="hint">訪客在留言或作者回覆旁按「檢舉」時會記在這裡（同一則被多人檢舉就累加次數）。「忽略」只清掉檢舉紀錄、留言照常留著；「刪除」直接移除那則留言或回覆（按兩次確認）。</p>
+    <ul class="report-list" id="reportList"></ul>
+    <p class="msg" id="reportMsg" role="status"></p>
+
     <h3>會員管理</h3>
     <p class="hint">只有作者能開通會員，一般玩家在自己的帳號面板沒有申請入口。會員在留言串的名字旁會顯示「會員」徽章；身分存在共用的帳號資料，換裝置登入也一樣。</p>
     <ul class="work-list" id="memberList"></ul>
@@ -720,6 +745,16 @@
       <button type="submit" class="pill solid" id="playerLogin">登入</button>
     </div>
   </form>
+</dialog>
+
+<dialog id="reportDlg" aria-labelledby="reportTitle">
+  <div class="help-head">
+    <h2 id="reportTitle">檢舉留言</h2>
+    <button type="button" class="pill thin" id="reportClose" aria-label="關閉檢舉">✕</button>
+  </div>
+  <p class="hint" id="reportWho"></p>
+  <div class="badge-picks" id="reportReasons" role="group" aria-label="檢舉原因"></div>
+  <p class="msg" id="reportMsg" role="status"></p>
 </dialog>
 
 <dialog id="privacyDlg" aria-labelledby="privacyTitle">
@@ -1393,9 +1428,9 @@ function startGallery() {
   route();
 }
 </script>
-<script src="site.js?v=6"></script>
+<script src="site.js?v=7"></script>
 <script src="help.js?v=1"></script>
 <script src="player.js?v=12"></script>
-<script src="comments.js?v=25"></script>
+<script src="comments.js?v=26"></script>
 </body>
 </html>

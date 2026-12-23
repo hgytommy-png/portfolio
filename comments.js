@@ -210,6 +210,20 @@
 
   const likeList = (x) => (Array.isArray(x && x.lk) ? x.lk : []).filter((k) => typeof k === 'string');
 
+  /* ---------- 檢舉：每則留言／作者回覆各自有一份 fl 清單（原因＋時間） ---------- */
+  const REPORTS = [
+    { id: 'ads', label: '廣告' },
+    { id: 'spam', label: '洗版' },
+    { id: 'rude', label: '不雅' },
+    { id: 'other', label: '其他' },
+  ];
+  const reportList = (x) => (Array.isArray(x && x.fl) ? x.fl : [])
+    .filter((f) => f && REPORTS.some((r) => r.id === f.r));
+  const reasonLabel = (id) => {
+    const found = REPORTS.find((r) => r.id === id);
+    return found ? found.label : String(id);
+  };
+
   // 會員身分由 player.js 從共用帳號資料讀出來（玩家 key 就是名稱去空白轉小寫）
   const isMemberName = (name) => {
     if (!window.getMemberKeys) return false;
@@ -361,13 +375,92 @@
     });
   }
 
+  /* ---------- 檢舉按鈕與對話框 ---------- */
+  const reportDlg = $('reportDlg');
+  const reportWhoEl = $('reportWho');
+  const reportReasonsEl = $('reportReasons');
+  const reportMsgEl = $('reportMsg');
+  let reportTarget = null;
+
+  function flagButton(x, isReply, c, r) {
+    const n = reportList(x).length;
+    const who = isReply ? r.n : c.n;
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'flag-btn' + (n ? ' on' : '');
+    btn.disabled = n > 0;
+    btn.textContent = n ? '已檢舉' : '檢舉';
+    btn.setAttribute('aria-label', (n ? '已檢舉 ' : '檢舉 ') + who + ' 的' + (isReply ? '回覆' : '留言'));
+    btn.addEventListener('click', () => openReport(isReply, c, r));
+    return btn;
+  }
+
+  function openReport(isReply, c, r) {
+    if (!reportDlg) return;
+    reportTarget = { isReply, c, r };
+    if (reportWhoEl) reportWhoEl.textContent = '檢舉「' + (isReply ? r.n : c.n) + '」的' + (isReply ? '回覆' : '留言') + '：選一個原因。';
+    if (reportMsgEl) { reportMsgEl.textContent = ''; reportMsgEl.classList.remove('ok'); }
+    if (!reportDlg.open) reportDlg.showModal();
+  }
+
+  async function sendReport(reason) {
+    const t = reportTarget;
+    if (!t || !currentKey) return;
+    const key = currentKey;
+    const seq = loadSeq;
+    const cId = cid(t.c);
+    const rId = t.isReply ? rnid(t.c, t.r) : null;
+    if (reportMsgEl) { reportMsgEl.textContent = '送出中…'; reportMsgEl.classList.remove('ok'); }
+    try {
+      const fresh = await load(key);
+      const entry = { r: reason, w: Date.now() };
+      const next = fresh.comments.map((x) => {
+        if (cid(x) !== cId) return x;
+        if (!rId) return { ...x, fl: [...reportList(x), entry] };
+        return {
+          ...x,
+          rp: (Array.isArray(x.rp) ? x.rp : []).map((rep) => (rnid(x, rep) === rId
+            ? { ...rep, fl: [...reportList(rep), entry] }
+            : rep)),
+        };
+      });
+      await save(key, { comments: next, ratings: fresh.ratings });
+      reportTarget = null;
+      if (reportDlg && reportDlg.open) reportDlg.close();
+      if (seq !== loadSeq) return;
+      items = next;
+      ratings = fresh.ratings;
+      renderList();
+    } catch (e) {
+      if (reportMsgEl) reportMsgEl.textContent = '檢舉失敗，請檢查網路後再試。';
+    }
+  }
+
+  if (reportReasonsEl) {
+    REPORTS.forEach((r) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'pill thin';
+      b.textContent = r.label;
+      b.addEventListener('click', () => sendReport(r.id));
+      reportReasonsEl.append(b);
+    });
+  }
+  if (reportDlg) {
+    const close = $('reportClose');
+    if (close) close.addEventListener('click', () => reportDlg.close());
+    reportDlg.addEventListener('close', () => { reportTarget = null; });
+  }
+
   function replyNode(c, r) {
     const li = document.createElement('li');
     const p = document.createElement('p');
     p.className = 'c-text';
     p.textContent = r.t;
     li.append(whoLine(r.n, !!r.a, r.w, false), p, moreBtnFor(p));
-    li.append(likeRow(r, r.n, (btn) => toggleLike(true, c, r, btn)));
+    const row = likeRow(r, r.n, (btn) => toggleLike(true, c, r, btn));
+    row.append(flagButton(r, true, c, r));
+    li.append(row);
     return li;
   }
 
@@ -433,7 +526,9 @@
     text.className = 'c-text';
     text.textContent = c.t;
     li.append(whoLine(c.n, !!c.a, c.w, !!c.pin), text, moreBtnFor(text));
-    li.append(likeRow(c, c.n, (btn) => toggleLike(false, c, null, btn)));
+    const like = likeRow(c, c.n, (btn) => toggleLike(false, c, null, btn));
+    like.append(flagButton(c, false, c, null));
+    li.append(like);
 
     const allReplies = (Array.isArray(c.rp) ? c.rp : []).filter(validReply).sort((a, b) => a.w - b.w);
     const replies = Array.isArray(onlyReplies) ? onlyReplies : allReplies;
@@ -915,6 +1010,77 @@
   window.showGameComments = openComments;
   // 讓作者面板的「備份留言」用同一個 textdb key 算法
   window.gameCommentKey = gameKey;
+  // 讓作者面板列出檢舉原因的中文名稱
+  window.reportReasonLabel = reasonLabel;
+
+  /* ---------- 作者面板：被檢舉的留言（跨所有遊戲掃一遍） ---------- */
+  window.loadReportedComments = async (games) => {
+    const list = Array.isArray(games) ? games : [];
+    const out = [];
+    for (let i = 0; i < list.length; i += 5) {
+      const chunk = list.slice(i, i + 5);
+      const parts = await Promise.all(chunk.map(async (g) => {
+        const key = gameKey(g);
+        try { return { g, key, data: await load(key) }; } catch (e) { return null; }
+      }));
+      parts.forEach((part) => {
+        if (!part) return;
+        const title = part.g.title || '未命名';
+        part.data.comments.forEach((c) => {
+          const flags = reportList(c);
+          if (flags.length) {
+            out.push({
+              key: part.key, game: title, kind: 'c', cid: cid(c), rid: '',
+              who: c.n, text: c.t, when: c.w, reports: flags,
+            });
+          }
+          (Array.isArray(c.rp) ? c.rp : []).forEach((r) => {
+            const rf = reportList(r);
+            if (!rf.length) return;
+            out.push({
+              key: part.key, game: title, kind: 'r', cid: cid(c), rid: rnid(c, r),
+              who: r.n, text: r.t, when: r.w, reports: rf,
+            });
+          });
+        });
+      });
+    }
+    out.sort((a, b) => b.reports.length - a.reports.length || b.when - a.when);
+    return out;
+  };
+
+  // action: 'ignore' 清掉這則的檢舉紀錄；'delete' 直接刪掉這則留言或回覆
+  window.resolveReports = async (entry, action) => {
+    const fresh = await load(entry.key);
+    const strip = (x) => { const copy = { ...x }; delete copy.fl; return copy; };
+    let next;
+    if (action === 'delete') {
+      if (entry.kind === 'r') {
+        next = fresh.comments.map((x) => (cid(x) !== entry.cid
+          ? x
+          : { ...x, rp: (Array.isArray(x.rp) ? x.rp : []).filter((rep) => rnid(x, rep) !== entry.rid) }));
+      } else {
+        next = fresh.comments.filter((x) => cid(x) !== entry.cid);
+      }
+    } else {
+      next = fresh.comments.map((x) => {
+        if (cid(x) !== entry.cid) return x;
+        if (entry.kind === 'c') return strip(x);
+        return {
+          ...x,
+          rp: (Array.isArray(x.rp) ? x.rp : []).map((rep) => (rnid(x, rep) === entry.rid ? strip(rep) : rep)),
+        };
+      });
+    }
+    await save(entry.key, { comments: next, ratings: fresh.ratings });
+    recordStats(entry.key, { comments: next, ratings: fresh.ratings });
+    if (entry.key === currentKey) {
+      items = next;
+      ratings = fresh.ratings;
+      renderList();
+    }
+    return true;
+  };
 
   // 如果 startGallery 比這支 script 先跑（games.js 從快取載入），這時才抓得到卡片統計
   if (window.refreshGameStats) window.refreshGameStats();

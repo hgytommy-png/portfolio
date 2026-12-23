@@ -345,6 +345,8 @@
   const authorMsg = $('authorMsg');
   const memberListEl = $('memberList');
   const memberMsg = $('memberMsg');
+  const reportListEl = $('reportList');
+  const reportMsg = $('reportMsg');
   const syncMsg = $('syncMsg');
   const ghToken = $('ghToken');
   const rememberToken = $('rememberToken');
@@ -390,6 +392,7 @@
     drawWorks();
     drawAuthors();
     drawPlayers();
+    drawReports();
     loadStats();
     paintToken();
     armIdle();
@@ -561,6 +564,111 @@
     const members = list.filter((p) => p.m).length;
     memberMsg.textContent = '共 ' + list.length + ' 個帳號，' + members + ' 個會員。會員在留言串的名字旁會顯示「會員」徽章。';
     memberMsg.classList.add('ok');
+  }
+
+  /* ---------- 被檢舉的留言：列出所有遊戲裡被檢舉的留言與回覆，可以忽略或刪除 ---------- */
+  async function drawReports() {
+    if (!reportListEl) return;
+    clearNode(reportListEl);
+    reportMsg.classList.remove('ok');
+    if (!window.loadReportedComments) {
+      reportMsg.textContent = '留言區還沒準備好，稍後再試。';
+      return;
+    }
+    reportMsg.textContent = '正在讀取被檢舉的留言…';
+    let rows = [];
+    try {
+      rows = await window.loadReportedComments(currentGames());
+    } catch (e) {
+      reportMsg.textContent = '讀不到檢舉資料，請檢查網路後再試。';
+      return;
+    }
+    clearNode(reportListEl);
+    if (!rows.length) {
+      const li = document.createElement('li');
+      li.className = 'hint';
+      li.textContent = '目前沒有被檢舉的留言。';
+      reportListEl.append(li);
+      reportMsg.textContent = '';
+      return;
+    }
+    rows.forEach((entry) => reportListEl.append(reportRow(entry)));
+    reportMsg.textContent = '共 ' + rows.length + ' 則被檢舉。';
+    reportMsg.classList.add('ok');
+  }
+
+  function reportRow(entry) {
+    const li = document.createElement('li');
+    const head = document.createElement('div');
+    head.className = 'rp-head';
+    const title = document.createElement('b');
+    title.textContent = entry.game + '：' + entry.who + (entry.kind === 'r' ? ' 的回覆' : ' 的留言');
+    const when = document.createElement('span');
+    when.textContent = entry.reports.length + ' 次檢舉';
+    head.append(title, when);
+
+    const text = document.createElement('p');
+    text.className = 'rp-text';
+    text.textContent = entry.text;
+
+    const reasons = document.createElement('p');
+    reasons.className = 'rp-text';
+    const counts = new Map();
+    entry.reports.forEach((f) => counts.set(f.r, (counts.get(f.r) || 0) + 1));
+    reasons.textContent = '原因：' + [...counts.entries()]
+      .map(([r, n]) => (window.reportReasonLabel ? window.reportReasonLabel(r) : r) + ' ×' + n)
+      .join('、');
+
+    const actions = document.createElement('div');
+    actions.className = 'rp-actions';
+
+    const ignore = document.createElement('button');
+    ignore.type = 'button';
+    ignore.className = 'pill thin';
+    ignore.textContent = '忽略';
+    ignore.setAttribute('aria-label', '忽略 ' + entry.who + ' 這則的檢舉');
+    ignore.addEventListener('click', async () => {
+      ignore.disabled = true;
+      try {
+        await window.resolveReports(entry, 'ignore');
+        await drawReports();
+      } catch (e) {
+        ignore.disabled = false;
+        reportMsg.textContent = '操作失敗，請檢查網路後再試。';
+        reportMsg.classList.remove('ok');
+      }
+    });
+
+    const del = document.createElement('button');
+    del.type = 'button';
+    del.className = 'pill thin';
+    del.textContent = '刪除';
+    del.setAttribute('aria-label', '刪除 ' + entry.who + ' 這則' + (entry.kind === 'r' ? '回覆' : '留言'));
+    let armed = 0;
+    del.addEventListener('click', async () => {
+      const now = Date.now();
+      if (!armed || now - armed > 4000) {
+        armed = now;
+        del.textContent = '再按一次';
+        del.classList.add('solid');
+        return;
+      }
+      del.disabled = true;
+      try {
+        await window.resolveReports(entry, 'delete');
+        await drawReports();
+      } catch (e) {
+        del.disabled = false;
+        del.textContent = '刪除';
+        del.classList.remove('solid');
+        reportMsg.textContent = '刪除失敗，請檢查網路後再試。';
+        reportMsg.classList.remove('ok');
+      }
+    });
+
+    actions.append(ignore, del);
+    li.append(head, text, reasons, actions);
+    return li;
   }
 
   authorForm.addEventListener('submit', async (event) => {
