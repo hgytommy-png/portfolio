@@ -217,12 +217,12 @@
     return !!(keys && keys.has(String(name == null ? '' : name).trim().toLowerCase()));
   };
 
-  // 會員自選的留言樣式（名稱顏色、徽章、頭像、稱號）；非會員或沒設定就是 null
+  // 會員自選的留言樣式（名稱顏色、徽章、頭像、頭像外框、稱號）；非會員或沒設定就是 null
   const memberStyleOf = (name) => {
     if (!window.getMemberStyles) return null;
     const map = window.getMemberStyles();
     const st = map ? map.get(String(name == null ? '' : name).trim().toLowerCase()) : null;
-    return st && (st.col || st.bdg || st.av || st.ttl) ? st : null;
+    return st && (st.col || st.oc || st.bdg || st.av || st.ttl) ? st : null;
   };
   // 會員的稱號（最多 8 個字；沒填或不是會員就是空字串）
   const memberTitleOf = (name) => {
