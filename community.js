@@ -384,6 +384,8 @@
       const url = URL.createObjectURL(new Blob([html], { type: 'text/html' }));
       blobUrls.set(p.id, url);
       if (win) win.location.href = url; else location.href = url;
+      btn.disabled = false;
+      btn.textContent = '開啟遊戲';
     } catch (e) {
       if (win) { try { win.close(); } catch (err) {} }
       btn.disabled = false;
