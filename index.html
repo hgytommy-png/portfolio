@@ -340,6 +340,13 @@
   .c-name .av{order:-1}
   .pill .av{width:18px; height:18px}
   .pill .av.av-init{font-size:10px; line-height:18px}
+  /* 會員自選的頭像外框（顏色跟名字同一組，淺色／深色各一套） */
+  .av.oc-violet{box-shadow:0 0 0 2px var(--mc-violet)}
+  .av.oc-blue{box-shadow:0 0 0 2px var(--mc-blue)}
+  .av.oc-teal{box-shadow:0 0 0 2px var(--mc-teal)}
+  .av.oc-green{box-shadow:0 0 0 2px var(--mc-green)}
+  .av.oc-amber{box-shadow:0 0 0 2px var(--mc-amber)}
+  .av.oc-pink{box-shadow:0 0 0 2px var(--mc-pink)}
   .avatars{display:flex; flex-wrap:wrap; gap:8px; margin-top:10px}
   .avatar-pick{
     width:36px; height:36px; padding:0; border-radius:50%; border:2px solid transparent; background:none;
@@ -358,6 +365,8 @@
     transition:transform .12s ease, border-color .15s ease, box-shadow .15s ease;
   }
   .swatch.none{background:transparent; color:var(--muted); border-style:dashed; font:inherit; font-size:11px; font-weight:700}
+  /* 頭像外框的色票做成空心圈，跟名稱顏色的實心點區隔 */
+  .swatch.ring{background:transparent; border:5px solid currentColor}
   .swatch[aria-pressed="true"]{border-color:var(--text); box-shadow:0 0 0 3px color-mix(in srgb, var(--text) 24%, transparent)}
   .swatch:active{transform:scale(.9)}
   .badge-picks{display:flex; flex-wrap:wrap; gap:8px; margin-top:10px}
@@ -674,6 +683,8 @@
       <p class="hint">留言樣式：頭像、名字顏色與徽章會顯示在留言串，所有訪客都看得到。</p>
       <div class="avatars" id="styleAvatars" role="group" aria-label="留言頭像"></div>
       <div class="swatches" id="styleColors" role="group" aria-label="留言名稱顏色"></div>
+      <p class="hint">頭像外框</p>
+      <div class="swatches" id="styleOutlines" role="group" aria-label="頭像外框顏色"></div>
       <div class="badge-picks" id="styleBadges" role="group" aria-label="留言名字後的徽章"></div>
       <label class="field">稱號（最多 8 個字，可以空白）<input id="styleTitle" maxlength="8" autocomplete="off" placeholder="例如 電玩王"></label>
       <p class="msg" id="styleMsg" role="status"></p>
@@ -1375,7 +1386,7 @@ function startGallery() {
 </script>
 <script src="site.js?v=6"></script>
 <script src="help.js?v=1"></script>
-<script src="player.js?v=11"></script>
-<script src="comments.js?v=22"></script>
+<script src="player.js?v=12"></script>
+<script src="comments.js?v=23"></script>
 </body>
 </html>

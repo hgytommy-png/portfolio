@@ -125,7 +125,7 @@
     const who = acc ? acc.n : String(name == null ? '' : name).trim();
     if (cardAvatar) {
       cardAvatar.replaceChildren();
-      if (window.buildAvatar) cardAvatar.append(window.buildAvatar(who, acc ? acc.av : ''));
+      if (window.buildAvatar) cardAvatar.append(window.buildAvatar(who, acc ? acc.av : '', acc ? acc.oc : ''));
     }
     if (cardName) cardName.textContent = who;
     // 有稱號的會員，小卡名字下方多顯示「會員・稱號」；沒填就維持原樣
@@ -286,7 +286,7 @@
     whoBtn.append(b);
     // 名字左邊的頭像：會員挑的內建頭像，沒挑或一般玩家就用名字首字
     // （在 DOM 裡放在名字後面、用 CSS 排到最前面，才不會把名字列的基線往下撐高）
-    if (window.buildAvatar) whoBtn.append(window.buildAvatar(name, style ? style.av : ''));
+    if (window.buildAvatar) whoBtn.append(window.buildAvatar(name, style ? style.av : '', style ? style.oc : ''));
     who.append(whoBtn);
     if (isMemberName(name)) {
       const tag = document.createElement('span');
