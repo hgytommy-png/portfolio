@@ -36,6 +36,7 @@
   const searchInput = $('commentSearch');
   const searchClear = $('commentSearchClear');
   const noMatchEl = $('commentNoMatch');
+  const newHintEl = $('commentsNew');
 
   let player = null;
   let author = null;
@@ -712,6 +713,8 @@
         if (seq !== loadSeq) return;
         items = next;
         ratings = fresh.ratings;
+        // 自己剛送出的回覆也不算「新留言」
+        markSeen(key, totalItems({ comments: next }));
         recordStats(key, { comments: next, ratings: fresh.ratings });
         renderList();
       } catch (err) {
@@ -838,15 +841,59 @@
   const statsCache = new Map();
   const watchers = new Map();
 
+  /* ---------- 新留言提示：這台裝置記住每款遊戲上次看到幾則（存在 localStorage） ---------- */
+  const SEEN_KEY = 'portfolio:seen';
+  let seenMap = null;
+
+  function readSeen() {
+    if (seenMap) return seenMap;
+    try {
+      const raw = JSON.parse(localStorage.getItem(SEEN_KEY) || '{}');
+      seenMap = raw && typeof raw === 'object' ? raw : {};
+    } catch (e) { seenMap = {}; }
+    return seenMap;
+  }
+  function writeSeen() {
+    try { localStorage.setItem(SEEN_KEY, JSON.stringify(readSeen())); } catch (e) {}
+  }
+
+  // 一則留言算 1，它下面的每則作者回覆也各算 1
+  const totalItems = (data) => {
+    const list = data && Array.isArray(data.comments) ? data.comments : [];
+    return list.reduce((n, c) => n + 1 + (Array.isArray(c.rp) ? c.rp.filter(validReply).length : 0), 0);
+  };
+
+  // 沒記錄過就先把現在的數量記下來（第一次看到不算新留言）
+  function unseenOf(key, total) {
+    const map = readSeen();
+    if (typeof map[key] !== 'number') { map[key] = total; writeSeen(); return 0; }
+    if (total < map[key]) { map[key] = total; writeSeen(); return 0; }
+    return total - map[key];
+  }
+
+  function markSeen(key, total) {
+    const map = readSeen();
+    if (map[key] === total) return false;
+    map[key] = total;
+    writeSeen();
+    return true;
+  }
+
   const summarize = (data) => {
     const list = data && Array.isArray(data.ratings) ? data.ratings : [];
     const raters = list.length;
     const avg = raters ? list.reduce((s, r) => s + r.v, 0) / raters : 0;
-    return { avg, raters, comments: data && Array.isArray(data.comments) ? data.comments.length : 0 };
+    return {
+      avg,
+      raters,
+      comments: data && Array.isArray(data.comments) ? data.comments.length : 0,
+      total: totalItems(data),
+    };
   };
 
   function recordStats(key, data) {
     const stats = summarize(data);
+    stats.unseen = unseenOf(key, stats.total);
     statsCache.set(key, stats);
     const set = watchers.get(key);
     if (set) set.forEach((cb) => { try { cb(stats); } catch (e) {} });
@@ -858,11 +905,12 @@
       const cb = (stats) => onStat(g, stats);
       if (!watchers.has(key)) watchers.set(key, new Set());
       watchers.get(key).add(cb);
-      if (statsCache.has(key)) { cb(statsCache.get(key)); return; }
+      // 每次開頁都重新抓一次，才知道有沒有新留言（有快取就先畫，抓到再更新）
+      if (statsCache.has(key)) cb(statsCache.get(key));
       load(key).then((data) => {
         recordStats(key, data);
       }).catch(() => {
-        cb(null);
+        if (!statsCache.has(key)) cb(null);
       });
     });
   };
@@ -927,6 +975,14 @@
       ratings = data.ratings;
       player = getMe();
       myRating = player ? ratingOf(player.key) : 0;
+      // 先算「新 N 則」顯示在「大家的留言」旁，再把這款遊戲標成看過了（卡片上的提示跟著消失）
+      const total = totalItems(data);
+      const fresh = unseenOf(currentKey, total);
+      if (newHintEl) {
+        newHintEl.textContent = fresh ? '新 ' + fresh + ' 則' : '';
+        newHintEl.hidden = !fresh;
+      }
+      markSeen(currentKey, total);
       recordStats(currentKey, data);
       applyAccess();
       renderList();
@@ -935,6 +991,7 @@
     }).catch(() => {
       if (seq !== loadSeq) return;
       listEl.replaceChildren();
+      if (newHintEl) { newHintEl.hidden = true; newHintEl.textContent = ''; }
       const p = document.createElement('li');
       p.className = 'comment-loading';
       p.textContent = '讀不到留言，請檢查網路後再試。';
@@ -967,6 +1024,8 @@
       await save(key, { comments: next, ratings: fresh.ratings });
       items = next;
       ratings = fresh.ratings;
+      // 自己剛留的留言不算「新留言」
+      markSeen(key, totalItems({ comments: next }));
       recordStats(key, { comments: next, ratings: fresh.ratings });
       renderList();
       textInput.value = '';

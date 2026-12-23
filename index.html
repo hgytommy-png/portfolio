@@ -284,6 +284,9 @@
   }
   .comments-panel textarea:focus{outline:none; border-color:var(--accent); box-shadow:0 0 0 3px color-mix(in srgb, var(--accent) 26%, transparent)}
   .comments-h{margin:18px 0 8px; font-size:14px; color:var(--muted); letter-spacing:.08em}
+  .comments-h .new-hint{margin-left:8px; font-size:11px; font-weight:700; letter-spacing:0; color:#fff; background:var(--accent); border-radius:999px; padding:2px 8px; vertical-align:middle}
+  .new-hint[hidden]{display:none}
+  .pill.has-new{border-color:color-mix(in srgb, var(--accent) 55%, var(--line)); color:var(--text)}
   .c-search{margin:0 0 10px}
   .c-search input{
     width:100%; border:1px solid var(--line); background:var(--panel); color:var(--text);
@@ -657,7 +660,7 @@
       <p class="msg" id="commentMsg" role="status"></p>
       <div class="row"><button type="submit" class="pill solid" id="commentSend">送出留言</button></div>
     </form>
-    <h3 class="comments-h">大家的留言</h3>
+    <h3 class="comments-h">大家的留言<span class="new-hint" id="commentsNew" hidden></span></h3>
     <div class="search c-search" id="commentSearchBox">
       <input id="commentSearch" type="search" placeholder="搜尋留言內容…" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search" aria-label="搜尋留言內容">
       <button type="button" class="clear" id="commentSearchClear" aria-label="清除留言搜尋">×</button>
@@ -1000,10 +1003,17 @@ function startGallery() {
     return a;
   };
 
-  // 卡片上的平均星級（★ 4.2）與留言數（💬 3）；沒有就不顯示
+  // 卡片上的平均星級（★ 4.2）與留言數（💬 3）；沒有就不顯示；有新留言時按鈕標「新 N 則」
   const paintStats = (card, g) => {
-    card.querySelectorAll('.badge.rating, .badge.comments').forEach((b) => b.remove());
+    card.querySelectorAll('.badge.rating, .badge.comments, .badge.unseen').forEach((b) => b.remove());
     const s = g.__stats;
+    const commentBtn = card.querySelector('.card-foot .pill');
+    const unseen = s && s.unseen > 0 ? s.unseen : 0;
+    if (commentBtn) {
+      commentBtn.textContent = unseen ? '留言 · 新 ' + unseen + ' 則' : '留言';
+      commentBtn.setAttribute('aria-label', '留言：' + (g.title || '未命名') + (unseen ? '（新 ' + unseen + ' 則）' : ''));
+      commentBtn.classList.toggle('has-new', !!unseen);
+    }
     if (!s) return;
     const meta = card.querySelector('.meta');
     if (!meta) return;
@@ -1431,6 +1441,6 @@ function startGallery() {
 <script src="site.js?v=7"></script>
 <script src="help.js?v=1"></script>
 <script src="player.js?v=12"></script>
-<script src="comments.js?v=26"></script>
+<script src="comments.js?v=27"></script>
 </body>
 </html>
