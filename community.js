@@ -81,6 +81,14 @@
   const likeList = (x) => (Array.isArray(x && x.lk) ? x.lk : []).filter((k) => typeof k === 'string');
   const authorLikeList = (x) => (Array.isArray(x && x.la) ? x.la : []).filter((k) => typeof k === 'string');
 
+  // textdb 的讀取偶爾會慢半拍：合併讀到的資料與畫面上已有的貼文，避免把剛發佈的內容蓋掉
+  function mergePosts(fresh) {
+    const byId = new Map();
+    (fresh || []).forEach((p) => { if (p && p.id) byId.set(p.id, p); });
+    posts.forEach((p) => { if (p && p.id && !byId.has(p.id)) byId.set(p.id, p); });
+    return [...byId.values()];
+  }
+
   async function loadPosts() {
     const res = await fetch(API + KEY + '?t=' + Date.now(), { cache: 'no-store' });
     if (res.status === 404) return [];
@@ -182,7 +190,7 @@
     if (!key) return;
     btn.disabled = true;
     try {
-      const fresh = await loadPosts();
+      const fresh = mergePosts(await loadPosts());
       const next = fresh.map((x) => {
         if (x.id !== p.id) return x;
         if (mode === 'author') {
@@ -226,7 +234,7 @@
     if (!me) return;
     btn.disabled = true;
     try {
-      const fresh = await loadPosts();
+      const fresh = mergePosts(await loadPosts());
       const next = fresh.map((x) => {
         if (x.id !== p.id) return x;
         return {
@@ -304,7 +312,7 @@
       btn.disabled = true;
       msg.textContent = '送出中…';
       try {
-        const fresh = await loadPosts();
+        const fresh = mergePosts(await loadPosts());
         const cid = 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
         const next = fresh.map((x) => (x.id === p.id
           ? { ...x, c: [...(Array.isArray(x.c) ? x.c : []), { id: cid, n: who.name, t: text, w: Date.now() }] }
@@ -362,9 +370,15 @@
       const count = Math.max(1, Math.min(30, Number(p.fc) || 1));
       const parts = [];
       for (let i = 0; i < count; i++) {
-        const res = await fetch(API + FILE_KEY + p.id + '-' + i + '?t=' + Date.now(), { cache: 'no-store' });
-        if (!res.ok) throw new Error('HTTP ' + res.status);
-        parts.push(unb64url((await res.text()).trim()));
+        let part = '';
+        for (let attempt = 0; attempt < 3 && !part; attempt++) {
+          const res = await fetch(API + FILE_KEY + p.id + '-' + i + '?t=' + Date.now(), { cache: 'no-store' });
+          if (!res.ok) throw new Error('HTTP ' + res.status);
+          part = unb64url((await res.text()).trim());
+          if (!part && attempt < 2) await new Promise((r) => setTimeout(r, 900));
+        }
+        if (!part) throw new Error('empty chunk');
+        parts.push(part);
       }
       const html = parts.join('');
       const url = URL.createObjectURL(new Blob([html], { type: 'text/html' }));
@@ -546,7 +560,7 @@
             if (msgEl) msgEl.textContent = '上傳遊戲檔案中…（' + (i + 1) + '／' + fc + '）';
           }
         }
-        const fresh = await loadPosts();
+        const fresh = mergePosts(await loadPosts());
         const post = { id, k: me.key, n: me.name, t: type, h: title, b: body, w: Date.now(), lk: [], la: [], c: [] };
         if (type === 'g') { post.fn = fileName; post.fs = fileText.length; post.fc = fc; }
         const next = [...fresh, post];
