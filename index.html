@@ -443,6 +443,23 @@
   .flag-btn:active{transform:scale(.93)}
   .flag-btn.on{color:#c9962e; border-color:color-mix(in srgb, #c9962e 45%, var(--line))}
   .flag-btn:disabled{opacity:.6; cursor:default}
+  .share-btn{
+    display:inline-flex; align-items:center;
+    border:1px solid var(--line); background:transparent; color:var(--muted);
+    border-radius:999px; padding:3px 10px; font:inherit; font-size:12px; font-weight:600;
+    cursor:pointer; white-space:nowrap; margin-left:6px;
+    -webkit-tap-highlight-color:transparent; touch-action:manipulation;
+    transition:transform .12s ease, color .15s ease, border-color .15s ease;
+  }
+  .share-btn:hover{color:var(--text); border-color:var(--muted)}
+  .share-btn:active{transform:scale(.93)}
+  .share-btn.on{color:var(--accent); border-color:color-mix(in srgb, var(--accent) 45%, var(--line))}
+  @keyframes comment-flash{
+    0%{background:color-mix(in srgb, var(--accent) 36%, transparent)}
+    55%{background:color-mix(in srgb, var(--accent) 24%, transparent)}
+    100%{background:transparent}
+  }
+  .comment-list li.comment-flash{animation:comment-flash 1.8s ease-out}
   .reply-form{margin-top:9px}
   .comments-panel .reply-form textarea{min-height:64px}
   .reply-form .row{margin-top:8px}
@@ -1484,8 +1501,10 @@ function startGallery() {
   }
 
   function route() {
-    const m = /^#game=(.+)$/.exec(location.hash);
-    const g = m ? bySlug(decodeURIComponent(m[1])) : null;
+    // #game=<代號>，可帶 &comment=<留言> 直接聚焦到那則留言
+    let slug = '';
+    try { slug = new URLSearchParams(String(location.hash || '').replace(/^#/, '')).get('game') || ''; } catch (e) {}
+    const g = slug ? bySlug(slug) : null;
     if (g) {
       cameFromHome = view === 'home';
       showDetail(g);
@@ -1563,7 +1582,7 @@ function startGallery() {
 <script src="site.js?v=7"></script>
 <script src="help.js?v=1"></script>
 <script src="player.js?v=14"></script>
-<script src="comments.js?v=28"></script>
+<script src="comments.js?v=29"></script>
 <script src="community.js?v=3"></script>
 </body>
 </html>

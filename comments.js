@@ -41,6 +41,7 @@
   let player = null;
   let author = null;
   let currentKey = '';
+  let currentSlug = '';
   let items = [];
   let ratings = [];
   let myRating = 0;
@@ -565,6 +566,80 @@
     reportDlg.addEventListener('close', () => { reportTarget = null; });
   }
 
+  /* ---------- 留言分享連結：複製 #game=<遊戲>&comment=<留言> ---------- */
+  function copyText(text) {
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        return navigator.clipboard.writeText(text).then(() => true).catch(() => legacyCopy(text));
+      }
+    } catch (e) {}
+    return Promise.resolve(legacyCopy(text));
+  }
+
+  function legacyCopy(text) {
+    try {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.setAttribute('readonly', '');
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.append(ta);
+      ta.select();
+      const ok = document.execCommand('copy');
+      ta.remove();
+      return ok;
+    } catch (e) { return false; }
+  }
+
+  function shareUrl(c) {
+    const base = location.origin + location.pathname + location.search;
+    return base + '#game=' + encodeURIComponent(currentSlug) + '&comment=' + encodeURIComponent(cid(c));
+  }
+
+  function shareButton(c) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'share-btn';
+    btn.textContent = '分享';
+    btn.setAttribute('aria-label', '複製 ' + c.n + ' 的留言連結');
+    let timer = 0;
+    btn.addEventListener('click', async () => {
+      const ok = await copyText(shareUrl(c));
+      btn.classList.toggle('on', !!ok);
+      btn.textContent = ok ? '已複製連結' : '複製失敗';
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        btn.classList.remove('on');
+        btn.textContent = '分享';
+      }, 1800);
+    });
+    return btn;
+  }
+
+  // 網址裡的 comment=…（只有在目前這款遊戲的網址才有效）
+  function sharedCommentId() {
+    const hash = String(location.hash || '').replace(/^#/, '');
+    if (!hash) return '';
+    let params;
+    try { params = new URLSearchParams(hash); } catch (e) { return ''; }
+    const slug = params.get('game');
+    if (!slug || slug !== currentSlug) return '';
+    return params.get('comment') || '';
+  }
+
+  // 把分享連結指向的留言捲到畫面中間並閃一下底色；找不到就什麼都不做
+  function focusSharedComment() {
+    const wanted = sharedCommentId();
+    if (!wanted) return;
+    const node = Array.from(listEl.children).find((el) => el.dataset && el.dataset.cid === wanted);
+    if (!node) return;
+    node.classList.add('comment-flash');
+    requestAnimationFrame(() => {
+      node.scrollIntoView({ block: 'center' });
+    });
+    setTimeout(() => node.classList.remove('comment-flash'), 2000);
+  }
+
   function replyNode(c, r) {
     const li = document.createElement('li');
     const p = document.createElement('p');
@@ -635,12 +710,14 @@
 
   function commentNode(c, onlyReplies) {
     const li = document.createElement('li');
+    li.dataset.cid = cid(c);
     const text = document.createElement('p');
     text.className = 'c-text';
     text.textContent = c.t;
     li.append(whoLine(c.n, !!c.a, c.w, !!c.pin), text, moreBtnFor(text));
     const like = likeRow(c, c.n, (btn) => toggleLike(false, c, null, btn));
     like.append(flagButton(c, false, c, null));
+    like.append(shareButton(c));
     li.append(like);
 
     const allReplies = (Array.isArray(c.rp) ? c.rp : []).filter(validReply).sort((a, b) => a.w - b.w);
@@ -1062,6 +1139,7 @@
   /* ---------- 切換到某一款遊戲的留言（詳情頁裡的留言區） ---------- */
   function openComments(g) {
     currentKey = gameKey(g);
+    currentSlug = currentKey.slice(PREFIX.length);
     author = getAuthor();
     if (window.refreshMemberKeys) window.refreshMemberKeys();
     msg.textContent = '';
@@ -1098,6 +1176,7 @@
       recordStats(currentKey, data);
       applyAccess();
       renderList();
+      focusSharedComment();
       paintStars();
       paintAverage();
     }).catch(() => {
