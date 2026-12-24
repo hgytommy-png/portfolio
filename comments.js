@@ -42,6 +42,8 @@
   let author = null;
   let currentKey = '';
   let currentSlug = '';
+  let flashId = '';
+  let flashTimer = 0;
   let items = [];
   let ratings = [];
   let myRating = 0;
@@ -628,16 +630,34 @@
   }
 
   // 把分享連結指向的留言捲到畫面中間並閃一下底色；找不到就什麼都不做
+  function findCommentNode(id) {
+    return Array.from(listEl.children).find((el) => el.dataset && el.dataset.cid === id);
+  }
+
   function focusSharedComment() {
     const wanted = sharedCommentId();
     if (!wanted) return;
-    const node = Array.from(listEl.children).find((el) => el.dataset && el.dataset.cid === wanted);
+    const node = findCommentNode(wanted);
     if (!node) return;
+    clearTimeout(flashTimer);
+    flashId = wanted;
     node.classList.add('comment-flash');
     requestAnimationFrame(() => {
-      node.scrollIntoView({ block: 'center' });
+      const cur = findCommentNode(wanted);
+      if (cur) cur.scrollIntoView({ block: 'center' });
     });
-    setTimeout(() => node.classList.remove('comment-flash'), 2000);
+    flashTimer = setTimeout(() => {
+      flashId = '';
+      const cur = findCommentNode(wanted);
+      if (cur) cur.classList.remove('comment-flash');
+    }, 2000);
+  }
+
+  // 重新畫列表時（會員資料、登入狀態變動）把閃爍加回同一則留言
+  function applyFlash() {
+    if (!flashId) return;
+    const cur = findCommentNode(flashId);
+    if (cur) cur.classList.add('comment-flash');
   }
 
   function replyNode(c, r) {
@@ -966,6 +986,7 @@
       shown += 1;
     });
     if (noMatchEl) noMatchEl.hidden = !(q && sorted.length > 0 && shown === 0);
+    applyFlash();
     clampLongText();
   }
 
@@ -1140,6 +1161,8 @@
   function openComments(g) {
     currentKey = gameKey(g);
     currentSlug = currentKey.slice(PREFIX.length);
+    flashId = '';
+    clearTimeout(flashTimer);
     author = getAuthor();
     if (window.refreshMemberKeys) window.refreshMemberKeys();
     msg.textContent = '';
