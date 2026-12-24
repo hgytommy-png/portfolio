@@ -239,8 +239,10 @@
   .linkbtn{border:0; background:none; padding:0; font:inherit; color:var(--text); border-bottom:1px solid var(--line); cursor:pointer; -webkit-tap-highlight-color:transparent}
   .linkbtn:hover{border-color:var(--muted)}
 
-  .card-foot{display:flex; justify-content:flex-end; margin-top:4px}
+  .card-foot{display:flex; justify-content:flex-end; gap:6px; margin-top:4px}
   .card-foot .pill{padding:5px 12px; font-size:12.5px}
+  .badge.fav{color:#e8b13c; border-color:color-mix(in srgb, #e8b13c 45%, var(--line))}
+  .detail-fav-row{justify-content:flex-start; margin-top:12px}
 
   /* ---------- 遊戲詳情頁 ---------- */
   .detail{max-width:820px; padding-bottom:calc(104px + env(safe-area-inset-bottom))}
@@ -613,6 +615,7 @@
         <option value="rating">評分最高</option>
       </select>
       <button type="button" class="pill thin" id="randomBtn" title="隨機挑一款還沒玩的">隨機一款</button>
+      <button type="button" class="pill thin" id="favOnlyBtn" aria-pressed="false" title="只顯示已收藏的遊戲">🔖 只看收藏</button>
       <span class="note" id="count"></span>
     </div>
   </div>
@@ -709,6 +712,7 @@
   <h1 id="dTitle"></h1>
   <div class="meta" id="dMeta"></div>
   <p class="detail-note" id="dNote"></p>
+  <div class="row detail-fav-row"><button type="button" class="pill" id="dFav" aria-pressed="false">收藏</button></div>
 
   <section class="comments-panel" id="commentsSection" aria-label="評分與留言">
     <h2>評分與留言</h2>
@@ -975,16 +979,18 @@ function startGallery() {
   let activeTag = null;
   let query = '';
   let sortMode = 'year';
+  let favOnly = false;
 
   try {
     const saved = JSON.parse(sessionStorage.getItem(FILTER_KEY) || 'null');
     if (saved && typeof saved.query === 'string') query = saved.query;
     if (saved && typeof saved.tag === 'string') activeTag = saved.tag;
     if (saved && ['year', 'old', 'title', 'rating'].includes(saved.sort)) sortMode = saved.sort;
+    if (saved && saved.favOnly === true) favOnly = true;
   } catch (e) {}
 
   const saveFilters = () => {
-    try { sessionStorage.setItem(FILTER_KEY, JSON.stringify({ query, tag: activeTag, sort: sortMode })); } catch (e) {}
+    try { sessionStorage.setItem(FILTER_KEY, JSON.stringify({ query, tag: activeTag, sort: sortMode, favOnly })); } catch (e) {}
   };
 
   // 「玩過」記在這台裝置，卡片上標一個小徽章
@@ -1010,6 +1016,21 @@ function startGallery() {
     if (!k || played.includes(k)) return;
     played.push(k);
     try { localStorage.setItem(PLAYED_KEY, JSON.stringify(played.slice(-300))); } catch (e) {}
+  };
+
+  // 「收藏」記在這台裝置的 localStorage；登入的玩家才能在卡片與詳情頁按收藏／取消
+  const FAV_KEY = 'portfolio:favs';
+  let favs = [];
+  try { const v = JSON.parse(localStorage.getItem(FAV_KEY) || '[]'); if (Array.isArray(v)) favs = v; } catch (e) {}
+  const isFav = (g) => favs.includes(keyOf(g));
+  const canFav = () => !!(window.getPlayer && window.getPlayer());
+  const toggleFav = (g) => {
+    if (!canFav()) return;
+    const k = keyOf(g);
+    if (!k) return;
+    if (favs.includes(k)) favs = favs.filter((x) => x !== k);
+    else favs.push(k);
+    try { localStorage.setItem(FAV_KEY, JSON.stringify(favs.slice(-300))); } catch (e) {}
   };
 
   const hueFor = (text) => {
@@ -1074,6 +1095,14 @@ function startGallery() {
       p.textContent = '玩過';
       meta.append(p);
     }
+    if (isFav(g)) {
+      const f = document.createElement('span');
+      f.className = 'badge fav';
+      f.textContent = '🔖';
+      f.title = '已收藏';
+      f.setAttribute('aria-label', '已收藏');
+      meta.append(f);
+    }
 
     const title = document.createElement('div');
     title.className = 'title';
@@ -1085,9 +1114,25 @@ function startGallery() {
 
     const foot = document.createElement('div');
     foot.className = 'card-foot';
+    const favBtn = document.createElement('button');
+    favBtn.type = 'button';
+    favBtn.className = 'pill thin fav-btn' + (isFav(g) ? ' solid' : '');
+    favBtn.textContent = isFav(g) ? '已收藏' : '收藏';
+    favBtn.disabled = !canFav();
+    favBtn.setAttribute('aria-pressed', String(isFav(g)));
+    favBtn.setAttribute('aria-label', (isFav(g) ? '取消收藏：' : '收藏：') + (g.title || '未命名'));
+    if (!canFav()) favBtn.title = '登入玩家後才能收藏';
+    favBtn.addEventListener('click', (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      if (!canFav()) return;
+      toggleFav(g);
+      render();
+      if (currentGame) paintDetailFav(currentGame);
+    });
     const commentBtn = document.createElement('button');
     commentBtn.type = 'button';
-    commentBtn.className = 'pill thin';
+    commentBtn.className = 'pill thin comment-btn';
     commentBtn.textContent = '留言';
     commentBtn.setAttribute('aria-label', '留言：' + (g.title || '未命名'));
     commentBtn.addEventListener('click', (event) => {
@@ -1095,7 +1140,7 @@ function startGallery() {
       event.stopPropagation();
       openDetailComments(g);
     });
-    foot.append(commentBtn);
+    foot.append(favBtn, commentBtn);
 
     body.append(meta, title, note, foot);
     a.append(body);
@@ -1107,7 +1152,7 @@ function startGallery() {
   const paintStats = (card, g) => {
     card.querySelectorAll('.badge.rating, .badge.comments, .badge.unseen').forEach((b) => b.remove());
     const s = g.__stats;
-    const commentBtn = card.querySelector('.card-foot .pill');
+    const commentBtn = card.querySelector('.card-foot .comment-btn');
     const unseen = s && s.unseen > 0 ? s.unseen : 0;
     if (commentBtn) {
       commentBtn.textContent = unseen ? '留言 · 新 ' + unseen + ' 則' : '留言';
@@ -1176,6 +1221,23 @@ function startGallery() {
     render();
   });
 
+  // 「只看收藏」篩選鈕
+  const favOnlyBtn = document.getElementById('favOnlyBtn');
+  const syncFavBtn = () => {
+    if (!favOnlyBtn) return;
+    favOnlyBtn.setAttribute('aria-pressed', String(favOnly));
+    favOnlyBtn.classList.toggle('solid', favOnly);
+  };
+  if (favOnlyBtn) {
+    favOnlyBtn.addEventListener('click', () => {
+      favOnly = !favOnly;
+      syncFavBtn();
+      saveFilters();
+      render();
+    });
+  }
+  syncFavBtn();
+
   // 隨機一款：優先挑沒玩過的
   randomBtn.addEventListener('click', () => {
     const pool = games.filter(matches);
@@ -1224,6 +1286,7 @@ function startGallery() {
   });
 
   const matches = (g) => {
+    if (favOnly && !isFav(g)) return false;
     if (activeTag && !(g.tags || []).includes(activeTag)) return false;
     if (!query) return true;
     return [g.title, g.note, ...(g.tags || [])]
@@ -1274,9 +1337,14 @@ function startGallery() {
       const p = document.createElement('div');
       p.className = 'empty';
       const h = document.createElement('h2');
-      h.textContent = '沒有符合的作品';
       const text = document.createElement('p');
-      text.textContent = '換個關鍵字，或把篩選清掉。';
+      if (favOnly && !games.some(isFav)) {
+        h.textContent = '還沒有收藏任何遊戲';
+        text.textContent = '登入玩家後，在遊戲卡片或詳情頁按「收藏」，收藏的遊戲就會出現在這裡。';
+      } else {
+        h.textContent = '沒有符合的作品';
+        text.textContent = '換個關鍵字，或把篩選清掉。';
+      }
       const row = document.createElement('div');
       row.className = 'row-empty';
       const reset = document.createElement('button');
@@ -1287,7 +1355,9 @@ function startGallery() {
         q.value = '';
         query = '';
         activeTag = null;
+        favOnly = false;
         syncChips();
+        syncFavBtn();
         saveFilters();
         render();
       });
@@ -1466,6 +1536,7 @@ function startGallery() {
 
     dNote.textContent = g.note || '';
     dNote.hidden = !g.note;
+    paintDetailFav(g);
 
     dPlay.href = g.url || g.path;
     if (/^https?:\/\//i.test(dPlay.href)) dPlay.rel = 'noopener';
@@ -1539,6 +1610,33 @@ function startGallery() {
 
   dPlay.addEventListener('click', () => {
     if (currentGame) markPlayed(currentGame);
+  });
+
+  // 詳情頁的「收藏」鈕：登入的玩家才能按，按了再按一次取消
+  const dFav = document.getElementById('dFav');
+  function paintDetailFav(g) {
+    if (!dFav || !g) return;
+    const fav = isFav(g);
+    const can = canFav();
+    dFav.disabled = !can;
+    dFav.textContent = fav ? '已收藏' : '收藏';
+    dFav.setAttribute('aria-pressed', String(fav));
+    dFav.classList.toggle('solid', fav);
+    dFav.setAttribute('aria-label', (fav ? '取消收藏：' : '收藏：') + (g.title || '未命名'));
+    if (can) dFav.removeAttribute('title');
+    else dFav.title = '登入玩家後才能收藏';
+  }
+  if (dFav) {
+    dFav.addEventListener('click', () => {
+      if (!currentGame || !canFav()) return;
+      toggleFav(currentGame);
+      paintDetailFav(currentGame);
+      render();
+    });
+  }
+  document.addEventListener('player:change', () => {
+    render();
+    if (currentGame) paintDetailFav(currentGame);
   });
 
   dBack.addEventListener('click', () => {
