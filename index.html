@@ -1150,12 +1150,6 @@ function startGallery() {
     dVersion.value = String(idx);
     applyPlayTarget(detailVersions[idx].target);
   };
-  if (dVersion) {
-    dVersion.addEventListener('change', () => {
-      const it = detailVersions[Number(dVersion.value) || 0];
-      if (it) applyPlayTarget(it.target);
-    });
-  }
 
   const makeCard = (g) => {
     const a = document.createElement('a');
@@ -1637,6 +1631,12 @@ function startGallery() {
   const dVersionRow = document.getElementById('dVersionRow');
   const dPlay = document.getElementById('dPlay');
   const dPlaytime = document.getElementById('dPlaytime');
+  if (dVersion) {
+    dVersion.addEventListener('change', () => {
+      const it = detailVersions[Number(dVersion.value) || 0];
+      if (it) applyPlayTarget(it.target);
+    });
+  }
   const baseTitle = document.title;
 
   let view = null;
