@@ -554,6 +554,7 @@
   .community{max-width:820px; padding-bottom:calc(56px + env(safe-area-inset-bottom))}
   .cm-compose{margin:18px 0 6px; padding:14px; border:1px solid var(--line); border-radius:var(--radius); background:var(--panel)}
   .cm-compose form{margin-top:4px}
+  .cm-search{margin-top:14px}
   .cm-list{list-style:none; margin:14px 0 0; padding:0; display:flex; flex-direction:column; gap:14px}
   .cm-post{border:1px solid var(--line); border-radius:var(--radius); background:var(--panel); padding:14px}
   .cm-head{display:flex; flex-wrap:wrap; align-items:center; gap:6px 8px}
@@ -781,6 +782,11 @@
     </form>
   </section>
 
+  <div class="search c-search cm-search" id="cmSearchBox">
+    <input id="cmSearch" type="search" placeholder="搜尋貼文標題或內容…" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search" aria-label="搜尋貼文標題或內容">
+    <button type="button" class="clear" id="cmSearchClear" aria-label="清除貼文搜尋">×</button>
+  </div>
+  <p class="hint" id="cmNoMatch" hidden>沒有符合的貼文</p>
   <p class="hint" id="cmState" role="status"></p>
   <ul class="cm-list" id="cmList"></ul>
 </div>
@@ -1752,6 +1758,6 @@ function startGallery() {
 <script src="help.js?v=1"></script>
 <script src="player.js?v=14"></script>
 <script src="comments.js?v=30"></script>
-<script src="community.js?v=3"></script>
+<script src="community.js?v=4"></script>
 </body>
 </html>

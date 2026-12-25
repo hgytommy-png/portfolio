@@ -20,6 +20,10 @@
 
   const listEl = $('cmList');
   const stateEl = $('cmState');
+  const searchBox = $('cmSearchBox');
+  const searchInput = $('cmSearch');
+  const searchClear = $('cmSearchClear');
+  const noMatchEl = $('cmNoMatch');
   const hintEl = $('cmComposeHint');
   const formEl = $('cmForm');
   const typeArticleBtn = $('cmTypeArticle');
@@ -38,7 +42,28 @@
   let busy = false;
   let type = 'a';
   let loadSeq = 0;
+  let query = '';
   const blobUrls = new Map();
+
+  // 貼文搜尋：輸入 1 個字以上就只顯示標題或內容包含關鍵字的貼文（大小寫不分）
+  function applyQuery() {
+    query = searchInput ? searchInput.value.trim().toLowerCase() : '';
+    if (searchBox) searchBox.classList.toggle('has-text', !!(searchInput && searchInput.value));
+    renderFeed();
+  }
+
+  if (searchInput) {
+    searchInput.addEventListener('input', applyQuery);
+    searchInput.addEventListener('search', applyQuery);
+  }
+  if (searchClear) {
+    searchClear.addEventListener('click', () => {
+      if (!searchInput) return;
+      searchInput.value = '';
+      applyQuery();
+      searchInput.focus();
+    });
+  }
 
   const b64url = (text) => {
     const bytes = new TextEncoder().encode(text);
@@ -445,10 +470,16 @@
   function renderFeed() {
     if (!listEl) return;
     listEl.replaceChildren();
-    const sorted = [...posts].sort((a, b) => b.w - a.w);
+    const q = query;
+    const sorted = [...posts]
+      .sort((a, b) => b.w - a.w)
+      .filter((p) => !q ||
+        String(p.h || '').toLowerCase().includes(q) ||
+        String(p.b || '').toLowerCase().includes(q));
     sorted.forEach((p) => listEl.append(postNode(p)));
+    if (noMatchEl) noMatchEl.hidden = !(q && posts.length > 0 && sorted.length === 0);
     if (stateEl && !loading) {
-      stateEl.textContent = sorted.length ? '' : '社區還沒有內容。會員發佈文章或遊戲檔案後就會出現在這裡。';
+      stateEl.textContent = posts.length ? '' : '社區還沒有內容。會員發佈文章或遊戲檔案後就會出現在這裡。';
     }
   }
 
