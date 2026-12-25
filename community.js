@@ -426,6 +426,12 @@
     const head = document.createElement('div');
     head.className = 'cm-head';
     head.append(whoBox(p.n));
+    if (p.pin) {
+      const pin = document.createElement('span');
+      pin.className = 'c-pin';
+      pin.textContent = '置頂';
+      head.append(pin);
+    }
     const typeTag = document.createElement('span');
     typeTag.className = 'cm-type';
     typeTag.textContent = p.t === 'g' ? '遊戲檔案' : '文章';
@@ -433,6 +439,16 @@
     const time = document.createElement('time');
     time.textContent = when(p.w);
     head.append(time);
+    // 作者登入時才看得到「置頂」按鈕
+    if (getAuthor()) {
+      const pinBtn = document.createElement('button');
+      pinBtn.type = 'button';
+      pinBtn.className = 'pill thin' + (p.pin ? ' solid' : '');
+      pinBtn.textContent = p.pin ? '取消置頂' : '置頂';
+      pinBtn.setAttribute('aria-label', (p.pin ? '取消置頂：' : '置頂：') + p.h);
+      pinBtn.addEventListener('click', () => togglePin(p, pinBtn));
+      head.append(pinBtn);
+    }
     li.append(head);
 
     const title = document.createElement('h3');
@@ -467,12 +483,35 @@
     return li;
   }
 
+  // 作者置頂：同一時間只有一篇置頂（置頂新的一篇會取代舊的），狀態存在共用社區資料的 pin
+  async function togglePin(p, btn) {
+    if (!getAuthor()) return;
+    btn.disabled = true;
+    try {
+      const fresh = mergePosts(await loadPosts());
+      const target = p.pin ? null : p.id;
+      const next = fresh.map((x) => {
+        const copy = { ...x };
+        if (target && x.id === target) copy.pin = 1;
+        else delete copy.pin;
+        return copy;
+      });
+      await savePosts(next);
+      posts = next;
+      renderFeed();
+    } catch (e) {
+      btn.disabled = false;
+      btn.textContent = '置頂失敗';
+      setTimeout(() => { if (!view.hidden) renderFeed(); }, 1500);
+    }
+  }
+
   function renderFeed() {
     if (!listEl) return;
     listEl.replaceChildren();
     const q = query;
     const sorted = [...posts]
-      .sort((a, b) => b.w - a.w)
+      .sort((a, b) => (b.pin ? 1 : 0) - (a.pin ? 1 : 0) || b.w - a.w)
       .filter((p) => !q ||
         String(p.h || '').toLowerCase().includes(q) ||
         String(p.b || '').toLowerCase().includes(q));
