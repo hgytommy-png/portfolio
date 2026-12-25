@@ -622,6 +622,8 @@
       </select>
       <button type="button" class="pill thin" id="randomBtn" title="隨機挑一款還沒玩的">隨機一款</button>
       <button type="button" class="pill thin" id="favOnlyBtn" aria-pressed="false" title="只顯示已收藏的遊戲">🔖 只看收藏</button>
+      <button type="button" class="pill thin" id="playedYesBtn" aria-pressed="false" title="只顯示玩過的遊戲">玩過</button>
+      <button type="button" class="pill thin" id="playedNoBtn" aria-pressed="false" title="只顯示還沒玩過的遊戲">未玩過</button>
       <span class="note" id="count"></span>
     </div>
   </div>
@@ -1002,6 +1004,7 @@ function startGallery() {
   let query = '';
   let sortMode = 'year';
   let favOnly = false;
+  let playedFilter = null;   // null = 全部、'yes' = 只顯示玩過、'no' = 只顯示未玩過
 
   try {
     const saved = JSON.parse(sessionStorage.getItem(FILTER_KEY) || 'null');
@@ -1009,10 +1012,11 @@ function startGallery() {
     if (saved && typeof saved.tag === 'string') activeTag = saved.tag;
     if (saved && ['year', 'old', 'title', 'rating'].includes(saved.sort)) sortMode = saved.sort;
     if (saved && saved.favOnly === true) favOnly = true;
+    if (saved && (saved.played === 'yes' || saved.played === 'no')) playedFilter = saved.played;
   } catch (e) {}
 
   const saveFilters = () => {
-    try { sessionStorage.setItem(FILTER_KEY, JSON.stringify({ query, tag: activeTag, sort: sortMode, favOnly })); } catch (e) {}
+    try { sessionStorage.setItem(FILTER_KEY, JSON.stringify({ query, tag: activeTag, sort: sortMode, favOnly, played: playedFilter })); } catch (e) {}
   };
 
   // 「玩過」記在這台裝置，卡片上標一個小徽章
@@ -1260,6 +1264,30 @@ function startGallery() {
   }
   syncFavBtn();
 
+  // 「玩過／未玩過」快速篩選鈕：再按一次回到全部（沿用這台裝置的玩過紀錄）
+  const playedYesBtn = document.getElementById('playedYesBtn');
+  const playedNoBtn = document.getElementById('playedNoBtn');
+  const isPlayed = (g) => played.includes(keyOf(g));
+  const syncPlayedBtns = () => {
+    if (playedYesBtn) {
+      playedYesBtn.setAttribute('aria-pressed', String(playedFilter === 'yes'));
+      playedYesBtn.classList.toggle('solid', playedFilter === 'yes');
+    }
+    if (playedNoBtn) {
+      playedNoBtn.setAttribute('aria-pressed', String(playedFilter === 'no'));
+      playedNoBtn.classList.toggle('solid', playedFilter === 'no');
+    }
+  };
+  const setPlayedFilter = (value) => {
+    playedFilter = playedFilter === value ? null : value;
+    syncPlayedBtns();
+    saveFilters();
+    render();
+  };
+  if (playedYesBtn) playedYesBtn.addEventListener('click', () => setPlayedFilter('yes'));
+  if (playedNoBtn) playedNoBtn.addEventListener('click', () => setPlayedFilter('no'));
+  syncPlayedBtns();
+
   // 隨機一款：優先挑沒玩過的
   randomBtn.addEventListener('click', () => {
     const pool = games.filter(matches);
@@ -1309,6 +1337,8 @@ function startGallery() {
 
   const matches = (g) => {
     if (favOnly && !isFav(g)) return false;
+    if (playedFilter === 'yes' && !isPlayed(g)) return false;
+    if (playedFilter === 'no' && isPlayed(g)) return false;
     if (activeTag && !(g.tags || []).includes(activeTag)) return false;
     if (!query) return true;
     return [g.title, g.note, ...(g.tags || [])]
@@ -1363,6 +1393,12 @@ function startGallery() {
       if (favOnly && !games.some(isFav)) {
         h.textContent = '還沒有收藏任何遊戲';
         text.textContent = '登入玩家後，在遊戲卡片或詳情頁按「收藏」，收藏的遊戲就會出現在這裡。';
+      } else if (playedFilter === 'yes' && !games.some(isPlayed)) {
+        h.textContent = '還沒有玩過任何遊戲';
+        text.textContent = '打開一款遊戲按「開始遊戲」，回來後那款就會標「玩過」並出現在這裡。';
+      } else if (playedFilter === 'no' && games.every(isPlayed)) {
+        h.textContent = '每一款都玩過了';
+        text.textContent = '按「未玩過」或「清除篩選」就會回到全部作品。';
       } else {
         h.textContent = '沒有符合的作品';
         text.textContent = '換個關鍵字，或把篩選清掉。';
@@ -1378,8 +1414,10 @@ function startGallery() {
         query = '';
         activeTag = null;
         favOnly = false;
+        playedFilter = null;
         syncChips();
         syncFavBtn();
+        syncPlayedBtns();
         saveFilters();
         render();
       });
@@ -1459,8 +1497,12 @@ function startGallery() {
       const v = JSON.parse(localStorage.getItem(PLAYED_KEY) || '[]');
       if (Array.isArray(v)) played = v;
     } catch (e) {}
-    refreshPlayed();
-    paintCount(games.filter(matches).length, games.filter(matches).length !== games.length);
+    if (playedFilter) {
+      render();
+    } else {
+      refreshPlayed();
+      paintCount(games.filter(matches).length, games.filter(matches).length !== games.length);
+    }
   });
 
   toTop.addEventListener('click', () => {
