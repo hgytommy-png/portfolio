@@ -277,6 +277,11 @@
 
   .comments-panel{margin-top:30px; border-top:1px solid var(--line); padding-top:20px}
   .comments-panel h2{margin:0 0 6px; font-size:18px}
+  .rec{margin-top:30px; border-top:1px solid var(--line); padding-top:20px}
+  .rec h2{margin:0 0 12px; font-size:18px}
+  .rec-grid{display:grid; grid-template-columns:repeat(auto-fill,minmax(156px,1fr)); gap:12px}
+  .rec-grid .card .body{padding:11px 12px 13px; gap:5px}
+  .rec-grid .card .title{font-size:15px}
   .comments-panel .hint{margin-top:4px}
   .comments-panel textarea{
     width:100%; min-height:84px; resize:vertical; border:1px solid var(--line); border-radius:10px;
@@ -741,6 +746,11 @@
     <ul class="comment-list" id="commentList"></ul>
     <p class="hint" id="commentEmpty" hidden>還沒有留言，寫下第一則吧</p>
     <p class="hint" id="commentNoMatch" hidden>沒有符合的留言</p>
+  </section>
+
+  <section class="rec" id="recSection" hidden aria-labelledby="recTitle">
+    <h2 id="recTitle">你可能也喜歡</h2>
+    <div class="rec-grid" id="recList"></div>
   </section>
 </div>
 
@@ -1537,6 +1547,7 @@ function startGallery() {
     dNote.textContent = g.note || '';
     dNote.hidden = !g.note;
     paintDetailFav(g);
+    paintRecs(g);
 
     dPlay.href = g.url || g.path;
     if (/^https?:\/\//i.test(dPlay.href)) dPlay.rel = 'noopener';
@@ -1638,6 +1649,66 @@ function startGallery() {
     render();
     if (currentGame) paintDetailFav(currentGame);
   });
+
+  // 詳情頁最下方「你可能也喜歡」：其他同類型標籤的遊戲（共同標籤多優先、再年份新），最多 3 款
+  const recSection = document.getElementById('recSection');
+  const recList = document.getElementById('recList');
+  function recCard(g) {
+    const a = document.createElement('a');
+    a.className = 'card';
+    a.href = '#game=' + slugOf(g);
+    a.dataset.key = keyOf(g);
+    if (g.cover) {
+      const img = document.createElement('img');
+      img.className = 'cover';
+      img.src = g.cover;
+      img.alt = '';
+      img.loading = 'lazy';
+      img.decoding = 'async';
+      img.addEventListener('error', () => img.replaceWith(fallbackCover(g)), { once: true });
+      a.append(img);
+    } else {
+      a.append(fallbackCover(g));
+    }
+    const body = document.createElement('div');
+    body.className = 'body';
+    const meta = document.createElement('div');
+    meta.className = 'meta';
+    (g.tags || []).forEach((t) => {
+      const s = document.createElement('span');
+      s.className = 'badge';
+      s.textContent = t;
+      meta.append(s);
+    });
+    const title = document.createElement('div');
+    title.className = 'title';
+    title.textContent = g.title || '未命名';
+    body.append(meta, title);
+    a.append(body);
+    return a;
+  }
+  function paintRecs(g) {
+    if (!recSection || !recList) return;
+    recList.replaceChildren();
+    const tags = Array.isArray(g.tags) ? g.tags : [];
+    const picked = games
+      .filter((x) => x !== g)
+      .map((x) => ({
+        g: x,
+        common: (Array.isArray(x.tags) ? x.tags : []).filter((t) => tags.includes(t)).length,
+      }))
+      .filter((x) => x.common > 0)
+      .sort((a, b) => (b.common - a.common) ||
+        ((b.g.year || 0) - (a.g.year || 0)) ||
+        ((b.g.__i || 0) - (a.g.__i || 0)))
+      .slice(0, 3);
+    if (!picked.length) {
+      recSection.hidden = true;
+      return;
+    }
+    picked.forEach((p) => recList.append(recCard(p.g)));
+    recSection.hidden = false;
+  }
 
   dBack.addEventListener('click', () => {
     if (cameFromHome) { history.back(); return; }
