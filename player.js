@@ -680,6 +680,7 @@
 
   window.setPlayerMember = async (key, on) => {
     const list = await load();
+    if (!list.some((p) => p && p.k === key)) throw new Error('account missing');
     const next = list.map((p) => {
       if (!p || p.k !== key) return p;
       const copy = { ...p };
@@ -716,6 +717,7 @@
   // 作者刪除玩家帳號：從共用帳號資料移除，之後不能用原本的名稱密碼登入
   window.deletePlayerAccount = async (key) => {
     const list = await load();
+    if (!list.some((p) => p && p.k === key)) throw new Error('account missing');
     const next = list.filter((p) => p && p.k !== key);
     await save(next);
     applyMembers(next);
@@ -737,6 +739,7 @@
     const av = AVATAR_IDS.includes(sel && sel.av) ? sel.av : '';
     const ttl = Array.from(String(sel && sel.ttl == null ? '' : sel.ttl).trim()).slice(0, 8).join('');
     const list = await load();
+    if (!list.some((p) => p && p.k === player.key)) throw new Error('account missing');
     const next = list.map((p) => {
       if (!p || p.k !== player.key) return p;
       const copy = { ...p };
