@@ -42,6 +42,10 @@
   const pwNew2 = $('pwNew2');
   const pwMsg = $('pwMsg');
   const pwSave = $('pwSave');
+  const applyBox = $('applyBox');
+  const applyTime = $('applyTime');
+  const applyMsg = $('applyMsg');
+  const applyBtn = $('applyBtn');
 
   function clearPwForm(message) {
     if (pwOld) pwOld.value = '';
@@ -168,13 +172,16 @@
   }
   window.buildAvatar = avatarEl;
   window.getAvatarList = () => AVATARS;
+  const readReq = (p) => (p && p.req && typeof p.req === 'object')
+    ? { w: Number(p.req.w) || 0, h: Math.max(0, Number(p.req.h) || 0) }
+    : null;
   const applyMembers = (list) => {
     const members = list.filter((p) => p && p.m);
     memberKeys = new Set(members.map((p) => p.k));
     memberStyles = new Map(members.map((p) => [p.k, readStyle(p)]));
     // 玩家小卡用：每個帳號的名稱、加入時間、會員與樣式（不含密碼雜湊）
     playerIndex = new Map(list.filter((p) => p && typeof p.k === 'string').map((p) => [p.k, {
-      n: p.n, k: p.k, w: typeof p.w === 'number' ? p.w : 0, m: !!p.m, ...readStyle(p),
+      n: p.n, k: p.k, w: typeof p.w === 'number' ? p.w : 0, m: !!p.m, req: readReq(p), ...readStyle(p),
     }]));
     membersReady = true;
   };
@@ -264,6 +271,57 @@
     } else if (styleBox) {
       styleBox.hidden = true;
       styleOwner = '';
+    }
+    paintApply();
+  }
+
+  /* ---------- 遊玩時間與會員申請：遊戲頁的 playtime.js 把累計秒數記在這台裝置 ---------- */
+  const PLAYTIME = 'portfolio:playtime';
+  const APPLY_NEED = 10 * 3600;
+  function playSeconds(key) {
+    try {
+      const map = JSON.parse(localStorage.getItem(PLAYTIME) || '{}');
+      const sec = map && typeof map === 'object' ? Number(map[key]) : 0;
+      return sec > 0 ? Math.min(sec, 24 * 3600 * 365) : 0;
+    } catch (e) { return 0; }
+  }
+  function fmtDuration(sec) {
+    const s = Math.max(0, Math.floor(sec));
+    const h = Math.floor(s / 3600);
+    const m = Math.floor((s % 3600) / 60);
+    if (h && m) return h + ' 小時 ' + m + ' 分';
+    if (h) return h + ' 小時';
+    if (m) return m + ' 分鐘';
+    return '不到 1 分鐘';
+  }
+  function paintApply() {
+    if (!applyBox) return;
+    const member = !!(player && memberKeys.has(player.key));
+    const show = !!(player && membersReady && !member);
+    applyBox.hidden = !show;
+    if (!show) return;
+    const sec = playSeconds(player.key);
+    const acc = playerIndex.get(player.key);
+    const req = acc ? acc.req : null;
+    if (applyTime) applyTime.textContent = '這台裝置的遊玩時間：' + fmtDuration(sec) + '（滿 10 小時可以申請會員）。';
+    if (req) {
+      if (applyBtn) { applyBtn.disabled = true; applyBtn.textContent = '已申請'; }
+      if (applyMsg) {
+        applyMsg.textContent = req.h ? '已向作者申請會員（遊玩 ' + req.h + ' 小時），等作者審核。' : '已向作者申請會員，等作者審核。';
+        applyMsg.classList.remove('ok');
+      }
+    } else if (sec < APPLY_NEED) {
+      if (applyBtn) { applyBtn.disabled = true; applyBtn.textContent = '申請會員'; }
+      if (applyMsg) {
+        applyMsg.textContent = '還差 ' + fmtDuration(APPLY_NEED - sec) + '，遊玩滿 10 小時才能申請。';
+        applyMsg.classList.remove('ok');
+      }
+    } else {
+      if (applyBtn) { applyBtn.disabled = busy; applyBtn.textContent = '申請會員'; }
+      if (applyMsg) {
+        applyMsg.textContent = '已符合資格，按「申請會員」送出。';
+        applyMsg.classList.remove('ok');
+      }
     }
   }
 
@@ -552,6 +610,27 @@
 
   logoutBtn.addEventListener('click', () => doLogout('已登出。'));
 
+  if (applyBtn) {
+    applyBtn.addEventListener('click', async () => {
+      if (!player || busy) return;
+      applyBtn.disabled = true;
+      applyBtn.textContent = '申請中…';
+      if (applyMsg) { applyMsg.textContent = ''; applyMsg.classList.remove('ok'); }
+      try {
+        await window.applyMembership();
+      } catch (e) {
+        applyBtn.disabled = false;
+        applyBtn.textContent = '申請會員';
+        if (applyMsg) {
+          applyMsg.textContent = e && e.message === 'too soon'
+            ? '這台裝置的遊玩時間還沒滿 10 小時。'
+            : '申請失敗，請檢查網路後再試。';
+          applyMsg.classList.remove('ok');
+        }
+      }
+    });
+  }
+
   if (styleSave) {
     styleSave.addEventListener('click', async () => {
       if (!player || busy || !memberKeys.has(player.key)) return;
@@ -596,25 +675,42 @@
     const list = await load();
     applyMembers(list);
     paintMember();
-    return list.map((p) => ({ n: p.n, k: p.k, m: !!p.m }));
+    return list.map((p) => ({ n: p.n, k: p.k, m: !!p.m, req: readReq(p) }));
   };
 
   window.setPlayerMember = async (key, on) => {
     const list = await load();
     const next = list.map((p) => {
       if (!p || p.k !== key) return p;
-      if (!on) {
-        const copy = { ...p };
-        delete copy.m;
-        return copy;
-      }
-      return { ...p, m: 1 };
+      const copy = { ...p };
+      delete copy.req;
+      if (!on) delete copy.m;
+      else copy.m = 1;
+      return copy;
     });
     await save(next);
     applyMembers(next);
     paintMember();
     document.dispatchEvent(new CustomEvent('members:change'));
-    return next.map((p) => ({ n: p.n, k: p.k, m: !!p.m }));
+    return next.map((p) => ({ n: p.n, k: p.k, m: !!p.m, req: readReq(p) }));
+  };
+
+  // 一般玩家申請會員：遊玩時間（這台裝置）滿 10 小時，把申請記在帳號資料的 req
+  window.applyMembership = async () => {
+    if (!player) throw new Error('not signed in');
+    if (memberKeys.has(player.key)) return;
+    const sec = playSeconds(player.key);
+    if (sec < APPLY_NEED) throw new Error('too soon');
+    const list = await load();
+    const existing = list.find((p) => p && p.k === player.key);
+    if (!existing) throw new Error('account missing');
+    if (existing.m || existing.req) return;
+    const req = { w: Date.now(), h: Math.round(sec / 360) / 10 };
+    const next = list.map((p) => (p && p.k === player.key ? { ...p, req } : p));
+    await save(next);
+    applyMembers(next);
+    paintMember();
+    document.dispatchEvent(new CustomEvent('members:change'));
   };
 
   // 作者刪除玩家帳號：從共用帳號資料移除，之後不能用原本的名稱密碼登入
@@ -626,7 +722,7 @@
     if (player && player.key === key) doLogout('帳號已被作者刪除。');
     else paintMember();
     document.dispatchEvent(new CustomEvent('members:change'));
-    return next.map((p) => ({ n: p.n, k: p.k, m: !!p.m }));
+    return next.map((p) => ({ n: p.n, k: p.k, m: !!p.m, req: readReq(p) }));
   };
 
   document.addEventListener('members:change', paintMember);

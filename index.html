@@ -677,7 +677,7 @@
     <p class="msg" id="reportMsg" role="status"></p>
 
     <h3>會員管理</h3>
-    <p class="hint">只有作者能開通會員，一般玩家在自己的帳號面板沒有申請入口。會員在留言串的名字旁會顯示「會員」徽章；身分存在共用的帳號資料，換裝置登入也一樣。</p>
+    <p class="hint">只有作者能開通會員：一般玩家在帳號面板的「會員申請」可以看到自己在這台裝置的遊玩時間，滿 10 小時就能送出申請，這裡會標「申請會員（遊玩 N 小時）」，按「設為會員」升格（申請紀錄會清掉）。會員在留言串的名字旁會顯示「會員」徽章；身分存在共用的帳號資料，換裝置登入也一樣。</p>
     <ul class="work-list" id="memberList"></ul>
     <p class="msg" id="memberMsg" role="status"></p>
 
@@ -831,6 +831,12 @@
   <div id="playerSignedIn" hidden>
     <p class="hint">已登入：<b id="playerWho"></b> <span class="c-member" id="playerMemberTag" hidden>會員</span></p>
     <p class="hint" id="playerMemberState"></p>
+    <div id="applyBox" hidden>
+      <p class="hint pw-title">會員申請</p>
+      <p class="hint" id="applyTime"></p>
+      <p class="msg" id="applyMsg" role="status"></p>
+      <div class="row"><button type="button" class="pill solid" id="applyBtn">申請會員</button></div>
+    </div>
     <div id="playerStyle" hidden>
       <p class="hint">留言樣式：頭像、名字顏色與徽章會顯示在留言串，所有訪客都看得到。</p>
       <div class="avatars" id="styleAvatars" role="group" aria-label="留言頭像"></div>
@@ -1754,9 +1760,9 @@ function startGallery() {
   route();
 }
 </script>
-<script src="site.js?v=7"></script>
+<script src="site.js?v=8"></script>
 <script src="help.js?v=1"></script>
-<script src="player.js?v=14"></script>
+<script src="player.js?v=15"></script>
 <script src="comments.js?v=30"></script>
 <script src="community.js?v=5"></script>
 </body>

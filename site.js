@@ -495,13 +495,13 @@
       memberMsg.textContent = '還沒有人建立玩家帳號。';
       return;
     }
-    list.slice().sort((a, b) => (b.m ? 1 : 0) - (a.m ? 1 : 0) || a.n.localeCompare(b.n)).forEach((p) => {
+    list.slice().sort((a, b) => (b.m ? 2 : b.req ? 1 : 0) - (a.m ? 2 : a.req ? 1 : 0) || a.n.localeCompare(b.n)).forEach((p) => {
       const li = document.createElement('li');
       const b = document.createElement('b');
       b.textContent = p.n;
       const state = document.createElement('span');
       state.className = 'hint';
-      state.textContent = p.m ? '會員' : '一般';
+      state.textContent = p.m ? '會員' : (p.req ? '申請會員（遊玩 ' + (p.req.h ? p.req.h + ' 小時' : '時間已滿') + '）' : '一般');
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'pill thin' + (p.m ? ' solid' : '');
@@ -562,7 +562,10 @@
       memberListEl.append(li);
     });
     const members = list.filter((p) => p.m).length;
-    memberMsg.textContent = '共 ' + list.length + ' 個帳號，' + members + ' 個會員。會員在留言串的名字旁會顯示「會員」徽章。';
+    const pending = list.filter((p) => !p.m && p.req).length;
+    memberMsg.textContent = '共 ' + list.length + ' 個帳號，' + members + ' 個會員' +
+      (pending ? '，' + pending + ' 人申請會員中（按「設為會員」就升格）' : '') +
+      '。會員在留言串的名字旁會顯示「會員」徽章。';
     memberMsg.classList.add('ok');
   }
 
