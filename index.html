@@ -242,6 +242,7 @@
   .card-foot{display:flex; justify-content:flex-end; gap:6px; margin-top:4px}
   .card-foot .pill{padding:5px 12px; font-size:12.5px}
   .badge.fav{color:#e8b13c; border-color:color-mix(in srgb, #e8b13c 45%, var(--line))}
+  .badge.pin{color:#e8b13c; border-color:color-mix(in srgb, #e8b13c 45%, var(--line)); font-weight:600}
   .detail-fav-row{justify-content:flex-start; margin-top:12px}
 
   /* ---------- 遊戲詳情頁 ---------- */
@@ -1039,6 +1040,62 @@ function startGallery() {
   try { const v = JSON.parse(localStorage.getItem(PLAYED_KEY) || '[]'); if (Array.isArray(v)) played = v; } catch (e) {}
   const keyOf = (g) => String(g.path || g.url || g.title || '');
 
+  /* ---------- 作者精選：固定在作品集最上面（存在 textdb.online，所有訪客共用） ---------- */
+  const PIN_KEY = 'hgytommy-pf-pin-game';
+  const PIN_API = 'https://textdb.online/';
+  let pinnedKey = '';
+  let pinBusy = false;
+  const pinB64 = (text) => {
+    const bytes = new TextEncoder().encode(text);
+    let bin = '';
+    for (const b of bytes) bin += String.fromCharCode(b);
+    return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  };
+  const pinUnb64 = (text) => {
+    const p = String(text).replace(/-/g, '+').replace(/_/g, '/');
+    const bin = atob(p + '='.repeat((4 - (p.length % 4)) % 4));
+    return new TextDecoder().decode(Uint8Array.from(bin, (c) => c.charCodeAt(0)));
+  };
+  const loadPin = async () => {
+    try {
+      const res = await fetch(PIN_API + PIN_KEY + '?t=' + Date.now(), { cache: 'no-store' });
+      if (!res.ok) return;
+      const raw = (await res.text()).trim();
+      let k = '';
+      if (raw) {
+        try {
+          const json = JSON.parse(pinUnb64(raw));
+          if (json && typeof json.k === 'string') k = json.k;
+        } catch (e) {}
+      }
+      if (k !== pinnedKey) { pinnedKey = k; render(); }
+    } catch (e) {}
+  };
+  const savePin = async (k) => {
+    const value = pinB64(JSON.stringify({ k }));
+    const res = await fetch(PIN_API + 'update/?key=' + PIN_KEY + '&value=' + value, { cache: 'no-store' });
+    const text = await res.text();
+    let json = null;
+    try { json = JSON.parse(text); } catch (e) {}
+    if (!res.ok || !json || json.status !== 1) throw new Error('HTTP ' + res.status);
+  };
+  const togglePinGame = async (g) => {
+    if (pinBusy) return;
+    if (!(window.getAuthor && window.getAuthor())) return;
+    const k = keyOf(g);
+    if (!k) return;
+    pinBusy = true;
+    const next = pinnedKey === k ? '' : k;
+    try {
+      await savePin(next);
+      pinnedKey = next;
+      render();
+    } catch (e) {
+    } finally {
+      pinBusy = false;
+    }
+  };
+
   // 詳情頁的網址代號（#game=1946-frontline），跟留言區用的 key 對得上
   const slugOf = (g) => {
     let base = '';
@@ -1256,6 +1313,14 @@ function startGallery() {
       s.textContent = t;
       meta.append(s);
     });
+    if (pinnedKey === keyOf(g)) {
+      const pn = document.createElement('span');
+      pn.className = 'badge pin';
+      pn.textContent = '精選';
+      pn.title = '作者精選';
+      pn.setAttribute('aria-label', '作者精選');
+      meta.append(pn);
+    }
     if (played.includes(keyOf(g))) {
       const p = document.createElement('span');
       p.className = 'badge played';
@@ -1308,6 +1373,23 @@ function startGallery() {
       openDetailComments(g);
     });
     foot.append(favBtn, commentBtn);
+    // 作者登入時才看得到「精選」按鈕：按一下固定在最上面，再按一次取消
+    if (window.getAuthor && window.getAuthor()) {
+      const pinBtn = document.createElement('button');
+      const pinned = pinnedKey === keyOf(g);
+      pinBtn.type = 'button';
+      pinBtn.className = 'pill thin pin-btn' + (pinned ? ' solid' : '');
+      pinBtn.textContent = '精選';
+      pinBtn.setAttribute('aria-pressed', String(pinned));
+      pinBtn.title = pinned ? '取消精選' : '把這款設為精選（固定在最上面）';
+      pinBtn.setAttribute('aria-label', (pinned ? '取消精選：' : '精選：') + (g.title || '未命名'));
+      pinBtn.addEventListener('click', (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        togglePinGame(g);
+      });
+      foot.append(pinBtn);
+    }
 
     body.append(meta, title, note, foot);
     a.append(body);
@@ -1520,6 +1602,11 @@ function startGallery() {
 
   function render() {
     const shown = games.filter(matches).sort(sorters[sortMode] || sorters.year);
+    // 作者精選固定最上面（篩選後還在清單裡才排最前）
+    if (pinnedKey) {
+      const at = shown.findIndex((g) => keyOf(g) === pinnedKey);
+      if (at > 0) shown.unshift(shown.splice(at, 1)[0]);
+    }
     grid.replaceChildren();
     lede.textContent = shown.length === games.length
       ? `${games.length} 款程式遊戲`
@@ -1641,6 +1728,7 @@ function startGallery() {
       if (lp && typeof lp === 'object' && !Array.isArray(lp)) lastPlayed = lp;
     } catch (e) {}
     paintResume();
+    loadPin();
     if (playedFilter) {
       render();
     } else {
@@ -1674,6 +1762,7 @@ function startGallery() {
 
   render();
   paintResume();
+  loadPin();
   window.refreshGameStats();
 
   if (savedScroll > 0) {
@@ -1856,6 +1945,7 @@ function startGallery() {
     render();
     if (currentGame) paintDetailFav(currentGame);
   });
+  document.addEventListener('author:change', () => render());
 
   // 詳情頁最下方「你可能也喜歡」：其他同類型標籤的遊戲（共同標籤多優先、再年份新），最多 3 款
   const recSection = document.getElementById('recSection');
