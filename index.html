@@ -243,6 +243,11 @@
   .card-foot .pill{padding:5px 12px; font-size:12.5px}
   .badge.fav{color:#e8b13c; border-color:color-mix(in srgb, #e8b13c 45%, var(--line))}
   .badge.pin{color:#e8b13c; border-color:color-mix(in srgb, #e8b13c 45%, var(--line)); font-weight:600}
+  .notice-bar{background:color-mix(in srgb, var(--accent) 12%, var(--panel)); border-bottom:1px solid color-mix(in srgb, var(--accent) 38%, var(--line))}
+  .notice-bar .notice-in{max-width:1100px; margin:0 auto; padding:8px 16px; display:flex; flex-wrap:wrap; align-items:baseline; gap:4px 10px; font-size:13.5px; line-height:1.5}
+  .notice-tag{flex:0 0 auto; font-size:11.5px; font-weight:700; letter-spacing:.04em; color:var(--accent); border:1px solid color-mix(in srgb, var(--accent) 45%, var(--line)); border-radius:999px; padding:1px 8px}
+  .notice-text{font-weight:600; overflow-wrap:anywhere}
+  .notice-date{font-size:12px; color:var(--muted); margin-left:auto; white-space:nowrap}
   .detail-fav-row{justify-content:flex-start; margin-top:12px}
 
   /* ---------- 遊戲詳情頁 ---------- */
@@ -597,6 +602,13 @@
 <body>
 <div class="progress" aria-hidden="true"><i id="progressBar"></i></div>
 <a class="skip" href="#grid">跳到作品列表</a>
+<div class="notice-bar" id="noticeBar" hidden>
+  <div class="notice-in">
+    <span class="notice-tag">公告</span>
+    <span class="notice-text" id="noticeBarText"></span>
+    <span class="notice-date" id="noticeBarDate"></span>
+  </div>
+</div>
 <div class="wrap" id="home">
   <header>
     <div class="topbar">
@@ -656,6 +668,19 @@
       <div class="stat"><span>總計</span><b id="stTotal">–</b></div>
     </div>
     <p class="hint" id="statsHint">正在讀取瀏覽次數…</p>
+
+    <h3>限時公告</h3>
+    <p class="hint">發佈後所有訪客的頁面最上方會顯示這則公告，到期就自動消失（依這台裝置的時間判斷）；也可以提前清除。</p>
+    <form id="noticeForm" novalidate>
+      <label class="field">公告內容（最多 80 個字）<input id="noticeInput" maxlength="80" autocomplete="off" placeholder="例如 龍劍傳奇1.1版本已上架"></label>
+      <label class="field">顯示天數（1～60 天）<input id="noticeDays" type="number" min="1" max="60" step="1" inputmode="numeric" value="3"></label>
+      <p class="hint" id="noticeState"></p>
+      <p class="msg" id="noticeMsg" role="status"></p>
+      <div class="row">
+        <button type="submit" class="pill solid" id="noticeSave">發佈公告</button>
+        <button type="button" class="pill" id="noticeClear">清除公告</button>
+      </div>
+    </form>
 
     <h3>作品管理</h3>
     <ul class="work-list" id="workList"></ul>
@@ -2061,6 +2086,7 @@ function startGallery() {
 }
 </script>
 <script src="site.js?v=10"></script>
+<script src="notice.js?v=1"></script>
 <script src="help.js?v=1"></script>
 <script src="player.js?v=17"></script>
 <script src="comments.js?v=30"></script>
