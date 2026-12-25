@@ -82,6 +82,27 @@
   const getAuthor = () => (window.getAuthor ? window.getAuthor() : null);
   const nameKey = (n) => String(n == null ? '' : n).trim().toLowerCase();
 
+  /* ---------- 刪除自己的貼文／留言：作者也能刪（按兩次確認） ---------- */
+  const canDeletePost = (p) => {
+    if (getAuthor()) return true;
+    const me = getMe();
+    if (!me || !p) return false;
+    return p.k ? p.k === me.key : nameKey(p.n) === nameKey(me.name);
+  };
+  const canDeleteComment = (c) => {
+    if (getAuthor()) return true;
+    const me = getMe();
+    return !!(me && c && nameKey(c.n) === nameKey(me.name));
+  };
+  const hashStr = (text) => {
+    let h = 2166136261;
+    for (const ch of String(text)) { h ^= ch.codePointAt(0); h = Math.imul(h, 16777619); }
+    return (h >>> 0).toString(36);
+  };
+  const commentKey = (c) => (typeof c.id === 'string' && c.id
+    ? c.id
+    : 'c' + c.w.toString(36) + '-' + hashStr(c.n + '|' + c.t));
+
   const when = (w) => {
     const d = new Date(w);
     return d.getFullYear() + '/' + (d.getMonth() + 1) + '/' + d.getDate() + ' ' +
@@ -261,7 +282,74 @@
     btn.textContent = (mine ? '♥ ' : '♡ ') + likes.length;
     btn.addEventListener('click', () => toggleCommentLike(p, c.id, btn));
     wrap.append(btn);
+    if (canDeleteComment(c)) {
+      wrap.append(deleteButton('刪除 ' + c.n + ' 的留言', (b) => deleteComment(p, c, b)));
+    }
     return wrap;
+  }
+
+  // 兩段式刪除按鈕：第一次按變「再按一次」，4 秒內再按才真的刪（跟其他地方的刪除一樣）
+  function deleteButton(label, action) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'pill thin';
+    btn.textContent = '刪除';
+    btn.setAttribute('aria-label', label);
+    let armed = 0;
+    const disarm = () => { armed = 0; btn.textContent = '刪除'; btn.classList.remove('solid'); };
+    btn.addEventListener('click', async () => {
+      const now = Date.now();
+      if (!armed || now - armed > 4000) {
+        armed = now;
+        btn.textContent = '再按一次';
+        btn.classList.add('solid');
+        setTimeout(() => { if (armed && Date.now() - armed >= 4000) disarm(); }, 4200);
+        return;
+      }
+      disarm();
+      await action(btn);
+    });
+    return btn;
+  }
+
+  async function deletePost(p, btn) {
+    if (!canDeletePost(p)) return;
+    btn.disabled = true;
+    btn.textContent = '刪除中…';
+    try {
+      const fresh = mergePosts(await loadPosts());
+      if (!fresh.some((x) => x.id === p.id)) throw new Error('post missing');
+      const next = fresh.filter((x) => x.id !== p.id);
+      await savePosts(next);
+      posts = next;
+      renderFeed();
+    } catch (e) {
+      btn.disabled = false;
+      btn.textContent = '刪除失敗';
+      setTimeout(() => { if (!view.hidden) renderFeed(); }, 1500);
+    }
+  }
+
+  async function deleteComment(p, c, btn) {
+    if (!canDeleteComment(c)) return;
+    btn.disabled = true;
+    btn.textContent = '刪除中…';
+    const key = commentKey(c);
+    try {
+      const fresh = mergePosts(await loadPosts());
+      if (!fresh.some((x) => x.id === p.id)) throw new Error('post missing');
+      const next = fresh.map((x) => {
+        if (x.id !== p.id) return x;
+        return { ...x, c: (Array.isArray(x.c) ? x.c : []).filter((cc) => !cc || commentKey(cc) !== key) };
+      });
+      await savePosts(next);
+      posts = next;
+      renderFeed();
+    } catch (e) {
+      btn.disabled = false;
+      btn.textContent = '刪除失敗';
+      setTimeout(() => { if (!view.hidden) renderFeed(); }, 1500);
+    }
   }
 
   async function toggleCommentLike(p, cId, btn) {
@@ -507,6 +595,9 @@
     btn.setAttribute('aria-label', (n ? '已檢舉 ' : '檢舉 ') + '貼文：' + p.h);
     btn.addEventListener('click', () => openPostReport(p));
     wrap.append(btn);
+    if (canDeletePost(p)) {
+      wrap.append(deleteButton('刪除貼文：' + p.h, (b) => deletePost(p, b)));
+    }
     return wrap;
   }
 
