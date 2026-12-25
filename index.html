@@ -262,18 +262,19 @@
   .detail .meta{margin-top:12px; order:0}
   .detail-note{margin:14px 0 0; font-size:15px; line-height:1.75; color:var(--muted); white-space:pre-wrap}
   .playbar{
-    position:fixed; left:0; right:0; bottom:0; z-index:60; display:flex; justify-content:center;
+    position:fixed; left:0; right:0; bottom:0; z-index:60; display:flex; flex-direction:column; align-items:stretch; gap:6px;
     padding:10px calc(16px + env(safe-area-inset-left)) calc(10px + env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-right));
     background:color-mix(in srgb, var(--bg) 84%, transparent);
     -webkit-backdrop-filter:blur(12px); backdrop-filter:blur(12px);
     border-top:1px solid var(--line);
   }
+  .playbar .play-time{margin:0; text-align:center; font-size:12px}
   .playbar .play{
     justify-content:center; width:100%; padding:13px 20px; border-radius:14px;
     font-size:15px; text-decoration:none;
   }
-  @media (min-width:700px){ .playbar .play{width:auto; min-width:280px} }
-  .detail-open .to-top{bottom:calc(88px + env(safe-area-inset-bottom))}
+  @media (min-width:700px){ .playbar{align-items:center} .playbar .play{width:auto; min-width:280px} }
+  .detail-open .to-top{bottom:calc(112px + env(safe-area-inset-bottom))}
 
   .comments-panel{margin-top:30px; border-top:1px solid var(--line); padding-top:20px}
   .comments-panel h2{margin:0 0 6px; font-size:18px}
@@ -794,6 +795,7 @@
 </div>
 
 <div class="playbar" id="playbar" hidden>
+  <p class="hint play-time" id="dPlaytime" hidden></p>
   <a class="pill solid play" id="dPlay" href="#">開始遊戲</a>
 </div>
 
@@ -895,7 +897,7 @@
   </div>
   <ul class="privacy-list">
     <li>沒有廣告，也沒有追蹤碼。</li>
-    <li>這台裝置：主題、篩選與捲動位置、玩過紀錄、登入狀態、GitHub token（只有按「記住這台裝置」才留下）。</li>
+    <li>這台裝置：主題、篩選與捲動位置、玩過紀錄、遊玩時間、登入狀態、GitHub token（只有按「記住這台裝置」才留下）。</li>
     <li>textdb.online：留言、評分、玩家帳號（名稱和加鹽密碼雜湊，不存密碼本身）。</li>
     <li>Abacus：只記瀏覽次數（今日／本週／本月／總計）。</li>
   </ul>
@@ -1072,6 +1074,36 @@ function startGallery() {
     d.style.background = `linear-gradient(140deg, hsl(${h} 52% 44%), hsl(${(h + 42) % 360} 48% 26%))`;
     d.textContent = String(g.title || '?').trim().charAt(0);
     return d;
+  };
+
+  // 這台裝置在遊戲頁累計的遊玩時間（playtime.js 記的 portfolio:gameplay）
+  const GAME_TIME_KEY = 'portfolio:gameplay';
+  const readGameSeconds = (slug) => {
+    try {
+      const map = JSON.parse(localStorage.getItem(GAME_TIME_KEY) || '{}');
+      const sec = map && typeof map === 'object' ? Number(map[slug]) : 0;
+      return sec > 0 ? Math.min(sec, 24 * 3600 * 365) : 0;
+    } catch (e) { return 0; }
+  };
+  const fmtPlayTime = (sec) => {
+    const s = Math.max(0, Math.floor(sec));
+    const h = Math.floor(s / 3600);
+    const m = Math.floor((s % 3600) / 60);
+    if (h && m) return h + ' 小時 ' + m + ' 分';
+    if (h) return h + ' 小時';
+    if (m) return m + ' 分鐘';
+    return '不到 1 分鐘';
+  };
+  const paintDetailPlaytime = (g) => {
+    if (!dPlaytime || !g) return;
+    const sec = readGameSeconds(slugOf(g));
+    if (sec >= 1) {
+      dPlaytime.textContent = '你在這台裝置玩了 ' + fmtPlayTime(sec);
+      dPlaytime.hidden = false;
+    } else {
+      dPlaytime.textContent = '';
+      dPlaytime.hidden = true;
+    }
   };
 
   const makeCard = (g) => {
@@ -1503,6 +1535,7 @@ function startGallery() {
       refreshPlayed();
       paintCount(games.filter(matches).length, games.filter(matches).length !== games.length);
     }
+    if (typeof currentGame !== 'undefined' && currentGame && !detailEl.hidden) paintDetailPlaytime(currentGame);
   });
 
   toTop.addEventListener('click', () => {
@@ -1550,6 +1583,7 @@ function startGallery() {
   const dMeta = document.getElementById('dMeta');
   const dNote = document.getElementById('dNote');
   const dPlay = document.getElementById('dPlay');
+  const dPlaytime = document.getElementById('dPlaytime');
   const baseTitle = document.title;
 
   let view = null;
@@ -1601,6 +1635,7 @@ function startGallery() {
     dNote.textContent = g.note || '';
     dNote.hidden = !g.note;
     paintDetailFav(g);
+    paintDetailPlaytime(g);
     paintRecs(g);
 
     dPlay.href = g.url || g.path;

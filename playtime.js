@@ -2,31 +2,49 @@
   'use strict';
 
   /* ------------------------------------------------------------------ *
-   *  遊玩時間：登入玩家帳號時，在遊戲頁（作品/…）累計「看得到畫面」的時間，
-   *  存在這台裝置的 localStorage（portfolio:playtime = { 玩家 key: 秒數 }）。
-   *  給「會員申請」用：累計超過 10 小時才能向作者申請會員。
+   *  遊玩時間：在遊戲頁（作品/…）累計「看得到畫面」的時間，存在這台裝置的
+   *  localStorage：
+   *  - portfolio:playtime = { 玩家 key: 秒數 }：登入玩家帳號時累計，給會員申請的 10 小時門檻用。
+   *  - portfolio:gameplay = { 遊戲代號: 秒數 }：不分登入與否，每款遊戲在這台裝置玩了多久，
+   *    給作品集詳情頁顯示用。
    * ------------------------------------------------------------------ */
 
   const KEY = 'portfolio:playtime';
+  const GAME_KEY = 'portfolio:gameplay';
   const SESSION = 'portfolio:player';
   const TICK = 15000;
 
   let player = null;
   try { player = JSON.parse(localStorage.getItem(SESSION) || 'null'); } catch (e) {}
-  if (!player || typeof player.key !== 'string' || !player.key) return;
+  const playerKey = player && typeof player.key === 'string' && player.key ? player.key : '';
 
-  const read = () => {
+  // 遊戲代號跟作品集詳情頁的 #game=<代號> 算法一樣
+  const m = location.pathname.match(/\/作品\/([^/]+)\//);
+  let game = '';
+  if (m) {
+    try { game = decodeURIComponent(m[1]); } catch (e) { game = m[1]; }
+    game = game.replace(/[^0-9A-Za-z_-]+/g, '-').replace(/^-+|-+$/g, '').toLowerCase();
+  }
+
+  if (!playerKey && !game) return;
+
+  const readMap = (key) => {
     try {
-      const map = JSON.parse(localStorage.getItem(KEY) || '{}');
+      const map = JSON.parse(localStorage.getItem(key) || '{}');
       return map && typeof map === 'object' && !Array.isArray(map) ? map : {};
     } catch (e) { return {}; }
   };
+  const addTo = (key, id, sec) => {
+    if (!id || !(sec > 0)) return;
+    const map = readMap(key);
+    const prev = Number(map[id]) || 0;
+    map[id] = Math.min(prev + sec, 24 * 3600 * 365);
+    try { localStorage.setItem(key, JSON.stringify(map)); } catch (e) {}
+  };
   const add = (sec) => {
     if (!(sec > 0)) return;
-    const map = read();
-    const prev = Number(map[player.key]) || 0;
-    map[player.key] = Math.min(prev + sec, 24 * 3600 * 365);
-    try { localStorage.setItem(KEY, JSON.stringify(map)); } catch (e) {}
+    if (playerKey) addTo(KEY, playerKey, sec);
+    if (game) addTo(GAME_KEY, game, sec);
   };
 
   let last = Date.now();
