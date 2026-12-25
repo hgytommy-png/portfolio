@@ -18,11 +18,13 @@
   try { player = JSON.parse(localStorage.getItem(SESSION) || 'null'); } catch (e) {}
   const playerKey = player && typeof player.key === 'string' && player.key ? player.key : '';
 
-  // 遊戲代號跟作品集詳情頁的 #game=<代號> 算法一樣
-  const m = location.pathname.match(/\/作品\/([^/]+)\//);
+  // 遊戲代號跟作品集詳情頁的 #game=<代號> 算法一樣（網址裡的中文資料夾名稱是百分比編碼）
+  let path = location.pathname;
+  try { path = decodeURIComponent(path); } catch (e) {}
+  const m = path.match(/\/作品\/([^/]+)\//);
   let game = '';
   if (m) {
-    try { game = decodeURIComponent(m[1]); } catch (e) { game = m[1]; }
+    game = m[1];
     game = game.replace(/[^0-9A-Za-z_-]+/g, '-').replace(/^-+|-+$/g, '').toLowerCase();
   }
 

@@ -411,6 +411,9 @@
       const li = document.createElement('li');
       const b = document.createElement('b');
       b.textContent = g.title || '未命名';
+      const ver = document.createElement('span');
+      ver.className = 'hint';
+      ver.textContent = '版本 ' + (g.version || '1.0');
       const del = document.createElement('button');
       del.type = 'button';
       del.className = 'pill thin';
@@ -428,7 +431,7 @@
         const next = currentGames().filter((_, i) => i !== index);
         saveWorks(next);
       });
-      li.append(b, del);
+      li.append(b, ver, del);
       workList.append(li);
     });
   }
@@ -449,7 +452,7 @@
     const title = $('wTitle').value.trim();
     const target = $('wPath').value.trim();
     if (!title || !target) { workMsg.textContent = '名稱和網址都要填。'; workMsg.classList.remove('ok'); return; }
-    const game = { title, tags: splitTags($('wTags').value), path: target, note: $('wNote').value.trim() };
+    const game = { title, tags: splitTags($('wTags').value), path: target, version: ($('wVersion') ? $('wVersion').value.trim() : '') || '1.0', note: $('wNote').value.trim() };
     const year = $('wYear').value.trim();
     if (year) game.year = Number(year) || year;
     const cover = $('wCover').value.trim();

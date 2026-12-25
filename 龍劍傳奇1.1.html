@@ -1,0 +1,2507 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1.0,maximum-scale=1.0,user-scalable=no">
+    <title>龍劍傳奇I-時代的眼淚_電子版</title>
+    <style>
+        :root { --bg:#1a1a2e; --panel:#16213e; --gold:#d4a574; --text:#e0d5c1; }
+        * { margin:0; padding:0; box-sizing:border-box; }
+        body {
+            background:#0d0d1a; font-family:'Noto Serif TC','PMingLiU',serif;
+            display:flex; justify-content:center; align-items:center; min-height:100vh;
+            color:var(--text); user-select:none; -webkit-tap-highlight-color:transparent;
+            background-image:radial-gradient(ellipse at center, #1a1a35 0%, #0a0a15 100%);
+        }
+        #game-container {
+            width:100%; max-width:420px; height:100vh; max-height:820px;
+            background:var(--bg); border:2px solid #3a2a1a; border-radius:12px;
+            display:flex; flex-direction:column; overflow:hidden;
+            box-shadow:0 0 40px rgba(180,120,60,0.3), inset 0 0 60px rgba(0,0,0,0.4);
+        }
+        #title-bar {
+            background:linear-gradient(180deg, #2c1810, #1a0f08); padding:8px 12px;
+            text-align:center; border-bottom:2px solid #5a3a1a;
+        }
+        #title-bar h1 { font-size:1.15rem; color:#f0c060; text-shadow:0 0 10px #f0a030; letter-spacing:2px; }
+        #title-bar .subtitle { font-size:0.6rem; color:#c09050; }
+        #main-area { flex:1; overflow-y:auto; padding:10px; background:linear-gradient(180deg, rgba(20,16,24,0.95), rgba(15,12,20,0.98)); }
+        #bottom-nav { display:flex; background:#1a0f08; border-top:2px solid #5a3a1a; flex-shrink:0; }
+        #bottom-nav button {
+            flex:1; padding:10px 4px; background:transparent; border:none; color:#c0a080;
+            font-size:0.7rem; cursor:pointer; border-right:1px solid #3a2a1a; transition:0.2s;
+            font-family:inherit; letter-spacing:1px;
+        }
+        #bottom-nav button:last-child { border-right:none; }
+        #bottom-nav button.active { background:#3a1a0a; color:#f0c060; text-shadow:0 0 6px #f0a030; }
+        .btn {
+            display:inline-block; padding:10px 18px; background:linear-gradient(180deg, #5a3020, #3a1a0a);
+            color:#f0c060; border:1px solid #8a5a30; border-radius:6px; cursor:pointer; font-size:0.85rem;
+            font-family:inherit; letter-spacing:1px; transition:0.2s; text-align:center; margin:4px;
+        }
+        .btn:active { background:#2a1008; transform:scale(0.96); }
+        .btn.small { padding:6px 12px; font-size:0.7rem; }
+        .btn.green { background:linear-gradient(180deg, #2d6a2d, #1a3a1a); border-color:#4a8a4a; }
+        .btn.blue { background:linear-gradient(180deg, #2d4a6d, #1a2a3a); border-color:#4a6a8a; }
+        .btn.red { background:linear-gradient(180deg, #6d2d2d, #3a1a1a); border-color:#8a4a4a; }
+        .btn.gold { background:linear-gradient(180deg, #6d5a2d, #3a2a0a); border-color:#a08030; font-size:1rem; }
+        .panel { background:rgba(20,14,10,0.9); border:1px solid #4a3020; border-radius:8px; padding:10px; margin:6px 0; }
+        .panel h3 { color:#f0c060; font-size:0.9rem; border-bottom:1px solid #4a3020; padding-bottom:6px; margin-bottom:8px; }
+        .stat-row { display:flex; justify-content:space-between; padding:3px 0; font-size:0.75rem; border-bottom:1px dotted #2a1a10; }
+        .stat-row .label { color:#b09070; } .stat-row .value { color:#f0d0a0; font-weight:bold; }
+        .item-slot {
+            display:inline-block; width:56px; height:56px; border:2px solid #5a3a20; border-radius:6px;
+            background:#1a0f08; margin:3px; text-align:center; font-size:0.5rem; color:#a08060;
+            vertical-align:top; cursor:pointer; line-height:1.2; padding:2px; position:relative;
+        }
+        .item-slot.equipped { border-color:#f0a030; box-shadow:0 0 8px rgba(240,160,48,0.4); }
+        .map-grid { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+        .map-zone {
+            background:rgba(30,20,10,0.8); border:2px solid #5a3a20; border-radius:10px;
+            padding:12px 8px; text-align:center; cursor:pointer; font-size:0.8rem; color:#d4a574;
+            transition:0.2s; letter-spacing:1px; background-size:cover; background-blend-mode:overlay;
+        }
+        .map-zone:nth-child(1) { background-image:url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect fill="%232d4a2d" width="100" height="100"/><circle cx="30" cy="40" r="10" fill="%233a6a3a"/></svg>'); }
+        .map-zone:nth-child(2) { background-image:url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect fill="%231a1a2e" width="100" height="100"/><path d="M20,80 L40,20 L60,80 Z" fill="%232a1a3e"/></svg>'); }
+        .map-zone:nth-child(3) { background-image:url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect fill="%232d4a4a" width="100" height="100"/><ellipse cx="50" cy="50" rx="30" ry="20" fill="%233a6a6a"/></svg>'); }
+        .map-zone:nth-child(4) { background-image:url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect fill="%234a6a2d" width="100" height="100"/><polygon points="10,90 50,10 90,90" fill="%235a8a3a"/></svg>'); }
+        .map-zone:nth-child(5) { background-image:url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect fill="%236a3a1a" width="100" height="100"/><polygon points="0,100 50,20 100,100" fill="%238a4a2a"/></svg>'); }
+        .map-zone:nth-child(6) { background-image:url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect fill="%23a0b0c0" width="100" height="100"/><polygon points="20,80 50,10 80,80" fill="%23c0d0e0"/></svg>'); }
+        .map-zone:nth-child(7) { background-image:url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect fill="%23c0a040" width="100" height="100"/><circle cx="50" cy="50" r="30" fill="%23d0b050"/></svg>'); }
+        .map-zone:active { background:rgba(60,30,10,0.9); border-color:#f0a030; transform:scale(0.95); }
+        .battle-card { background:#1a0f08; border:2px solid #5a3020; border-radius:8px; padding:8px; margin:4px 0; text-align:center; }
+        .hp-bar { height:8px; background:#3a1a1a; border-radius:4px; margin:4px 0; overflow:hidden; }
+        .hp-bar-fill { height:100%; background:linear-gradient(90deg, #e74c3c, #c0392b); transition:0.3s; border-radius:4px; }
+        .hp-bar-fill.player { background:linear-gradient(90deg, #27ae60, #1e8449); }
+        .hp-bar-fill.pet { background:linear-gradient(90deg, #2980b9, #1a5276); }
+        .hp-bar-fill.mp { background:linear-gradient(90deg, #9b7fe0, #5b3aa8); }
+        .hp-bar-fill.end { background:linear-gradient(90deg, #e0b070, #8a5a30); }
+        .bar-row { display:flex; align-items:center; gap:5px; font-size:0.6rem; color:#b09070; }
+        .bar-row .hp-bar { flex:1; margin:2px 0; }
+        .bar-row .bar-num { width:66px; text-align:right; flex:0 0 66px; }
+        .bar-row .bar-label { width:26px; flex:0 0 26px; }
+        .log-entry { font-size:0.7rem; padding:2px 0; color:#b0a090; border-bottom:1px dotted #2a1a10; }
+        .log-entry.important { color:#f0c060; } .log-entry.danger { color:#e74c3c; }
+        .enemy-select { border:2px solid #5a3020; padding:4px; margin:2px; display:inline-block; border-radius:6px; cursor:pointer; background:rgba(20,14,10,0.8); font-size:0.7rem; color:#d4a574; }
+        .enemy-select.selected { border-color:#f0a030; box-shadow:0 0 10px rgba(240,160,48,0.6); }
+        input[type="text"] { background:#1a0f08; border:1px solid #5a3a20; color:#f0c060; padding:6px 10px; border-radius:4px; font-family:inherit; font-size:0.8rem; width:100%; max-width:180px; }
+        .modal-overlay { position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.85); z-index:100; display:flex; align-items:center; justify-content:center; }
+        .modal { background:#1a0f08; border:3px solid #8a5a30; border-radius:12px; padding:16px; max-width:380px; width:90%; max-height:80vh; overflow-y:auto; text-align:center; }
+        .xp-click-btn { display:flex; align-items:center; justify-content:center; width:100%; padding:20px; background:radial-gradient(circle, #4a2a10, #2a1508); border:3px solid #8a5a30; border-radius:50%; color:#f0c060; font-size:1.2rem; cursor:pointer; margin:10px auto; aspect-ratio:1; max-width:150px; }
+        .xp-click-btn:active { background:radial-gradient(circle, #6a3a15, #3a1a0a); transform:scale(0.9); box-shadow:0 0 30px rgba(240,160,48,0.8); }
+        .toast { position:fixed; bottom:80px; left:50%; transform:translateX(-50%); background:#1a0f08; border:2px solid #f0c060; color:#f0c060; padding:8px 16px; border-radius:20px; font-size:0.8rem; z-index:200; opacity:0; transition:opacity 0.3s; }
+        .skill-tree-item {
+            display:inline-block; padding:4px 8px; margin:2px; border:1px solid #4a3020; border-radius:4px;
+            font-size:0.7rem; background:rgba(20,14,10,0.8);
+        }
+        .skill-tree-item.learned { color:#f0c060; border-color:#f0a030; }
+        .skill-tree-item.locked { color:#605040; }
+    </style>
+    <style id="art-theme">
+        /* ===== 美術主題：銅金・夜色山水（覆寫上面基礎樣式） ===== */
+        :root {
+            --gold:#f3d089; --gold-deep:#d9a85c; --bronze:#6b4a26;
+            --text:#e9e0cc; --muted:#a89a80;
+            --jade:#63c39c; --vermilion:#e2563f; --ice:#8fcbe8; --violet:#a58ce0;
+            --ring: inset 0 1px 0 rgba(255,222,160,.14);
+        }
+        body {
+            background: radial-gradient(120% 70% at 50% -20%, #1b2436 0%, #0a0e15 46%, #05070a 100%);
+            font-family:'Noto Serif TC','Songti TC','Source Han Serif TC','PMingLiU',serif;
+            color:var(--text); letter-spacing:.2px;
+        }
+        body::before {
+            content:''; position:fixed; inset:0; pointer-events:none; z-index:0; opacity:.55;
+            background-image:
+                repeating-linear-gradient(0deg, rgba(255,240,210,.020) 0 1px, transparent 1px 3px),
+                repeating-linear-gradient(90deg, rgba(255,240,210,.014) 0 1px, transparent 1px 4px);
+            mix-blend-mode:soft-light;
+        }
+        #game-container {
+            position:relative; z-index:1; max-width:440px; max-height:880px;
+            background:linear-gradient(180deg,#0e141c 0%,#080b11 58%,#05070b 100%);
+            border:1px solid #2a2114; border-radius:16px;
+            box-shadow:
+                0 0 0 1px rgba(0,0,0,.7),
+                0 22px 70px rgba(0,0,0,.8),
+                0 0 100px rgba(210,150,70,.10),
+                inset 0 0 90px rgba(0,0,0,.55);
+        }
+        #game-container::after {
+            content:''; position:absolute; inset:0; pointer-events:none; z-index:6; border-radius:16px;
+            box-shadow:inset 0 0 0 1px rgba(240,200,130,.14), inset 0 0 34px rgba(0,0,0,.45);
+        }
+        #title-bar {
+            position:relative; padding:9px 12px 8px; text-align:center;
+            background:
+                radial-gradient(90% 130% at 50% -10%, rgba(255,205,130,.20), transparent 62%),
+                linear-gradient(180deg, rgba(70,46,22,.92), rgba(23,15,8,.96));
+            border-bottom:1px solid #3b2a15;
+            box-shadow:0 1px 0 rgba(255,222,160,.12), 0 10px 26px rgba(0,0,0,.5);
+        }
+        .title-row { display:flex; align-items:center; justify-content:center; gap:8px; }
+        .title-row .crest { display:inline-flex; filter:drop-shadow(0 0 6px rgba(240,180,90,.35)); }
+        #title-bar h1 {
+            font-size:1.05rem; letter-spacing:5px; font-weight:600;
+            background:linear-gradient(180deg,#ffeec2,#e8b96a 58%,#b9853f);
+            -webkit-background-clip:text; background-clip:text; color:transparent;
+        }
+        #title-bar .subtitle { font-size:.58rem; letter-spacing:3px; color:#bda276; margin-top:2px; }
+        #main-area {
+            padding:12px 12px 16px; position:relative;
+            background:
+                radial-gradient(120% 55% at 50% 0%, rgba(46,36,22,.55), transparent 62%),
+                linear-gradient(180deg, rgba(13,16,23,.72), rgba(7,9,13,.92));
+        }
+        #main-area::-webkit-scrollbar { width:6px; }
+        #main-area::-webkit-scrollbar-thumb { background:linear-gradient(180deg,#5a4022,#2a1d10); border-radius:3px; }
+        #main-area > h3 {
+            color:var(--gold); font-size:.95rem; letter-spacing:3px; text-align:center;
+            padding:2px 0 8px; font-weight:600;
+        }
+        .btn {
+            display:inline-flex; align-items:center; justify-content:center; gap:5px;
+            padding:10px 16px; margin:4px; border-radius:9px;
+            font-family:inherit; font-size:.82rem; letter-spacing:1.2px; color:#ffe8bb;
+            border:1px solid #6b4a26; cursor:pointer;
+            background:linear-gradient(180deg,#5e3b1d 0%,#3a2110 62%,#2a170b 100%);
+            box-shadow:var(--ring), 0 2px 0 rgba(0,0,0,.55), 0 8px 16px rgba(0,0,0,.32);
+            transition:transform .12s ease, filter .2s, box-shadow .2s;
+        }
+        .btn:active { transform:translateY(1px) scale(.985); filter:brightness(1.14); }
+        .btn:disabled { opacity:.42; filter:grayscale(.55); cursor:default; box-shadow:none; }
+        .btn.small { padding:6px 11px; font-size:.7rem; border-radius:7px; margin:3px; letter-spacing:.6px; }
+        .btn.green { background:linear-gradient(180deg,#2f6b4d,#1b3f2d 65%,#122a1e); border-color:#3f7d5c; color:#d9f5e4; }
+        .btn.blue { background:linear-gradient(180deg,#2c5478,#1a3049 65%,#101f2d); border-color:#3d6488; color:#d6e9f7; }
+        .btn.red { background:linear-gradient(180deg,#7a3327,#48180f 65%,#2c0e08); border-color:#8f4433; color:#ffdcd2; }
+        .btn.gold {
+            background:linear-gradient(180deg,#a97c34,#6d4a1c 60%,#4a2f10); border-color:#c9a05a;
+            color:#fff3d2; font-size:1rem; padding:12px 26px; letter-spacing:3px;
+            box-shadow:var(--ring), 0 2px 0 rgba(0,0,0,.5), 0 0 26px rgba(230,170,70,.22);
+        }
+        .panel {
+            position:relative; margin:9px 0; padding:12px;
+            border-radius:11px; border:1px solid rgba(122,86,48,.55);
+            background:linear-gradient(180deg, rgba(34,27,19,.93), rgba(18,15,11,.95));
+            box-shadow:inset 0 1px 0 rgba(255,222,160,.06), 0 8px 20px rgba(0,0,0,.28);
+        }
+        .panel::before {
+            content:''; position:absolute; left:0; top:12px; bottom:12px; width:2px; border-radius:2px;
+            background:linear-gradient(180deg,transparent,rgba(226,180,100,.75),transparent);
+        }
+        .panel h3 {
+            color:var(--gold); font-size:.86rem; letter-spacing:1.6px; font-weight:600;
+            padding-bottom:7px; margin-bottom:9px; border-bottom:1px solid rgba(122,86,48,.45);
+        }
+        .map-grid { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+        .map-zone {
+            position:relative; overflow:hidden; border-radius:12px; padding:0;
+            border:1px solid rgba(140,100,56,.55); aspect-ratio:1.14 / 1;
+            background-color:#111722; background-size:cover; background-position:center;
+            display:flex; align-items:flex-end; justify-content:center;
+            cursor:pointer; color:#f4e6c6; font-size:.78rem; letter-spacing:1.5px;
+            box-shadow:inset 0 0 0 1px rgba(255,255,255,.05), 0 10px 20px rgba(0,0,0,.42);
+            transition:transform .14s ease, box-shadow .2s; text-align:center;
+        }
+        .map-zone::after {
+            content:''; position:absolute; inset:0; pointer-events:none;
+            background:linear-gradient(180deg, rgba(4,6,10,0) 30%, rgba(4,6,10,.55) 68%, rgba(3,4,7,.92) 100%);
+        }
+        .map-zone .plate { position:relative; z-index:2; width:100%; padding:8px 6px 9px; }
+        .map-zone b { display:block; font-size:.8rem; font-weight:600; text-shadow:0 1px 4px #000; }
+        .map-zone small { display:block; margin-top:3px; font-size:.58rem; letter-spacing:.4px; color:#dcc194; opacity:.92; }
+        .map-zone:active { transform:scale(.975); box-shadow:inset 0 0 0 1px rgba(240,190,110,.5), 0 4px 12px rgba(0,0,0,.5); }
+        .scene-banner {
+            position:relative; height:78px; border-radius:11px; overflow:hidden;
+            border:1px solid rgba(122,86,48,.5); background-size:cover; background-position:center;
+            box-shadow:inset 0 0 30px rgba(0,0,0,.55); margin-bottom:9px;
+        }
+        .scene-banner .sb-scrim { position:absolute; inset:0; background:linear-gradient(180deg, rgba(3,5,9,.12), rgba(3,5,9,.84)); }
+        .scene-banner .sb-text { position:absolute; left:12px; bottom:8px; z-index:2; }
+        .scene-banner .sb-text b { font-size:.86rem; letter-spacing:2px; color:#ffe6b4; text-shadow:0 1px 4px #000; }
+        .scene-banner .sb-text small { display:block; font-size:.58rem; color:#d3b98c; letter-spacing:1px; }
+        .battle-card {
+            position:relative; padding:9px 10px; margin:6px 0; border-radius:10px; text-align:left;
+            border:1px solid rgba(120,74,50,.55);
+            background:linear-gradient(180deg, rgba(38,24,18,.92), rgba(20,13,10,.95));
+            box-shadow:inset 0 1px 0 rgba(255,220,160,.05), 0 6px 16px rgba(0,0,0,.3);
+        }
+        .unit-head { display:flex; align-items:center; justify-content:space-between; gap:6px; margin-bottom:4px; }
+        .unit-head b { font-size:.8rem; letter-spacing:1px; color:#ffe6b4; }
+        .enemy-select {
+            display:flex; align-items:center; gap:8px; width:100%;
+            padding:7px 8px; margin:6px 0; border-radius:10px; cursor:pointer;
+            border:1px solid rgba(120,70,50,.6);
+            background:linear-gradient(180deg, rgba(36,20,16,.9), rgba(18,11,9,.94));
+            color:#ecd9bb; font-size:.72rem; letter-spacing:.5px; text-align:left;
+            box-shadow:0 4px 12px rgba(0,0,0,.3); transition:border-color .2s, box-shadow .2s;
+        }
+        .enemy-select .enemy-info { flex:1; min-width:0; }
+        .enemy-select .enemy-name { display:flex; align-items:center; gap:5px; font-size:.76rem; color:#ffe6b4; }
+        .enemy-select.selected {
+            border-color:#d9a85c;
+            box-shadow:0 0 0 1px rgba(240,190,110,.35), 0 0 20px rgba(235,165,70,.22), inset 0 0 18px rgba(235,165,70,.06);
+        }
+        .mi { display:inline-block; vertical-align:middle; flex:0 0 auto; }
+        .mi-unknown {
+            display:inline-flex; align-items:center; justify-content:center;
+            width:32px; height:32px; border-radius:8px; color:#6d6252;
+            border:1px dashed rgba(122,86,48,.6); background:rgba(20,16,12,.8); font-size:.8rem;
+        }
+        .chip {
+            display:inline-block; padding:1px 6px; border-radius:999px; font-size:.56rem;
+            border:1px solid rgba(122,86,48,.7); color:#d5be95; background:rgba(30,23,16,.8);
+        }
+        .hp-bar {
+            height:9px; border-radius:6px; overflow:hidden; margin:3px 0;
+            background:linear-gradient(180deg,#241713,#120c0a);
+            border:1px solid rgba(120,80,50,.45);
+            box-shadow:inset 0 1px 3px rgba(0,0,0,.6);
+        }
+        .hp-bar-fill { height:100%; border-radius:5px; transition:width .25s ease; background:linear-gradient(180deg,#ff8a6d,#c0392b); }
+        .hp-bar-fill.player { background:linear-gradient(180deg,#7ee0a8,#2f8f61); }
+        .hp-bar-fill.pet { background:linear-gradient(180deg,#8fc8ef,#2f6f9e); }
+        .hp-bar-fill.mp { background:linear-gradient(180deg,#bda6f2,#6a4fbf); }
+        .hp-bar-fill.end { background:linear-gradient(180deg,#f0cf94,#a97a3c); }
+        .bar-row { display:flex; align-items:center; gap:6px; font-size:.6rem; color:#b7a184; }
+        .bar-row .bar-label { width:26px; flex:0 0 26px; color:#a08d72; }
+        .bar-row .hp-bar { flex:1; margin:2px 0; }
+        .bar-row .bar-num { width:70px; flex:0 0 70px; text-align:right; color:#d9c4a0; font-variant-numeric:tabular-nums; }
+        .log-entry { font-size:.68rem; padding:3px 0; color:#b3a48c; border-bottom:1px dashed rgba(120,86,52,.28); }
+        .log-entry.important { color:#f3d089; }
+        .log-entry.danger { color:#ee7b64; }
+        .item-slot {
+            width:58px; height:58px; border-radius:9px; border:1px solid rgba(122,86,48,.7);
+            background:linear-gradient(180deg, rgba(36,27,18,.95), rgba(18,14,10,.95));
+            color:#b7a184; font-size:.5rem; line-height:1.25; padding:3px; margin:3px;
+            box-shadow:inset 0 1px 0 rgba(255,222,160,.06); text-align:center;
+        }
+        .item-slot.equipped { border-color:#d9a85c; box-shadow:0 0 12px rgba(235,165,70,.3), inset 0 0 12px rgba(235,165,70,.08); color:#ffe6b4; }
+        .modal-overlay { background:rgba(3,4,7,.84); -webkit-backdrop-filter:blur(3px); backdrop-filter:blur(3px); }
+        .modal {
+            border-radius:14px; border:1px solid #6b4a26; padding:18px 16px;
+            background:linear-gradient(180deg,#1e1810,#120e09 70%,#0c0906);
+            box-shadow:0 0 0 1px rgba(0,0,0,.7), 0 26px 60px rgba(0,0,0,.8), inset 0 0 40px rgba(0,0,0,.5);
+        }
+        .modal h2 { font-size:.98rem; letter-spacing:2px; color:var(--gold); margin-bottom:10px; }
+        .toast {
+            bottom:88px; padding:8px 16px; border-radius:999px; z-index:200; font-size:.76rem; letter-spacing:1px;
+            color:#ffe6ad; background:linear-gradient(180deg, rgba(58,38,18,.98), rgba(26,17,9,.98));
+            border:1px solid #7a5127;
+            box-shadow:0 10px 30px rgba(0,0,0,.6), inset 0 1px 0 rgba(255,220,160,.18);
+            max-width:88%;
+        }
+        .xp-click-btn {
+            border-radius:50%; border:1px solid #7a5127;
+            background:
+                radial-gradient(circle at 50% 38%, rgba(255,200,120,.26), transparent 62%),
+                linear-gradient(180deg,#4a2f14,#2a1809);
+            box-shadow:0 0 0 6px rgba(90,60,28,.18), 0 0 0 12px rgba(90,60,28,.10), inset 0 0 24px rgba(0,0,0,.5);
+            font-size:1rem; letter-spacing:2px;
+        }
+        .skill-tree-item {
+            padding:5px 9px; margin:3px; border-radius:999px;
+            border:1px solid rgba(122,86,48,.6); background:rgba(26,20,14,.85); font-size:.66rem;
+        }
+        .skill-tree-item.learned { color:#ffe6b4; border-color:#c9a05a; background:linear-gradient(180deg,rgba(90,58,26,.8),rgba(40,26,12,.9)); }
+        .skill-tree-item.locked { color:#6d6252; }
+        #bottom-nav { padding:6px 6px 8px; gap:6px; background:linear-gradient(180deg,#120d08,#08070a); border-top:1px solid #33240f; }
+        #bottom-nav button {
+            border-radius:9px; border:1px solid transparent; background:transparent;
+            color:#a89a80; font-family:inherit; font-size:.68rem; letter-spacing:1px;
+        }
+        #bottom-nav button.active {
+            color:#ffe6ad; border-color:#5c4222;
+            background:linear-gradient(180deg, rgba(90,58,26,.85), rgba(40,26,12,.9));
+            box-shadow:inset 0 1px 0 rgba(255,220,160,.18), 0 0 16px rgba(240,170,70,.18);
+            text-shadow:none;
+        }
+        input[type="text"] {
+            background:linear-gradient(180deg,#1d160e,#120d08); border:1px solid #6b4a26;
+            color:#ffe6b4; border-radius:7px; letter-spacing:1px;
+        }
+        .crest-big { display:inline-flex; filter:drop-shadow(0 0 18px rgba(240,180,90,.28)); margin-bottom:6px; }
+        .game-title {
+            font-size:1.5rem; letter-spacing:8px; font-weight:600;
+            background:linear-gradient(180deg,#fff3d2,#e8b96a 55%,#a97a34);
+            -webkit-background-clip:text; background-clip:text; color:transparent;
+        }
+    </style>
+</head>
+<body>
+<div id="game-container">
+    <div id="title-bar">
+        <div class="title-row">
+            <span class="crest">
+                <svg width="24" height="24" viewBox="0 0 32 32" aria-hidden="true">
+                    <circle cx="16" cy="16" r="14.2" fill="none" stroke="#c9a05a" stroke-width="1" opacity=".5"/>
+                    <circle cx="16" cy="16" r="11.4" fill="none" stroke="#c9a05a" stroke-width=".6" opacity=".28"/>
+                    <path d="M16 3.6 L18.4 13.6 L28.4 16 L18.4 18.4 L16 28.4 L13.6 18.4 L3.6 16 L13.6 13.6 Z" fill="#f3d089" opacity=".9"/>
+                    <path d="M6.4 8.4 C10 4.6 22 4.6 25.6 8.4" fill="none" stroke="#e8b96a" stroke-width="1.1" opacity=".75" stroke-linecap="round"/>
+                    <path d="M6.4 23.6 C10 27.4 22 27.4 25.6 23.6" fill="none" stroke="#e8b96a" stroke-width="1.1" opacity=".75" stroke-linecap="round"/>
+                </svg>
+            </span>
+            <h1>龍劍傳奇 I</h1>
+        </div>
+        <div class="subtitle">時代的眼淚 · 電子版</div>
+    </div>
+    <div id="main-area"></div>
+    <div id="bottom-nav" style="display:none;">
+        <button data-tab="map">🗺️地圖</button>
+        <button data-tab="char">👤角色</button>
+        <button data-tab="skills">⚔️技能</button>
+        <button data-tab="quests">📜任務</button>
+    </div>
+    <div id="toast" class="toast"></div>
+</div>
+<div id="modal-container"></div>
+
+<script>
+// ==================== 完整遊戲引擎 ====================
+const SKILLS = {
+    '重擊':{type:'combat',dmg:1.8,cost:12,costType:'end',desc:'180%傷害'},
+    '火球術':{type:'magic',dmg:2.0,cost:15,costType:'mp',desc:'200%傷害'},
+    '龍息斬':{type:'combat',dmg:2.5,cost:20,costType:'end',desc:'250%傷害'},
+    '暗影步':{type:'combat',dmg:1.3,cost:8,costType:'end',desc:'130%傷害+敏捷提升',buff:'agi_up'},
+    '盾擊':{type:'combat',dmg:1.4,cost:10,costType:'end',desc:'140%傷害+眩暈',stun:1},
+    '治癒術':{type:'magic',heal:40,cost:20,costType:'mp',desc:'恢復40HP'},
+    '基礎斬擊':{type:'combat',dmg:1.3,cost:6,costType:'end',desc:'130%傷害'},
+    '冥想':{type:'magic',mpRestore:15,cost:5,costType:'mp',desc:'恢復15MP'},
+    '護盾術':{type:'magic',shield:30,cost:18,costType:'mp',desc:'護盾吸收30傷害(不可疊加)'},
+    '破甲斬':{type:'combat',dmg:1.5,cost:12,costType:'end',desc:'150%傷害+降防',debuff:'def_down'},
+    '閃電鏈':{type:'magic',dmg:1.6,cost:22,costType:'mp',desc:'160%傷害+連鎖',chain:true},
+    '冰錐術':{type:'magic',dmg:1.7,cost:16,costType:'mp',desc:'170%傷害+減速',debuff:'agi_down'},
+    '吸血之觸':{type:'magic',dmg:1.4,cost:14,costType:'mp',desc:'140%傷害+吸血30%',lifesteal:30},
+    '鐵掌':{type:'combat',dmg:1.8,cost:10,costType:'end',desc:'180%傷害+眩暈',stun:1},
+    '風之翼':{type:'combat',dmg:1.4,cost:10,costType:'end',desc:'140%傷害+敏捷提升',buff:'agi_up'},
+    '禁術·血爆':{type:'magic',dmg:3.5,cost:30,costType:'mp',desc:'350%傷害，自身扣除30%HP',recoilHP:0.3,isForbidden:true},
+    '禁術·魂噬':{type:'magic',dmg:2.8,cost:25,costType:'mp',desc:'280%傷害+吸血50%，但永久降低5點最大HP',recoilMaxHP:5,isForbidden:true,lifesteal:50},
+    '劍氣':{type:'combat',dmg:1.6,cost:10,costType:'end',desc:'160%無視防禦傷害',ignoreDef:true},
+    '多重射擊':{type:'combat',dmg:1.4,cost:14,costType:'end',desc:'140%傷害，攻擊全體',all:true},
+    '冰霜護甲':{type:'magic',shield:50,cost:25,costType:'mp',desc:'護盾吸收50傷害，同時提升防禦',buff:'def_up'},
+    '毒霧':{type:'magic',dmg:1.2,dot:6,cost:12,costType:'mp'},
+    '火球':{type:'magic',dmg:1.5,cost:10,costType:'mp'},
+    '冰球':{type:'magic',dmg:1.4,cost:10,costType:'mp'},
+    '咬擊':{type:'combat',dmg:1.2}, '爪擊':{type:'combat',dmg:1.1},
+    '熊掌重擊':{type:'combat',dmg:1.6}, '咆哮':{type:'combat',dmg:0, debuff:'def_down'},
+    '緩慢回復':{type:'magic',healPercent:5},
+    '俯衝攻擊':{type:'combat',dmg:1.7}, '鐵翼防禦':{type:'combat',dmg:0, buff:'def_up'},
+    '巨力橫掃':{type:'combat',dmg:2.0}, '鐵壁':{type:'combat',dmg:0, buff:'def_up_big'},
+    '地震':{type:'combat',dmg:1.5,all:true},
+    '火網':{type:'magic',dmg:1.3,dot:5}, '灼燒':{type:'magic',dmg:0.6,dot:8},
+    '火焰撕咬':{type:'combat',dmg:1.8}, '烈焰奔襲':{type:'combat',dmg:1.6},
+    '烈火咆哮':{type:'magic',dmg:2.2}, '熔岩爪':{type:'combat',dmg:2.0},
+    '火焰風暴':{type:'magic',dmg:2.5,all:true},
+    '毒爪':{type:'combat',dmg:1.4,dot:5}, '腐蝕':{type:'magic',dmg:0, debuff:'def_down'},
+    '毒液噴射':{type:'magic',dmg:1.6,dot:7}, '尾鞭':{type:'combat',dmg:1.3},
+    '劇毒纏繞':{type:'magic',dmg:1.8,dot:10}, '毒牙':{type:'combat',dmg:1.5,dot:8},
+    '毒霧領域':{type:'magic',dmg:1.4,dot:6,all:true},
+    '霜牙':{type:'combat',dmg:1.5}, '冰爪':{type:'combat',dmg:1.3,debuff:'agi_down'},
+    '寒流衝擊':{type:'magic',dmg:1.7}, '冰羽':{type:'magic',dmg:1.2},
+    '冰炫風':{type:'magic',dmg:2.0}, '冰棺':{type:'magic',dmg:1.8,stun:1},
+    '極寒領域':{type:'magic',dmg:1.6,all:true}, '魔音':{type:'magic',dmg:1.3},
+    '魔月斬':{type:'combat',dmg:1.8}, '魔根纏繞':{type:'magic',dmg:1.5,debuff:'agi_down'},
+    '吸取生命':{type:'magic',dmg:1.2,lifesteal:30}, '九頭噬':{type:'combat',dmg:2.5},
+    '魔焰':{type:'magic',dmg:2.2}, '暗黑結界':{type:'magic',dmg:0,buff:'def_up_big'},
+    '魔能爆':{type:'magic',dmg:2.0}, '召喚小怪':{type:'magic',dmg:0},
+    '魔盾':{type:'magic',dmg:0,buff:'shield'},
+    '火焰吐息':{type:'magic',dmg:2.0}, '雷電吐息':{type:'magic',dmg:2.1},
+    '毒液吐息':{type:'magic',dmg:1.8,dot:6}, '冰霜吐息':{type:'magic',dmg:1.9},
+    '龍爪':{type:'combat',dmg:1.5}, '羽翼攻擊':{type:'combat',dmg:1.3}, '啄擊':{type:'combat',dmg:1.1},
+    '雷霆萬鈞':{type:'magic',dmg:3.0,all:true}, '雷電領域':{type:'magic',dmg:2.0,all:true},
+    '龍神咆哮':{type:'magic',dmg:2.5,all:true},
+};
+
+const MONSTERS = {
+    '鐵齒魚':{系:'鐵',級:1,hp:25,atk:6,def:2,agi:3,exp:30,gold:10,skills:['咬擊'],zone:'any'},
+    '鐵爪鼠':{系:'鐵',級:1,hp:22,atk:5,def:2,agi:5,exp:25,gold:8,skills:['爪擊'],zone:'any'},
+    '鐵掌熊':{系:'鐵',級:2,hp:50,atk:12,def:6,agi:4,exp:60,gold:25,skills:['熊掌重擊','咆哮'],zone:'any'},
+    '鐵掌熊·菁英':{系:'鐵',級:2,hp:70,atk:14,def:8,agi:5,exp:100,gold:50,skills:['熊掌重擊','咆哮','緩慢回復'],type:'elite',eliteDrop:['鐵掌功法','禁術·血爆']},
+    '鐵喙鷹':{系:'鐵',級:3,hp:60,atk:18,def:8,agi:12,exp:80,gold:40,skills:['俯衝攻擊','鐵翼防禦'],zone:'any'},
+    '鐵喙鷹·菁英':{系:'鐵',級:3,hp:85,atk:20,def:10,agi:14,exp:130,gold:70,skills:['俯衝攻擊','鐵翼防禦','緩慢回復'],type:'elite',eliteDrop:['風之翼技能書','劍氣']},
+    '鐵片巨人':{系:'鐵',級:4,hp:150,atk:30,def:18,agi:3,exp:250,gold:120,skills:['巨力橫掃','鐵壁','地震'],zone:'any'},
+    '火球鳳蝶':{系:'火',級:1,hp:20,atk:8,def:1,agi:10,exp:28,gold:12,skills:['火球'],zone:'黃地古沙漠'},
+    '火網蛛':{系:'火',級:2,hp:45,atk:14,def:5,agi:8,exp:65,gold:30,skills:['火網','灼燒'],zone:'南方大裂谷'},
+    '火焰犬':{系:'火',級:3,hp:70,atk:20,def:9,agi:11,exp:100,gold:50,skills:['火焰撕咬','烈焰奔襲'],zone:'南方大裂谷'},
+    '烈火巨獅':{系:'火',級:4,hp:160,atk:32,def:16,agi:9,exp:270,gold:140,skills:['烈火咆哮','熔岩爪','火焰風暴'],zone:'南方大裂谷'},
+    '毒霧蛇':{系:'毒',級:1,hp:22,atk:7,def:2,agi:7,exp:26,gold:10,skills:['毒霧'],zone:'水生沼澤'},
+    '毒蠱屍':{系:'毒',級:2,hp:48,atk:13,def:6,agi:4,exp:60,gold:28,skills:['毒爪','腐蝕'],zone:'水生沼澤'},
+    '毒蜥':{系:'毒',級:3,hp:65,atk:19,def:10,agi:8,exp:100,gold:48,skills:['毒液噴射','尾鞭'],zone:'水生沼澤'},
+    '劇毒巨蟒':{系:'毒',級:4,hp:170,atk:28,def:15,agi:7,exp:260,gold:130,skills:['劇毒纏繞','毒牙','毒霧領域'],zone:'水生沼澤'},
+    '冰猴':{系:'冰',級:1,hp:24,atk:7,def:3,agi:9,exp:28,gold:11,skills:['冰球'],zone:'永凍山地'},
+    '霜牙豹':{系:'冰',級:2,hp:52,atk:15,def:7,agi:12,exp:68,gold:32,skills:['霜牙','冰爪'],zone:'永凍山地'},
+    '寒流雁':{系:'冰',級:3,hp:62,atk:18,def:9,agi:13,exp:105,gold:50,skills:['寒流衝擊','冰羽'],zone:'永凍山地'},
+    '冰炫妖屍':{系:'冰',級:4,hp:155,atk:30,def:17,agi:10,exp:265,gold:135,skills:['冰炫風','冰棺','極寒領域'],zone:'永凍山地'},
+    '聖魔蟾':{系:'魔',級:1,hp:30,atk:9,def:4,agi:5,exp:32,gold:15,skills:['魔音'],zone:'魔物森林'},
+    '魔月狼':{系:'魔',級:2,hp:55,atk:16,def:8,agi:10,exp:75,gold:38,skills:['魔月斬','暗影步'],zone:'魔物森林'},
+    '魔樹妖':{系:'魔',級:3,hp:80,atk:22,def:12,agi:6,exp:120,gold:60,skills:['魔根纏繞','吸取生命'],zone:'魔物森林'},
+    '九頭魔王':{系:'魔',級:4,hp:200,atk:35,def:20,agi:8,exp:300,gold:180,skills:['九頭噬','魔焰','暗黑結界'],zone:'魔物森林'},
+    '元素飛龍·火':{系:'元素',級:3,hp:90,atk:24,def:12,agi:14,exp:140,gold:80,skills:['火焰吐息','龍爪'],type:'dragon',drops:'飛龍鱗片',zone:'南方大裂谷'},
+    '元素飛龍·雷':{系:'元素',級:3,hp:88,atk:26,def:11,agi:16,exp:145,gold:85,skills:['雷電吐息','龍爪'],type:'dragon',drops:'飛龍鱗片',zone:'南方大裂谷'},
+    '元素飛龍·毒':{系:'元素',級:3,hp:92,atk:22,def:13,agi:13,exp:138,gold:78,skills:['毒液吐息','龍爪'],type:'dragon',drops:'飛龍鱗片',zone:'南方大裂谷'},
+    '元素飛龍·冰':{系:'元素',級:3,hp:86,atk:23,def:12,agi:15,exp:142,gold:82,skills:['冰霜吐息','龍爪'],type:'dragon',drops:'飛龍鱗片',zone:'南方大裂谷'},
+    '羽龍':{系:'雜交',級:2,hp:55,atk:14,def:8,agi:11,exp:60,gold:35,skills:['羽翼攻擊','啄擊'],type:'dragon',drops:'羽龍羽毛',zone:'any'},
+    '魔師首領':{系:'boss',級:3,hp:120,atk:28,def:15,agi:9,exp:200,gold:150,skills:['魔能爆','召喚小怪','魔盾'],type:'boss',drops:'魔核',zone:'any'},
+    '千年樹精':{系:'特殊',級:3,hp:110,atk:16,def:16,agi:3,exp:150,gold:90,skills:['吸取生命','腐蝕','緩慢回復'],type:'special',trait:'revive',drops:'魔藤',zone:'any'},
+    '鏡影妖':{系:'特殊',級:3,hp:80,atk:18,def:12,agi:16,exp:145,gold:85,skills:['魔音','暗影步','魔根纏繞'],type:'special',trait:'thorns',drops:'暗影菇',zone:'any'},
+    '幽冥鬼火':{系:'特殊',級:3,hp:70,atk:20,def:8,agi:14,exp:140,gold:80,skills:['灼燒','火網','火焰風暴'],type:'special',shield:25,drops:'火晶石',zone:'any'},
+    '雷紋石像':{系:'特殊',級:4,hp:150,atk:26,def:24,agi:3,exp:260,gold:130,skills:['地震','鐵壁','雷霆萬鈞'],type:'special',trait:'enrage',drops:'魔核碎片',zone:'any'},
+    '神龍·雷':{系:'神龍',級:5,hp:500,atk:50,def:30,agi:20,exp:1000,gold:500,skills:['雷霆萬鈞','雷電領域','龍神咆哮'],type:'god',zone:'南方大裂谷'},
+    '神龍·火':{系:'神龍',級:5,hp:520,atk:55,def:28,agi:18,exp:1000,gold:500,skills:['烈火咆哮','火焰風暴','龍神咆哮'],type:'god',zone:'南方大裂谷'},
+    '神龍·毒':{系:'神龍',級:5,hp:480,atk:48,def:32,agi:19,exp:1000,gold:500,skills:['劇毒纏繞','毒霧領域','龍神咆哮'],type:'god',zone:'南方大裂谷'},
+    '神龍·魔':{系:'神龍',級:5,hp:550,atk:58,def:30,agi:17,exp:1000,gold:500,skills:['九頭噬','魔焰','暗黑結界'],type:'god',zone:'南方大裂谷'},
+    '神龍·冰':{系:'神龍',級:5,hp:490,atk:52,def:29,agi:21,exp:1000,gold:500,skills:['冰炫風','冰棺','極寒領域'],type:'god',zone:'南方大裂谷'},
+};
+
+const QUESTS = [
+    {id:1,name:'初出茅廬',desc:'擊敗5隻鐵爪鼠',target:'鐵爪鼠',count:5,rewardGold:150,rewardItems:['恢復藥水','恢復藥水','新手鐵劍']},
+    {id:2,name:'收集材料',desc:'收集5鐵礦石+3高原草藥',targetItem:'鐵礦石',countItem:5,targetItem2:'高原草藥',countItem2:3,rewardGold:200,rewardItems:['鐵劍','重擊']},
+    {id:3,name:'沼澤調查',desc:'擊敗3隻毒霧蛇',target:'毒霧蛇',count:3,rewardGold:250,rewardItems:['解毒藥','解毒藥','毒囊']},
+    {id:4,name:'魔物討伐',desc:'擊敗魔月狼',target:'魔月狼',count:1,rewardGold:350,rewardItems:['力量藥水','禁術·血爆'],story:'王國將軍感謝你消滅了森林中的威脅。'},
+    {id:5,name:'飛龍獵人',desc:'擊敗任意元素飛龍',target:'元素飛龍',count:1,rewardGold:500,rewardItems:['龍血藥劑','飛龍鱗片'],requireLv:12},
+    {id:6,name:'冰原挑戰',desc:'擊敗冰炫妖屍',target:'冰炫妖屍',count:1,rewardGold:600,rewardItems:['銀製護腿','冰霜護甲'],requireLv:14},
+    {id:7,name:'沙漠之王',desc:'擊敗烈火巨獅',target:'烈火巨獅',count:1,rewardGold:550,rewardItems:['鋼鐵護手','多重射擊'],requireLv:13},
+    {id:8,name:'神龍召喚準備',desc:'收集10羽龍羽毛+10飛龍鱗片',targetItem:'羽龍羽毛',countItem:10,targetItem2:'飛龍鱗片',countItem2:10,rewardGold:0,specialReward:'神龍召喚符',requireLv:18,story:'古老石碑發出了光芒，你已準備好面對最終的試煉。'},
+    {id:9,name:'最終討伐',desc:'擊敗五隻神龍',target:'神龍',count:5,rewardGold:2000,rewardItems:['神龍戰利品'],requireLv:18,isFinal:true},
+];
+
+const G = {
+    player: {
+        name:'勇者', hp:100, maxHp:100, atk:10, def:5, agi:10, end:50, maxEnd:50,
+        mp:50, maxMp:50, lv:1, exp:0, gold:200, attrPoints:0,
+        equipment:{head:null,chest:null,legs:null,hands:null,feet:null,neck:null,cloak:null},
+        inventory:[], skills_combat:[], skills_magic:[], buffs:[],
+        soulSwordLv:0, soulSwordAtkBonus:0, hasSoulSword:false, hasDragonSword:false,
+        soulSwordSkills:[],
+        功法Lv:1, 功法Exp:0, 功法Name:'基礎心法',
+        pets:[], activePetIndex:-1, shield:0,
+        stats:{kills:0,elites:0,tamed:0,wins:0,itemTypes:{}}, achieved:{},
+        visitedZones:{}
+    },
+    currentTab:'map', currentZone:null, currentSubZone:null,
+    inBattle:false, battleEnemies:[], battleLog:[], selectedEnemyIndex:0,
+    quests:[], completedQuests:[], gameCompleted:false, godDragonKills:0,
+    unlockedBlackDragon:false, inGame:false, soundOn:true, bottleneckNotified:0,
+    hasProgress:false, lastSaveAt:null, autoBattle:false, view:'menu',
+    WEAPON_TIERS: {
+        '新手鐵劍': {atk:5, tier:1, req:{'鐵礦石':2}},
+        '精鋼長劍': {atk:15, tier:2, req:{'鐵礦石':5,'高原草藥':2}},
+        '沼澤毒刃': {atk:30, tier:3, req:{'鐵礦石':8,'毒囊':3}, skill:'毒霧'},
+        '熾熱沙刀': {atk:55, tier:4, req:{'熾熱沙':6,'火蠍殼':4}, skill:'火球'},
+        '暗影魔劍': {atk:90, tier:5, req:{'魔核碎片':8,'魔藤':5}, skill:'暗影步'},
+        '霜寒冰晶刃': {atk:140, tier:6, req:{'冰晶':10,'凍骨':6}, skill:'冰錐術'},
+        '龍牙匕首': {atk:210, tier:7, req:{'龍鱗碎片':12,'火晶石':8}, skill:'龍息斬'},
+    },
+    mapZones:{
+        '中央大高原':{desc:'神龍王國的核心地帶。',subs:['王國首都','黑龍城邑','中央堡壘','清屋村'],difficulty:1,特产:[],guide:'歡迎來到中央大高原！這裡是王國的心臟，城鎮眾多，適合初學者。'},
+        '魔物森林':{desc:'魔系怪物盤踞的陰暗森林。',subs:['北林','西林','東林','南林'],difficulty:4,特产:['魔核碎片','暗影菇','魔藤','詛咒之塵']},
+        '水生沼澤':{desc:'毒系怪物橫行的濕地。',subs:['北沼','西沼','東沼','南沼'],difficulty:3,特产:['毒囊','沼澤泥','水生花','腐蝕鱗片']},
+        '青青草原':{desc:'廣闊的草原。',subs:['北原','西原','東原','南原'],difficulty:1,特产:['草藥','兔皮','蜂蜜','樹果','鐵礦石','高原草藥','普通皮革','銅幣袋']},
+        '南方大裂谷':{desc:'火系怪物與飛龍的棲息地。',subs:['飛龍谷','神龍大火山'],difficulty:5,特产:['火晶石','龍鱗碎片','熔岩礦','鳳凰羽']},
+        '永凍山地':{desc:'冰系怪物統治的嚴寒地帶。',subs:['北山','西山','東山','南山'],difficulty:4,特产:['冰晶','霜寒草','凍骨','雪絨花']},
+        '黃地古沙漠':{desc:'火系怪物出沒的炙熱沙漠。',subs:['北沙','西沙','東沙','南沙'],difficulty:3,特产:['沙漠玫瑰','火蠍殼','熾熱沙','仙人掌果']},
+    },
+    cityShops:{
+        '王國首都':{weapons:['鐵劍','鋼盾','銀劍'],armor:['皮頭盔','皮胸甲','鐵護腿','皮靴','銀項鍊','旅人披風'],items:['恢復藥水','法力藥水','耐力藥水','解毒藥','力量藥水','鐵礦石'],skillBooks:['重擊','火球術','護盾術']},
+        '黑龍城邑':{weapons:['龍牙匕首','龍骨弓','秘銀長劍'],armor:['龍鱗頭盔','龍鱗胸甲','龍鱗護腿','風行者之靴','魔力之鍊','耐力腰帶'],items:['龍血藥劑','強效恢復藥水','強效法力藥水','強效耐力藥水'],skillBooks:['龍息斬','暗影步','閃電鏈','吸血之觸','禁術·魂噬','冰球'],requireLv:15},
+        '中央堡壘':{weapons:['長劍','圓盾','戰斧'],armor:['鐵頭盔','鐵胸甲','鋼鐵護手'],items:['恢復藥水','力量藥水','耐力藥水','解毒藥','鐵礦石'],skillBooks:['盾擊','治癒術','破甲斬']},
+        '清屋村':{weapons:['木劍','小盾'],armor:['布帽','布衣'],items:['恢復藥水','蘋果','法力藥水','鐵礦石'],skillBooks:['基礎斬擊','冥想']},
+    },
+    allItems:[], itemIdCounter:0,
+};
+
+function initAllItems() {
+    const base = [
+        {name:'鐵礦石',type:'material',price:10},{name:'高原草藥',type:'material',price:8},
+        {name:'毒囊',type:'material',price:15},{name:'熾熱沙',type:'material',price:12},
+        {name:'火蠍殼',type:'material',price:18},{name:'魔核碎片',type:'material',price:25},{name:'魔核',type:'material',price:60},
+        {name:'魔藤',type:'material',price:20},{name:'冰晶',type:'material',price:22},
+        {name:'凍骨',type:'material',price:25},{name:'龍鱗碎片',type:'material',price:30},
+        {name:'火晶石',type:'material',price:28},{name:'神龍戰利品',type:'material',price:0},
+        {name:'普通皮革',type:'material',price:12},{name:'暗影菇',type:'material',price:25},
+        {name:'詛咒之塵',type:'material',price:35},{name:'沼澤泥',type:'material',price:8},
+        {name:'水生花',type:'material',price:18},{name:'腐蝕鱗片',type:'material',price:28},
+        {name:'草藥',type:'material',price:8},{name:'兔皮',type:'material',price:6},
+        {name:'蜂蜜',type:'material',price:15},{name:'樹果',type:'material',price:8},
+        {name:'熔岩礦',type:'material',price:45},{name:'鳳凰羽',type:'material',price:70},
+        {name:'霜寒草',type:'material',price:30},{name:'雪絨花',type:'material',price:25},
+        {name:'沙漠玫瑰',type:'material',price:20},{name:'仙人掌果',type:'consumable',effect:'heal',value:20,price:12},
+        {name:'羽龍羽毛',type:'material',price:55},{name:'飛龍鱗片',type:'material',price:65},
+        {name:'神龍召喚符',type:'quest',price:0,desc:'召喚神龍的憑證'},
+        {name:'恢復藥水',type:'consumable',effect:'heal',value:30,price:25},
+        {name:'法力藥水',type:'consumable',effect:'mp',value:25,price:30},
+        {name:'耐力藥水',type:'consumable',effect:'end',value:25,price:30},
+        {name:'強效恢復藥水',type:'consumable',effect:'heal',value:80,price:80},
+        {name:'強效法力藥水',type:'consumable',effect:'mp',value:60,price:70},
+        {name:'強效耐力藥水',type:'consumable',effect:'end',value:60,price:70},
+        {name:'力量藥水',type:'consumable',effect:'buff_str',value:1,price:60},
+        {name:'解毒藥',type:'consumable',effect:'cure_poison',value:1,price:20},
+        {name:'龍血藥劑',type:'consumable',effect:'heal',value:150,price:200},
+        {name:'蘋果',type:'consumable',effect:'heal',value:12,price:6},
+        {name:'銅幣袋',type:'treasure',effect:'gold',value:30,price:30},
+        {name:'新手鐵劍',type:'weapon',slot:'hands',atkBonus:5,price:50},
+        {name:'精鋼長劍',type:'weapon',slot:'hands',atkBonus:15,price:120},
+        {name:'沼澤毒刃',type:'weapon',slot:'hands',atkBonus:30,price:250,skill:'毒霧'},
+        {name:'熾熱沙刀',type:'weapon',slot:'hands',atkBonus:55,price:400,skill:'火球'},
+        {name:'暗影魔劍',type:'weapon',slot:'hands',atkBonus:90,price:600,skill:'暗影步'},
+        {name:'霜寒冰晶刃',type:'weapon',slot:'hands',atkBonus:140,price:850,skill:'冰錐術'},
+        {name:'龍牙匕首',type:'weapon',slot:'hands',atkBonus:210,price:1200,skill:'龍息斬'},
+        {name:'鐵劍',type:'weapon',slot:'hands',atkBonus:8,price:80},
+        {name:'鋼盾',type:'weapon',slot:'hands',defBonus:6,price:90},
+        {name:'銀劍',type:'weapon',slot:'hands',atkBonus:12,price:150},
+        {name:'秘銀長劍',type:'weapon',slot:'hands',atkBonus:20,price:400},
+        {name:'戰斧',type:'weapon',slot:'hands',atkBonus:15,price:200},
+        {name:'龍骨弓',type:'weapon',slot:'hands',atkBonus:18,price:350},
+        {name:'長劍',type:'weapon',slot:'hands',atkBonus:10,price:120},
+        {name:'圓盾',type:'weapon',slot:'hands',defBonus:7,price:100},
+        {name:'木劍',type:'weapon',slot:'hands',atkBonus:4,price:30},
+        {name:'小盾',type:'weapon',slot:'hands',defBonus:3,price:25},
+        {name:'皮頭盔',type:'armor',slot:'head',defBonus:3,price:40},
+        {name:'皮胸甲',type:'armor',slot:'chest',defBonus:5,price:55},
+        {name:'鐵頭盔',type:'armor',slot:'head',defBonus:6,price:70},
+        {name:'鐵胸甲',type:'armor',slot:'chest',defBonus:8,price:100},
+        {name:'鐵護腿',type:'armor',slot:'legs',defBonus:7,price:90},
+        {name:'鋼鐵護手',type:'armor',slot:'hands',defBonus:6,price:110},
+        {name:'龍鱗頭盔',type:'armor',slot:'head',defBonus:12,price:250},
+        {name:'龍鱗胸甲',type:'armor',slot:'chest',defBonus:15,price:300},
+        {name:'龍鱗護腿',type:'armor',slot:'legs',defBonus:14,price:280},
+        {name:'銀製護腿',type:'armor',slot:'legs',defBonus:7,price:130},
+        {name:'皮靴',type:'armor',slot:'feet',defBonus:4,price:45},
+        {name:'銀項鍊',type:'armor',slot:'neck',defBonus:3,price:90},
+        {name:'旅人披風',type:'armor',slot:'cloak',defBonus:3,price:60},
+        {name:'布帽',type:'armor',slot:'head',defBonus:1,price:15},
+        {name:'布衣',type:'armor',slot:'chest',defBonus:2,price:20},
+        {name:'風行者之靴',type:'armor',slot:'feet',defBonus:5,price:200,special:'agi_up',desc:'敏捷+5'},
+        {name:'魔力之鍊',type:'armor',slot:'neck',defBonus:2,price:180,special:'mpRegen',desc:'法力回復+2'},
+        {name:'耐力腰帶',type:'armor',slot:'legs',defBonus:6,price:220,special:'endRegen',desc:'耐力回復+2'},
+        {name:'重擊',type:'skillBook',skillName:'重擊',price:200},
+        {name:'火球術',type:'skillBook',skillName:'火球術',price:200},
+        {name:'護盾術',type:'skillBook',skillName:'護盾術',price:200},
+        {name:'鐵掌功法',type:'skillBook',skillName:'鐵掌',price:200},
+        {name:'風之翼技能書',type:'skillBook',skillName:'風之翼',price:200},
+        {name:'禁術·血爆',type:'skillBook',skillName:'禁術·血爆',price:500},
+        {name:'禁術·魂噬',type:'skillBook',skillName:'禁術·魂噬',price:600},
+        {name:'劍氣',type:'skillBook',skillName:'劍氣',price:300},
+        {name:'多重射擊',type:'skillBook',skillName:'多重射擊',price:350},
+        {name:'冰霜護甲',type:'skillBook',skillName:'冰霜護甲',price:400},
+        {name:'基礎斬擊',type:'skillBook',skillName:'基礎斬擊',price:100},
+        {name:'冥想',type:'skillBook',skillName:'冥想',price:100},
+        {name:'盾擊',type:'skillBook',skillName:'盾擊',price:300},
+        {name:'治癒術',type:'skillBook',skillName:'治癒術',price:300},
+        {name:'破甲斬',type:'skillBook',skillName:'破甲斬',price:350},
+        {name:'龍息斬',type:'skillBook',skillName:'龍息斬',price:450},
+        {name:'暗影步',type:'skillBook',skillName:'暗影步',price:450},
+        {name:'閃電鏈',type:'skillBook',skillName:'閃電鏈',price:500},
+        {name:'吸血之觸',type:'skillBook',skillName:'吸血之觸',price:450},
+        {name:'冰球',type:'skillBook',skillName:'冰球',price:250},
+    ];
+    G.allItems = base.map((it,i)=>({...it,id:i+1}));
+    G.itemIdCounter = G.allItems.length+1;
+}
+
+// 輔助函數
+function findItem(name){ return G.allItems.find(i=>i.name===name); }
+function addToInv(name, skipQuest=false){
+    const item = findItem(name); if(!item) return;
+    sfxPickup();
+    playerStats().itemTypes[name] = true;
+    if(item.type==='skillBook'){
+        const sn = item.skillName;
+        if(sn && SKILLS[sn]){
+            const sk = SKILLS[sn];
+            if(sk.type==='combat' && !G.player.skills_combat.includes(sn)) G.player.skills_combat.push(sn);
+            else if(sk.type==='magic' && !G.player.skills_magic.includes(sn)) G.player.skills_magic.push(sn);
+            showToast(`📖 學會技能：${sn}`);
+        }
+        if(!skipQuest) updateQuestProgressForItem(name);
+        return;
+    }
+    if(item.type!=='weapon'&&item.type!=='armor'){
+        const exist = G.player.inventory.find(i=>i.name===name && i.type===item.type);
+        if(exist){ exist.qty=(exist.qty||1)+1; if(!skipQuest) updateQuestProgressForItem(name); return; }
+    }
+    G.player.inventory.push({...item, qty:1, uid:G.itemIdCounter++});
+    if(!skipQuest) updateQuestProgressForItem(name);
+}
+function addToInvSilent(name){ addToInv(name, true); }
+function removeInv(uid,qty=1){
+    const idx = G.player.inventory.findIndex(i=>i.uid===uid);
+    if(idx<0) return;
+    if(G.player.inventory[idx].qty>qty) G.player.inventory[idx].qty-=qty;
+    else G.player.inventory.splice(idx,1);
+}
+function countMaterial(name){
+    return G.player.inventory.filter(i=>i.name===name && i.type==='material').reduce((s,i)=>s+(i.qty||1),0);
+}
+function consumeMaterial(name,amount){
+    let rem=amount;
+    for(let i=G.player.inventory.length-1; i>=0 && rem>0; i--){
+        const it=G.player.inventory[i];
+        if(it.name===name && it.type==='material'){
+            const q=it.qty||1;
+            if(q<=rem){ rem-=q; G.player.inventory.splice(i,1); }
+            else{ it.qty-=rem; rem=0; }
+        }
+    }
+    return rem===0;
+}
+function showToast(msg) {
+    const t = document.getElementById('toast');
+    t.textContent = msg; t.style.opacity = '1';
+    setTimeout(()=>{ t.style.opacity = '0'; }, 1500);
+}
+
+// ==================== 美術：SVG 場景與圖示 ====================
+function artURL(svg){ return `url('data:image/svg+xml;utf8,${encodeURIComponent(svg)}')`; }
+function hashStr(s){ let h=0; for(let i=0;i<s.length;i++) h=(h*31+s.charCodeAt(i))>>>0; return h; }
+
+const ZONE_SCENES = {
+    '中央大高原': function(){ return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 120" preserveAspectRatio="xMidYMid slice">
+<defs><linearGradient id="s" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4a5a78"/><stop offset=".5" stop-color="#26334c"/><stop offset="1" stop-color="#111826"/></linearGradient></defs>
+<rect width="160" height="120" fill="url(#s)"/>
+<circle cx="122" cy="28" r="15" fill="#f3d089" opacity=".16"/><circle cx="122" cy="28" r="6.5" fill="#ffeec2" opacity=".5"/>
+<path d="M0 86 L24 64 L46 86 Z" fill="#28324a"/><path d="M34 90 L68 60 L100 90 Z" fill="#313d59"/><path d="M92 92 L122 68 L152 92 Z" fill="#28324a"/>
+<rect y="88" width="160" height="32" fill="#161d2b"/>
+<rect x="62" y="94" width="36" height="12" fill="#0d121b"/><rect x="66" y="88" width="28" height="7" fill="#232c3d"/>
+<rect x="79" y="82" width="2.6" height="6" fill="#c9a05a"/><path d="M67 106 H93" stroke="#2c3a52" stroke-width="1"/>
+<rect y="114" width="160" height="6" fill="#0a0e16"/></svg>`; },
+    '青青草原': function(){ return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 120" preserveAspectRatio="xMidYMid slice">
+<defs><linearGradient id="s" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7fa9b6"/><stop offset=".6" stop-color="#3c6a63"/><stop offset="1" stop-color="#1b3b31"/></linearGradient></defs>
+<rect width="160" height="120" fill="url(#s)"/>
+<circle cx="34" cy="26" r="10" fill="#ffeec2" opacity=".45"/>
+<path d="M0 74 C28 62 56 78 84 70 C112 62 138 74 160 68 L160 120 L0 120 Z" fill="#376b52"/>
+<path d="M0 88 C36 78 64 94 96 86 C124 80 146 90 160 86 L160 120 L0 120 Z" fill="#27543f"/>
+<path d="M0 102 C40 96 82 108 120 100 L160 104 L160 120 L0 120 Z" fill="#1a3b2d"/>
+<path d="M22 84 l3 -10 l3 10 z" fill="#14342a"/><path d="M126 88 l3 -9 l3 9 z" fill="#14342a"/>
+<path d="M14 52 H44 M54 46 H86 M96 56 H124" stroke="#e7f1e2" stroke-width="1.2" opacity=".28" stroke-linecap="round"/></svg>`; },
+    '水生沼澤': function(){ return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 120" preserveAspectRatio="xMidYMid slice">
+<defs><linearGradient id="s" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2d5354"/><stop offset=".6" stop-color="#16302f"/><stop offset="1" stop-color="#0a1717"/></linearGradient></defs>
+<rect width="160" height="120" fill="url(#s)"/>
+<circle cx="118" cy="26" r="10" fill="#cfe6dd" opacity=".2"/>
+<rect y="72" width="160" height="48" fill="#0e2222"/>
+<ellipse cx="60" cy="86" rx="46" ry="10" fill="#173130" opacity=".9"/><ellipse cx="112" cy="100" rx="50" ry="12" fill="#123028" opacity=".9"/>
+<path d="M20 92 v-22 M26 92 v-16 M32 92 v-20" stroke="#3f6b5a" stroke-width="1.6" stroke-linecap="round"/>
+<path d="M124 96 v-20 M130 96 v-14" stroke="#3f6b5a" stroke-width="1.6" stroke-linecap="round"/>
+<ellipse cx="48" cy="58" rx="26" ry="7" fill="#a7cfc4" opacity=".07"/><ellipse cx="104" cy="48" rx="22" ry="6" fill="#a7cfc4" opacity=".06"/>
+<path d="M0 96 C30 92 52 102 80 98 C110 94 132 100 160 96" stroke="#1d3b34" stroke-width="1.4" opacity=".8"/></svg>`; },
+    '黃地古沙漠': function(){ return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 120" preserveAspectRatio="xMidYMid slice">
+<defs><linearGradient id="s" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8a5f33"/><stop offset=".55" stop-color="#4a2f1a"/><stop offset="1" stop-color="#1d1109"/></linearGradient></defs>
+<rect width="160" height="120" fill="url(#s)"/>
+<circle cx="112" cy="30" r="17" fill="#e8b96a" opacity=".3"/><circle cx="112" cy="30" r="7" fill="#ffe6ad" opacity=".45"/>
+<path d="M0 80 C30 62 60 82 92 72 C118 64 140 76 160 70 L160 120 L0 120 Z" fill="#a5763f"/>
+<path d="M0 94 C34 84 62 100 96 92 C124 86 146 96 160 92 L160 120 L0 120 Z" fill="#8a5f30"/>
+<path d="M0 108 C40 100 74 112 110 104 L160 110 L160 120 L0 120 Z" fill="#5f3f1e"/>
+<path d="M28 96 c-2 -10 2 -14 2 -18 c3 5 3 12 2 18 Z" fill="#3f2a13"/>
+<path d="M30 84 c-4 -1 -6 1 -7 4 M31 88 c4 -1 6 1 7 4" stroke="#3f2a13" stroke-width="2" fill="none"/></svg>`; },
+    '永凍山地': function(){ return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 120" preserveAspectRatio="xMidYMid slice">
+<defs><linearGradient id="s" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2a3d5c"/><stop offset=".6" stop-color="#142033"/><stop offset="1" stop-color="#080d16"/></linearGradient></defs>
+<rect width="160" height="120" fill="url(#s)"/>
+<circle cx="26" cy="20" r="1" fill="#e8f2fb" opacity=".8"/><circle cx="52" cy="12" r=".9" fill="#e8f2fb" opacity=".7"/>
+<circle cx="96" cy="18" r="1.1" fill="#e8f2fb" opacity=".8"/><circle cx="140" cy="14" r=".8" fill="#e8f2fb" opacity=".6"/>
+<path d="M0 30 C40 14 80 34 120 20 L160 26" stroke="#8fe7d2" stroke-width="1.2" opacity=".22" fill="none"/>
+<path d="M0 88 L34 44 L62 88 Z" fill="#5d7b98"/><path d="M40 92 L78 38 L118 92 Z" fill="#47617c"/><path d="M96 90 L126 52 L160 90 Z" fill="#54708c"/>
+<path d="M34 44 L46 64 L22 64 Z" fill="#dcebf8" opacity=".9"/><path d="M78 38 L92 62 L64 62 Z" fill="#e8f2fb" opacity=".92"/><path d="M126 52 L136 66 L116 66 Z" fill="#dcebf8" opacity=".85"/>
+<rect y="90" width="160" height="30" fill="#0d1521"/><path d="M0 90 C40 86 80 94 120 88 L160 92" stroke="#1d2c40" stroke-width="2" fill="none"/></svg>`; },
+    '魔物森林': function(){ return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 120" preserveAspectRatio="xMidYMid slice">
+<defs><linearGradient id="s" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2a1a3f"/><stop offset=".6" stop-color="#160e22"/><stop offset="1" stop-color="#0a0610"/></linearGradient></defs>
+<rect width="160" height="120" fill="url(#s)"/>
+<circle cx="120" cy="24" r="11" fill="#e05a6a" opacity=".26"/><circle cx="120" cy="24" r="4.5" fill="#ffb0a0" opacity=".35"/>
+<path d="M30 108 V54 M30 54 l-11 9 M30 54 l11 9 M30 66 l-9 7 M30 66 l9 7" stroke="#120b1c" stroke-width="3" stroke-linecap="round"/>
+<path d="M118 108 V62 M118 62 l-9 8 M118 62 l9 8 M118 74 l-8 6" stroke="#120b1c" stroke-width="2.6" stroke-linecap="round"/>
+<path d="M74 108 V76 M74 76 l-8 6 M74 76 l8 6" stroke="#171024" stroke-width="3" stroke-linecap="round"/>
+<circle cx="52" cy="40" r="1.4" fill="#b487e8" opacity=".7"/><circle cx="88" cy="32" r="1.1" fill="#b487e8" opacity=".6"/>
+<circle cx="64" cy="60" r="1.2" fill="#b487e8" opacity=".55"/><circle cx="104" cy="52" r="1" fill="#b487e8" opacity=".5"/>
+<rect y="104" width="160" height="16" fill="#0b0710"/></svg>`; },
+    '南方大裂谷': function(){ return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 120" preserveAspectRatio="xMidYMid slice">
+<defs><linearGradient id="s" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5a1e12"/><stop offset=".55" stop-color="#220e0b"/><stop offset="1" stop-color="#0a0505"/></linearGradient></defs>
+<rect width="160" height="120" fill="url(#s)"/>
+<circle cx="40" cy="28" r="22" fill="#e2563f" opacity=".16"/>
+<path d="M96 26 c7 -7 17 -5 19 2 c-6 -1 -9 2 -11 5 c5 1 7 4 4 7 c-5 -3 -11 -3 -15 1 Z" fill="#2a1210" opacity=".95"/>
+<path d="M0 120 L50 52 L108 120 Z" fill="#1a0d0b"/>
+<path d="M50 52 L43 74 L55 84 L47 100 L59 120" stroke="#ff7a3a" stroke-width="2" fill="none" opacity=".8"/>
+<path d="M74 120 L88 96 L104 120" stroke="#c8452a" stroke-width="1.6" fill="none" opacity=".6"/>
+<ellipse cx="52" cy="42" rx="16" ry="7" fill="#3a1a14" opacity=".45"/>
+<ellipse cx="62" cy="30" rx="12" ry="5" fill="#3a1a14" opacity=".3"/>
+<rect y="112" width="160" height="8" fill="#070404"/></svg>`; },
+};
+
+const CITY_SCENES = {
+    '王國首都': function(){ return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 120" preserveAspectRatio="xMidYMid slice">
+<defs><linearGradient id="s" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4a4664"/><stop offset=".6" stop-color="#242238"/><stop offset="1" stop-color="#0e0d16"/></linearGradient></defs>
+<rect width="160" height="120" fill="url(#s)"/>
+<rect y="92" width="160" height="28" fill="#141320"/>
+<path d="M18 92 V64 h16 v28 Z" fill="#2a2740"/><path d="M124 92 V70 h18 v22 Z" fill="#2a2740"/>
+<rect x="62" y="44" width="36" height="48" fill="#332f4a"/>
+<path d="M56 46 L80 26 L104 46 Z" fill="#4a4566"/><path d="M80 26 v-12" stroke="#c9a05a" stroke-width="1.6"/><path d="M80 14 l10 4 l-10 4 Z" fill="#e2563f"/>
+<rect x="72" y="58" width="6" height="10" fill="#f3d089" opacity=".75"/><rect x="83" y="58" width="6" height="10" fill="#f3d089" opacity=".55"/>
+<path d="M0 92 h160" stroke="#3a3450" stroke-width="1.5"/></svg>`; },
+    '黑龍城邑': function(){ return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 120" preserveAspectRatio="xMidYMid slice">
+<defs><linearGradient id="s" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3c2030"/><stop offset=".6" stop-color="#1c1220"/><stop offset="1" stop-color="#08060b"/></linearGradient></defs>
+<rect width="160" height="120" fill="url(#s)"/>
+<rect y="90" width="160" height="30" fill="#0d0a12"/>
+<rect x="46" y="46" width="68" height="46" fill="#241a2a"/>
+<path d="M40 48 L80 22 L120 48 Z" fill="#3a2440"/>
+<path d="M62 92 V64 q18 -14 36 0 V92 Z" fill="#150f1b"/>
+<circle cx="70" cy="62" r="2.4" fill="#e2563f" opacity=".9"/><circle cx="92" cy="62" r="2.4" fill="#e2563f" opacity=".9"/>
+<path d="M30 92 V56 M130 92 V56" stroke="#3a2440" stroke-width="4"/>
+<circle cx="30" cy="52" r="3" fill="#ff8a5a" opacity=".8"/><circle cx="130" cy="52" r="3" fill="#ff8a5a" opacity=".8"/></svg>`; },
+    '中央堡壘': function(){ return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 120" preserveAspectRatio="xMidYMid slice">
+<defs><linearGradient id="s" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3d4453"/><stop offset=".6" stop-color="#1e232c"/><stop offset="1" stop-color="#0b0d12"/></linearGradient></defs>
+<rect width="160" height="120" fill="url(#s)"/>
+<rect y="94" width="160" height="26" fill="#12151b"/>
+<rect x="40" y="56" width="80" height="38" fill="#2a303b"/>
+<path d="M40 56 h10 v-8 h10 v8 h10 v-8 h10 v8 h10 v-8 h10 v8 h10 v-8 h10 v8 h0" fill="#2a303b" stroke="#2a303b" stroke-width="1"/>
+<rect x="22" y="66" width="20" height="28" fill="#242a34"/><rect x="118" y="66" width="20" height="28" fill="#242a34"/>
+<rect x="72" y="72" width="16" height="22" fill="#0e1116"/>
+<path d="M40 40 v-10 M120 40 v-10" stroke="#8a6231" stroke-width="1.4"/></svg>`; },
+    '清屋村': function(){ return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 120" preserveAspectRatio="xMidYMid slice">
+<defs><linearGradient id="s" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#59708a"/><stop offset=".6" stop-color="#2b4048"/><stop offset="1" stop-color="#101a1c"/></linearGradient></defs>
+<rect width="160" height="120" fill="url(#s)"/>
+<rect y="86" width="160" height="34" fill="#18302a"/>
+<path d="M32 86 V64 h26 v22 Z" fill="#3a3126"/><path d="M26 64 L45 50 L64 64 Z" fill="#6b4a2c"/>
+<path d="M96 86 V70 h22 v16 Z" fill="#382f24"/><path d="M91 70 L107 58 L123 70 Z" fill="#5c3f26"/>
+<rect x="41" y="72" width="7" height="8" fill="#f3d089" opacity=".7"/><rect x="103" y="76" width="6" height="7" fill="#f3d089" opacity=".6"/>
+<path d="M74 86 l3 -14 l3 14 Z" fill="#1c3a2c"/>
+<path d="M20 44 C26 40 30 44 36 41 M110 38 C116 34 120 38 126 35" stroke="#cfe3e6" stroke-width="1.2" opacity=".3" fill="none" stroke-linecap="round"/></svg>`; },
+};
+
+function zoneArtURL(zone){
+    const f = ZONE_SCENES[zone] || ZONE_SCENES['中央大高原'];
+    return artURL(f());
+}
+function cityArtURL(city){
+    const f = CITY_SCENES[city] || CITY_SCENES['清屋村'];
+    return artURL(f());
+}
+function isCityName(name){ return ['王國首都','黑龍城邑','中央堡壘','清屋村'].includes(name); }
+
+// 寵物/怪物圖示：按「系」畫不同剪影，同一系用色相變化分開個體
+const FAM_ACCENT = {
+    '鐵':['#aebecd','#cbd7e2','#8fa2b4'],
+    '火':['#ff7a3d','#ff9d4a','#e8562f'],
+    '毒':['#7ddc8a','#9ce07a','#5fc47c'],
+    '冰':['#9ad4ef','#bfe6f5','#7fbde0'],
+    '魔':['#b487e8','#9a6fe0','#c9a3f5'],
+    '元素':['#f0b45a','#f6c77a','#e09a3f'],
+    '雜交':['#e0a3c8','#d98fb8','#efbcd8'],
+    'boss':['#e2563f','#f07a5f','#c8402f'],
+    '神龍':['#ffd479','#ffe6ad','#e8b94f'],
+};
+function monsterShape(fam, acc){
+    switch(fam){
+        case '鐵': return `<path d="M16 4 L27 9.5 V19.5 L16 28 L5 19.5 V9.5 Z" fill="#232c39" stroke="${acc}" stroke-width="1.1"/>
+            <circle cx="16" cy="14" r="3.4" fill="#0a0e14" stroke="${acc}" stroke-width=".9"/>
+            <path d="M10.5 20.5 H21.5" stroke="${acc}" stroke-width="1.1"/>
+            <path d="M9 23 L6.6 26.4 M23 23 L25.4 26.4" stroke="${acc}" stroke-width="1.1" stroke-linecap="round"/>`;
+        case '火': return `<path d="M16 3 C21 9 25 12.5 25 18.2 A9 9 0 0 1 7 18.2 C7 14.4 9 12 11 10 C11 13.2 12.2 14.4 13.2 14.4 C13.2 10.4 15 6.4 16 3 Z" fill="${acc}" opacity=".9"/>
+            <path d="M16 14 C18.2 17 20 18.2 20 21 A4 4 0 0 1 12 21 C12 18.2 14 17 16 14 Z" fill="#ffe9b0" opacity=".85"/>`;
+        case '毒': return `<path d="M16 4 C21 9 25 14 25 19.2 A9 9 0 0 1 7 19.2 C7 14 11 9 16 4 Z" fill="${acc}" opacity=".85"/>
+            <circle cx="13" cy="18" r="1.5" fill="#08130d"/><circle cx="19" cy="18" r="1.5" fill="#08130d"/>
+            <path d="M13.2 21.6 H18.8" stroke="#08130d" stroke-width="1.4"/>
+            <circle cx="24.5" cy="8" r="1.6" fill="${acc}" opacity=".55"/>`;
+        case '冰': return `<g stroke="#bfe6f5" stroke-width="1.6" stroke-linecap="round" fill="none">
+            <path d="M16 3.6 V28.4"/><path d="M5.3 9.8 L26.7 22.2"/><path d="M26.7 9.8 L5.3 22.2"/>
+            <path d="M16 8.4 L12.6 11.4 M16 8.4 L19.4 11.4 M16 23.6 L12.6 20.6 M16 23.6 L19.4 20.6"/></g>
+            <circle cx="16" cy="16" r="2.5" fill="${acc}"/>`;
+        case '魔': return `<path d="M16 5.2 C22 5.2 26 9.2 26 15 C26 20 22 24 16 24 C10 24 6 20 6 15 C6 9.2 10 5.2 16 5.2 Z" fill="#1d1428" stroke="${acc}" stroke-width="1.2"/>
+            <path d="M8.5 7 L5.2 2.4 M23.5 7 L26.8 2.4" stroke="${acc}" stroke-width="1.7" stroke-linecap="round"/>
+            <circle cx="12.6" cy="14" r="1.9" fill="${acc}"/><circle cx="19.4" cy="14" r="1.9" fill="${acc}"/>
+            <path d="M13 19 H19" stroke="${acc}" stroke-width="1.2"/>`;
+        case '元素': return `<path d="M6 20.4 C6 12.4 11 7 18 7 C23 7 26 10 26 14.2 C26 19 22 22.2 17 22.2 L13 22.2 L9.2 26.4 L10.2 21.4 C7.8 21 6 20.8 6 20.4 Z" fill="${acc}" opacity=".88"/>
+            <circle cx="20.2" cy="12.6" r="1.7" fill="#0a0f16"/>
+            <path d="M26 16 L30 14.2 M26 18.6 L30 19.6" stroke="${acc}" stroke-width="1.2" stroke-linecap="round"/>`;
+        case '雜交': return `<path d="M4 22 C9 10 20 5 28 6 C26 13 21 20 12 23 Z" fill="${acc}" opacity=".82"/>
+            <path d="M8 21 C12 14 18 10 24 8" stroke="#0d1117" stroke-width="1.1" opacity=".55" fill="none"/>
+            <path d="M12.5 12 L10.4 17 M17.5 9 L15.4 14.6" stroke="#0d1117" stroke-width="1" opacity=".45"/>`;
+        case 'boss': return `<path d="M16 3.4 L24.4 14 V26 H7.6 V14 Z" fill="#1a1024" stroke="${acc}" stroke-width="1.2"/>
+            <path d="M16 8 L19.2 14.2 H12.8 Z" fill="${acc}" opacity=".9"/>
+            <circle cx="13" cy="18.4" r="1.4" fill="${acc}"/><circle cx="19" cy="18.4" r="1.4" fill="${acc}"/>
+            <path d="M16 26 V30.4" stroke="${acc}" stroke-width="1.5"/>`;
+        case '神龍': return `<circle cx="16" cy="16" r="14.3" fill="none" stroke="${acc}" stroke-width=".7" opacity=".45" stroke-dasharray="3 3"/>
+            <path d="M7 15.4 C7 9.4 11 5 17 5 C23 5 26 9 26 14.2 C26 19.2 22 23 17 23 L12 23 L8.2 28 L9.2 22.2 C7.8 20.6 7 18 7 15.4 Z" fill="${acc}" opacity=".9"/>
+            <path d="M11 5.6 L8 1.6 M22 5.6 L25 1.6" stroke="${acc}" stroke-width="1.6" stroke-linecap="round"/>
+            <circle cx="19.4" cy="13" r="1.7" fill="#0a0708"/>
+            <path d="M25.4 17 C28.4 16 30 17 30.4 19" stroke="${acc}" stroke-width="1.2" fill="none" stroke-linecap="round"/>`;
+        default: return `<circle cx="16" cy="16" r="9" fill="none" stroke="${acc}" stroke-width="1.4"/>`;
+    }
+}
+function monsterArt(name, size){
+    const m = MONSTERS[name];
+    if(!m) return '';
+    const fam = m.type==='god' ? '神龍' : (m.type==='boss' ? 'boss' : m.系);
+    const accs = FAM_ACCENT[fam] || FAM_ACCENT['鐵'];
+    const acc = accs[hashStr(name) % accs.length];
+    const elite = name.includes('·菁英')
+        ? `<circle cx="16" cy="16" r="14.4" fill="none" stroke="#f3d089" stroke-width=".9" opacity=".8" stroke-dasharray="2.4 3.2"/>`
+        : '';
+    const s = size || 28;
+    return `<svg class="mi" width="${s}" height="${s}" viewBox="0 0 32 32" aria-hidden="true">${monsterShape(fam, acc)}${elite}</svg>`;
+}
+function heroArt(size){
+    const s = size || 28;
+    return `<svg class="mi" width="${s}" height="${s}" viewBox="0 0 32 32" aria-hidden="true">
+        <path d="M16 3.4 c4.2 0 6.4 2.8 6.4 6.4 H9.6 c0 -3.6 2.2 -6.4 6.4 -6.4 Z" fill="#2e2418"/>
+        <circle cx="16" cy="10.4" r="4" fill="#e8c79b"/>
+        <path d="M16 14.4 c5.4 0 9 3.6 9 8.4 V29 H7 v-6.2 c0 -4.8 3.6 -8.4 9 -8.4 Z" fill="#5e3b1d"/>
+        <path d="M11.4 15.4 L20 28.4" stroke="#3a2913" stroke-width="1.2" opacity=".5"/>
+        <path d="M22.6 12.4 L27 24.4" stroke="#cbd7e2" stroke-width="1.8" stroke-linecap="round"/>
+        <path d="M25.4 10.6 l3.4 1.8 -2.2 1.8 Z" fill="#cbd7e2"/>
+    </svg>`;
+}
+const CREST_BIG = `<svg width="92" height="92" viewBox="0 0 32 32" aria-hidden="true">
+    <circle cx="16" cy="16" r="14.6" fill="none" stroke="#c9a05a" stroke-width=".7" opacity=".55"/>
+    <circle cx="16" cy="16" r="12.2" fill="none" stroke="#c9a05a" stroke-width=".4" opacity=".3"/>
+    <path d="M16 3.2 L18.5 13.5 L28.8 16 L18.5 18.5 L16 28.8 L13.5 18.5 L3.2 16 L13.5 13.5 Z" fill="#f3d089" opacity=".92"/>
+    <path d="M6.2 8 C10 3.8 22 3.8 25.8 8" fill="none" stroke="#e8b96a" stroke-width=".9" opacity=".7" stroke-linecap="round"/>
+    <path d="M6.2 24 C10 28.2 22 28.2 25.8 24" fill="none" stroke="#e8b96a" stroke-width=".9" opacity=".7" stroke-linecap="round"/>
+    <circle cx="16" cy="16" r="1.6" fill="#fff3d2"/>
+</svg>`;
+
+// ==================== 音效 (Web Audio) ====================
+let audioCtx = null;
+function audio(){
+    if(G.soundOn===false) return null;
+    try {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if(!AC) return null;
+        if(!audioCtx) audioCtx = new AC();
+        if(audioCtx.state === 'suspended') audioCtx.resume();
+        return audioCtx;
+    } catch(e){ return null; }
+}
+function playTone(freq, dur, type, vol, slideTo, delay){
+    const ctx = audio(); if(!ctx) return;
+    try {
+        const t = ctx.currentTime + (delay||0);
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = type || 'sine';
+        osc.frequency.setValueAtTime(freq, t);
+        if(slideTo) osc.frequency.exponentialRampToValueAtTime(slideTo, t+dur);
+        gain.gain.setValueAtTime(vol||0.08, t);
+        gain.gain.exponentialRampToValueAtTime(0.0001, t+dur);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(t);
+        osc.stop(t+dur+0.02);
+    } catch(e){}
+}
+function sfxAttack(){ playTone(220, 0.12, 'square', 0.09, 90); }
+function sfxSkill(){ playTone(520, 0.1, 'sawtooth', 0.08, 880); playTone(880, 0.14, 'triangle', 0.05, 1320, 0.06); }
+function sfxHeal(){ playTone(440, 0.12, 'sine', 0.09, 660); playTone(660, 0.18, 'sine', 0.07, 990, 0.1); }
+function sfxHurt(){ playTone(160, 0.16, 'square', 0.1, 70); }
+function sfxWin(){ [523,659,784,1047].forEach((f,i)=>playTone(f, 0.18, 'triangle', 0.09, 0, i*0.12)); }
+function sfxLose(){ [392,330,262,196].forEach((f,i)=>playTone(f, 0.2, 'sawtooth', 0.08, 0, i*0.14)); }
+function sfxLevelUp(){ [392,523,659,784].forEach((f,i)=>playTone(f, 0.14, 'square', 0.07, 0, i*0.09)); }
+function sfxPickup(){ playTone(880, 0.08, 'triangle', 0.08, 1320); }
+function toggleSound(){
+    G.soundOn = !G.soundOn;
+    try { localStorage.setItem('dragonSword_sound', G.soundOn?'1':'0'); } catch(e){}
+    if(G.soundOn) sfxPickup();
+    renderChar();
+}
+function loadSoundPref(){
+    try {
+        const v = localStorage.getItem('dragonSword_sound');
+        if(v==='0') G.soundOn = false;
+    } catch(e){}
+}
+
+// 存檔系統
+const SAVE_SLOTS = 5;
+function getSaves(){
+    let saves = [];
+    for(let i=0; i<=SAVE_SLOTS; i++){
+        const key = `dragonSword_save_${i}`;
+        const raw = localStorage.getItem(key);
+        if(raw){
+            try { const data = JSON.parse(raw); data.slot = i; saves.push(data); } catch(e){}
+        }
+    }
+    const oldAutoKey = 'dragonSword_save_auto';
+    const oldAutoRaw = localStorage.getItem(oldAutoKey);
+    if(oldAutoRaw){
+        try { const data = JSON.parse(oldAutoRaw); data.slot = SAVE_SLOTS; if(!saves.some(s=>s.timestamp===data.timestamp)) saves.push(data); } catch(e){}
+    }
+    const oldKeys = ['dragonSword_v15','dragonSword_v11','dragonSword_v8'];
+    for(const old of oldKeys){
+        const raw = localStorage.getItem(old);
+        if(raw){
+            try { const data = JSON.parse(raw); if(!saves.some(s=>s.timestamp===data.timestamp)) { data.slot = SAVE_SLOTS+1; saves.push(data); } } catch(e){}
+        }
+    }
+    saves.sort((a,b)=> (b.timestamp||0) - (a.timestamp||0));
+    return saves;
+}
+function buildSaveData(){
+    return {
+        player:G.player, quests:G.quests, completedQuests:G.completedQuests,
+        gameCompleted:G.gameCompleted, godDragonKills:G.godDragonKills,
+        unlockedBlackDragon:G.unlockedBlackDragon, itemIdCounter:G.itemIdCounter,
+        timestamp: Date.now()
+    };
+}
+function saveGameManual(slot){
+    const data = buildSaveData();
+    localStorage.setItem(`dragonSword_save_${slot}`, JSON.stringify(data));
+    G.lastSaveAt = data.timestamp;
+    showToast(`💾 手動存檔 ${slot+1} 已儲存`);
+}
+function saveGameAuto(){
+    if(G.inBattle) return;
+    const data = buildSaveData();
+    localStorage.setItem(`dragonSword_save_${SAVE_SLOTS}`, JSON.stringify(data));
+    G.lastSaveAt = data.timestamp;
+}
+function backToMenu(){
+    if(G.inBattle){
+        modal('🏠 返回主選單','戰鬥尚未結束，本場戰鬥的進度不會保留（已完成的擊殺、經驗與拾取都會保留）。',[
+            {text:'仍然返回',cb:()=>{ stopAutoBattle(); G.inBattle=false; G.battleEnemies=[]; clearBattleStatus(); mainMenu(); }},
+            {text:'取消',cb:()=>renderChar()}
+        ]);
+        return;
+    }
+    if(G.inGame) saveGameAuto();
+    mainMenu();
+    showToast('💾 已自動存檔，返回主選單');
+}
+function loadGameFromSlot(slot){
+    let raw = localStorage.getItem(`dragonSword_save_${slot}`);
+    if(!raw && slot===SAVE_SLOTS) raw = localStorage.getItem('dragonSword_save_auto');
+    if(!raw && slot===0) raw = localStorage.getItem('dragonSword_v15') || localStorage.getItem('dragonSword_v11');
+    if(!raw && slot>SAVE_SLOTS){
+        const oldKeys = ['dragonSword_v15','dragonSword_v11','dragonSword_v8'];
+        for(const old of oldKeys){ raw = localStorage.getItem(old); if(raw) break; }
+    }
+    if(!raw) return false;
+    try {
+        const d = JSON.parse(raw);
+        G.player = d.player || { name:'勇者', hp:100, maxHp:100, atk:10, def:5, agi:10, end:50, maxEnd:50, mp:50, maxMp:50, lv:1, exp:0, gold:200, attrPoints:0, equipment:{head:null,chest:null,legs:null,hands:null,feet:null,neck:null,cloak:null}, inventory:[], skills_combat:[], skills_magic:[], buffs:[], soulSwordLv:0, soulSwordAtkBonus:0, hasSoulSword:false, hasDragonSword:false, soulSwordSkills:[], 功法Lv:1, 功法Exp:0, 功法Name:'基礎心法', pets:[], activePetIndex:-1, shield:0, visitedZones:{} };
+        if(!G.player.codex) G.player.codex = {};
+        if(!G.player.stats) G.player.stats = {kills:0,elites:0,tamed:0,wins:0,itemTypes:{}};
+        if(!G.player.stats.itemTypes) G.player.stats.itemTypes = {};
+        if(!G.player.achieved) G.player.achieved = {};
+        // 舊存檔補齊缺漏欄位，避免讀檔後畫面出錯
+        G.player.buffs = G.player.buffs || [];
+        G.player.shield = G.player.shield || 0;
+        G.player.skills_combat = G.player.skills_combat || ['基礎斬擊'];
+        G.player.skills_magic = G.player.skills_magic || ['冥想'];
+        G.player.soulSwordSkills = G.player.soulSwordSkills || [];
+        G.player.pets = G.player.pets || [];
+        G.player.pets.forEach(pe=>{ pe.buffs = pe.buffs || []; pe.skills = pe.skills || []; pe.shield = pe.shield || 0; });
+        if(typeof G.player.activePetIndex !== 'number') G.player.activePetIndex = -1;
+        if(typeof G.player.功法Lv !== 'number') G.player.功法Lv = 1;
+        if(typeof G.player.功法Exp !== 'number') G.player.功法Exp = 0;
+        G.player.visitedZones = G.player.visitedZones || {};
+        stopAutoBattle();
+        G.quests = d.quests || []; G.completedQuests = d.completedQuests || [];
+        G.gameCompleted = d.gameCompleted || false; G.godDragonKills = d.godDragonKills || 0;
+        G.unlockedBlackDragon = d.unlockedBlackDragon || false;
+        initAllItems();
+        G.inBattle=false; G.battleEnemies=[]; G.selectedEnemyIndex=0;
+        G.player.inventory = G.player.inventory || [];
+        G.player.equipment = G.player.equipment || {head:null,chest:null,legs:null,hands:null,feet:null,neck:null,cloak:null};
+        let maxUid = 0;
+        G.player.inventory.forEach(i=>{ if(typeof i.uid==='number' && i.uid>maxUid) maxUid=i.uid; });
+        Object.values(G.player.equipment).forEach(it=>{ if(it && typeof it.uid==='number' && it.uid>maxUid) maxUid=it.uid; });
+        let nextUid = maxUid+1;
+        G.player.inventory.forEach(i=>{ if(typeof i.uid!=='number') i.uid=nextUid++; });
+        Object.values(G.player.equipment).forEach(it=>{ if(it && typeof it.uid!=='number') it.uid=nextUid++; });
+        G.itemIdCounter = nextUid;
+        G.inGame = true;
+        G.hasProgress = true;
+        G.lastSaveAt = d.timestamp || Date.now();
+        checkAndGiveSummonToken();
+        checkAchievements(true);
+        return true;
+    } catch(e){ return false; }
+}
+function showLoadMenu(from){
+    G.view='load';
+    const saves = getSaves();
+    let html = '<h3>📂 讀取存檔</h3>';
+    if(saves.length===0){ html+='<p>沒有存檔記錄</p>'; }
+    else {
+        saves.forEach(s=>{
+            const dt = s.timestamp ? new Date(s.timestamp).toLocaleString() : '未知時間';
+            let label = s.slot===SAVE_SLOTS ? '自動存檔' : (s.slot>SAVE_SLOTS?'舊版存檔':`手動存檔 ${s.slot+1}`);
+            html+=`<div class="panel" style="cursor:pointer" onclick="loadSlot(${s.slot})">
+                <b>${label}</b><br>
+                <small>${s.player?.name||'未知'} Lv.${s.player?.lv||1} - ${dt}</small>
+            </div>`;
+        });
+    }
+    html+=`<button class="btn small" onclick="${from==='char'?'renderChar()':'mainMenu()'}">返回</button>`;
+    render(html);
+}
+function loadSlot(slot){
+    if(loadGameFromSlot(slot)){
+        showBottom(true); switchTab('map'); closeModal(); showToast('✅ 存檔已載入');
+    } else { showToast('❌ 讀取失敗'); }
+}
+
+// 主畫面
+function mainMenu(){
+    G.view='menu';
+    showBottom(false); G.inBattle=false; G.inGame=false;
+    render(`<div style="text-align:center;padding:8px 4px 18px;">
+        <div class="crest-big">${CREST_BIG}</div>
+        <div class="game-title">龍劍傳奇</div>
+        <div style="letter-spacing:4px;font-size:.6rem;color:#bda276;margin:6px 0 14px;">時 代 的 眼 淚 · 電 子 版</div>
+        <div class="scene-banner" style="height:96px;background-image:${zoneArtURL('中央大高原')}">
+            <div class="sb-scrim"></div>
+            <div class="sb-text"><b>五大神龍逃脫之日</b><small>神龍王國・只剩首都苦苦支撐</small></div>
+        </div>
+        <div class="panel" style="text-align:left;">
+            <h3>故事背景</h3>
+            <p style="font-size:.75rem;line-height:1.8;color:#ddd0b8;">多年前神州大陸封印的五大神龍逃脫，神龍王國被魔物入侵，多名勇者討伐失敗，王國只剩首都仍苦苦支撐。你將扮演一位年輕的勇者，踏上討伐神龍、拯救世界的冒險旅程。</p>
+        </div>
+        <button class="btn gold" onclick="startNew()">⚔️ 開始新遊戲</button>
+        ${(G.hasProgress||getSaves().length>0)?'<button class="btn green" onclick="resumeGame()">▶️ 繼續遊戲</button>':''}
+        <button class="btn blue" onclick="showLoadMenu()">📂 讀取存檔</button>
+        <button class="btn" onclick="showGuide()">📖 遊戲玩法</button>
+        <button class="btn" onclick="openCodex('menu')">📖 怪物圖鑑</button>
+        <button class="btn" onclick="showTutorial(0)">🧭 新手指引</button>
+    </div>`);
+}
+function showGuide(from){
+    G.view='guide';
+    const back = (from==='city'&&G.currentSubZone)
+        ? `<button class="btn small" onclick="renderCity('${G.currentSubZone}')">⬅返回城鎮</button>`
+        : `<button class="btn small" onclick="mainMenu()">⬅返回主選單</button>`;
+    let html='<div style="display:flex;justify-content:space-between;align-items:center;"><h3>📖 遊戲玩法</h3>'+back+'</div>';
+    html+='<div class="panel"><h3>核心流程</h3><p style="font-size:0.75rem;line-height:1.6;">探索地圖 → 戰鬥 → 經驗／金幣／素材 → 交任務 → 商店、鐵匠鋪、功法、靈魂劍 → 變強 → 南方大裂谷・神龍大火山 → 五神龍 → 世界恢復和平。</p></div>';
+    html+='<div class="panel"><h3>🐉 馴龍</h3><p style="font-size:0.75rem;line-height:1.6;">· 可馴服的龍：元素飛龍（南方大裂谷）、羽龍（全地圖隨機）。<br>· 條件：把目標龍打到 HP ≤ 20% 最大值，並持有對應道具——元素飛龍要【飛龍鱗片】、羽龍要【羽龍羽毛】——然後按「🐉馴服」消耗 1 個。<br>· 馴服後：寵物 Lv1、同時只可出戰 1 隻；敵人 30% 機率會打寵物；寵物倒下要用同一種道具復活到半血。</p></div>';
+    html+='<div class="panel"><h3>👑 精英與魔師首領</h3><p style="font-size:0.75rem;line-height:1.6;">· 精英（·菁英）：級 ≥ 2 的怪物有 30% 機會變成菁英，能力更強，會掉技能書或禁術書。<br>· 魔師首領：地區難度 ≥ 3 的探索戰鬥有 30% 機會出首領，並帶 2 隻小怪。</p></div>';
+    html+='<div class="panel"><h3>✨ 特殊怪物</h3><p style="font-size:0.75rem;line-height:1.6;">· 難度 ≥ 3 的地區探索有 10% 機會遇到特殊怪物（一次一隻），能力更強，亦會掉素材。<br>· 千年樹精：倒下後會再生一次（回半血）。<br>· 鏡影妖：會被反傷（攻擊牠會扣你 20% 傷害）。<br>· 幽冥鬼火：開場自帶護盾 25。<br>· 雷紋石像：HP 掉到一半以下會狂化（攻擊 +30%）。</p></div>';
+    html+='<div class="panel"><h3>🐉 神龍召喚符與神龍大火山</h3><p style="font-size:0.75rem;line-height:1.6;">· 神龍召喚符：完成任務 1–8（或完成「神龍召喚準備」）可獲得；未持有時系統會自動補發。<br>· 神龍大火山：南方大裂谷的最後地區；帶著神龍召喚符進入會觸發五神龍最終決戰。<br>· 打敗五神龍得【神龍戰利品】；通關後再進入可以再挑戰或離開。</p></div>';
+    html+='<div class="panel"><h3>🗡️ 靈魂劍與神龍劍</h3><p style="font-size:0.75rem;line-height:1.6;">· Lv10 自動覺醒靈魂劍；在城鎮「🗡️靈魂劍」可吞噬打造武器：只限鐵匠鋪那七把；需求 Tier = floor(靈魂劍Lv ÷ 3) + 1；上限 靈魂劍 Lv ≤ 角色 Lv + 3。<br>· 每吞一把：攻擊加成 + floor(武器攻 ÷ 2)，並繼承武器自帶的技能（同一技能只學一次）。<br>· 神龍劍：用【神龍戰利品】在靈魂劍頁面合成，攻擊 +30。</p></div>';
+    html+='<div class="panel"><h3>⚡ 功法</h3><p style="font-size:0.75rem;line-height:1.6;">· 在城鎮「⚡功法」按「⚡點擊」：每次得（3 + 功法Lv）點功法經驗，並得一半數量的角色經驗。<br>· 每 20 × 功法Lv 功法經驗，功法 Lv +1：maxHP +3、攻 +1。<br>· 瓶頸 Lv5／10／15／19：經驗夠都不會自動升級，要按「破境」消耗材料（並需經驗足夠）才升到下一級：毒囊×3／魔核碎片×5／龍鱗碎片×5／神龍戰利品×1。</p></div>';
+    html+='<div class="panel"><h3>🏃 逃跑公式</h3><p style="font-size:0.75rem;line-height:1.6;">· 敏捷差 = 你的敏捷（已計入裝備與狀態）− 敵人敏捷。<br>· 差 &gt; 0：每 1 點 +15%，最多 95%。<br>· 差 ≤ 0：50% + 10% × 差，最少 5%。</p></div>';
+    html+='<div class="panel"><h3>✨ 裝備特殊效果</h3><p style="font-size:0.75rem;line-height:1.6;">· 魔力之鍊：非戰鬥中每 5 秒 MP 額外 +1。<br>· 耐力腰帶：非戰鬥中每 5 秒 耐力額外 +1。<br>· 風行者之靴：敏捷 +5，計入逃跑機率。</p></div>';
+    html+='<div class="panel"><h3>💾 自動存檔</h3><p style="font-size:0.75rem;line-height:1.6;">· 開局就生效：非戰鬥中每 30 秒自動存檔一次。<br>· 角色頁另有 3 個手動存檔。</p></div>';
+    html+='<div class="panel"><h3>⚡ 自動戰鬥與便利功能</h3><p style="font-size:0.75rem;line-height:1.6;">· 戰鬥中按「⚡自動」會不停替你普攻，直到戰鬥結束、你按「⏹停自動」，或 HP 掉到 20% 以下自動停手。自動戰鬥不會用藥、不會放技能。<br>· 每場戰鬥結束（勝利／逃跑／馴服／戰敗）都會清除中毒、降防、降敏等狀態，不會帶到下一場。<br>· 商店可以一次買 5 個消耗品；賣出可以「賣1」或整疊賣。<br>· 地圖每個地區都標了建議等級，等級不夠先去青青草原。<br>· 任務分頁會列出可接任務（素材任務接了會即刻照背包點算）。<br>· 角色頁可以「🏠回主選單」（會先自動存檔）和「📂讀取存檔」；主選單有「▶️繼續遊戲」。</p></div>';
+    html+=back;
+    render(html);
+}
+
+// ==================== 怪物圖鑑 ====================
+const CODEX_FAMILIES = [
+    {key:'all', name:'全部'},
+    {key:'鐵', name:'鐵'},
+    {key:'火', name:'火'},
+    {key:'毒', name:'毒'},
+    {key:'冰', name:'冰'},
+    {key:'魔', name:'魔'},
+    {key:'元素', name:'元素'},
+    {key:'雜交', name:'雜交'},
+    {key:'特殊', name:'特殊'},
+    {key:'boss', name:'首領'},
+    {key:'神龍', name:'神龍'},
+];
+function openCodex(from){
+    G.codexFrom = (from==='char') ? 'char' : 'menu';
+    if(!G.codexFilter) G.codexFilter = 'all';
+    renderCodex();
+}
+function showCodexTab(fam){ G.codexFilter = fam; renderCodex(); }
+function renderCodex(){
+    G.view='codex';
+    const seen = G.player.codex || {};
+    const names = Object.keys(MONSTERS);
+    const seenCount = names.filter(n=>seen[n]).length;
+    const codexBack = (G.codexFrom==='char')
+        ? '<button class="btn small" onclick="renderChar()">⬅ 返回角色</button>'
+        : '<button class="btn small" onclick="mainMenu()">⬅ 返回主選單</button>';
+    let html = '<div style="display:flex;justify-content:space-between;align-items:center;"><h3>怪物圖鑑</h3>'+codexBack+'</div>';
+    html += '<div class="panel" style="padding:9px 12px;">';
+    html += `<div style="display:flex;justify-content:space-between;font-size:.66rem;color:#c9b491;margin-bottom:2px;"><span>已見 ${seenCount}／${names.length}</span><span>${Math.round(seenCount/names.length*100)}%</span></div>`;
+    html += barRow('圖鑑', seenCount, names.length, 'player');
+    html += '</div>';
+    html += '<div style="display:flex;flex-wrap:wrap;gap:4px;justify-content:center;margin-bottom:8px;">';
+    for(const f of CODEX_FAMILIES){
+        const active = G.codexFilter===f.key;
+        html += `<button class="btn small ${active?'gold':''}" onclick="showCodexTab('${f.key}')">${f.name}</button>`;
+    }
+    html += '</div>';
+    const list = names.filter(n=>G.codexFilter==='all'||MONSTERS[n].系===G.codexFilter);
+    for(const n of list){
+        const m = MONSTERS[n];
+        const seenIt = !!seen[n];
+        const famName = m.系==='boss' ? '首領' : m.系;
+        let zoneName = m.zone;
+        if(!zoneName && n.includes('·菁英')) zoneName = MONSTERS[n.replace('·菁英','')]?.zone;
+        zoneName = zoneName==='any' ? '全地圖' : (zoneName||'—');
+        let drop = '—';
+        if(m.drops) drop = m.drops;
+        else if(m.eliteDrop) drop = m.eliteDrop.join('、');
+        else if(m.type==='god') drop = '神龍戰利品';
+        html += '<div class="panel" style="display:flex;gap:10px;text-align:left;align-items:flex-start;padding:10px 11px;">';
+        html += `<div style="flex:0 0 32px;">${seenIt?monsterArt(n,32):'<span class="mi-unknown">?</span>'}</div>`;
+        html += '<div style="font-size:.7rem;line-height:1.6;flex:1;min-width:0;">';
+        if(!seenIt){
+            html += '<b style="color:#8f8270;">???</b>　<span class="chip">未遇見</span>';
+            html += '<br>系：???　級：???';
+            html += '<br>HP：???　攻：???　防：???　敏：???';
+            html += '<br>經驗：???　金：???';
+            html += '<br>技能：???';
+            html += '<br>掉落：???';
+            html += '<br>出沒地區：???';
+        } else {
+            html += `<b style="color:#ffe6b4;">${n}</b>　<span class="chip">${famName}</span>　<span class="chip">級 ${m.級}</span>`;
+            html += `<br>HP：${m.hp}　攻：${m.atk}　防：${m.def}　敏：${m.agi}`;
+            html += `<br>經驗：${m.exp}　金：${m.gold}`;
+            html += `<br>技能：${(m.skills||[]).join('、')||'—'}`;
+            html += `<br>掉落：${drop}`;
+            html += `<br>出沒地區：${zoneName}`;
+        }
+        html += '</div></div>';
+    }
+    if(list.length===0) html += '<p style="text-align:center;color:#a89a80;font-size:.75rem;">沒有符合的怪物</p>';
+    html += codexBack;
+    render(html);
+}
+
+// ==================== 成就與統計 ====================
+const ACHIEVEMENTS = [
+    {id:'first_win', name:'初次勝利', check:()=>playerStats().wins>=1},
+    {id:'lv10', name:'Lv10', check:()=>G.player.lv>=10},
+    {id:'lv20', name:'Lv20', check:()=>G.player.lv>=20},
+    {id:'first_tame', name:'首次馴龍', check:()=>playerStats().tamed>=1},
+    {id:'dragon_sword', name:'合成神龍劍', check:()=>!!G.player.hasDragonSword},
+    {id:'all_quests', name:'完成全部任務', check:()=>G.quests.length>0&&G.quests.every(q=>q.completed)},
+    {id:'god_slayer', name:'擊敗五神龍', check:()=>G.godDragonKills>=5},
+];
+function playerStats(){
+    const p=G.player;
+    if(!p.stats) p.stats={kills:0,elites:0,tamed:0,wins:0,itemTypes:{}};
+    if(!p.stats.itemTypes) p.stats.itemTypes={};
+    return p.stats;
+}
+function checkAchievements(silent){
+    if(!G.player.achieved) G.player.achieved={};
+    for(const a of ACHIEVEMENTS){
+        if(!G.player.achieved[a.id] && a.check()){
+            G.player.achieved[a.id]=true;
+            if(!silent) showToast(`🏆 成就達成：${a.name}`);
+        }
+    }
+}
+
+// ==================== 提示 ====================
+function getHints(){
+    const hints=[];
+    const p=G.player;
+    const lv=p.lv;
+    if(atBottleneck(lv)){
+        const req=BREAK_REQS[lv];
+        const have=countMaterial(req.mat);
+        const expOk=p.exp>=expToNext();
+        if(have>=req.count&&expOk){
+            hints.push(`⚠️ 境界瓶頸（Lv${lv}）：可以去城鎮「⚡功法」→「破境」，消耗 ${req.mat}x${req.count} 升 Lv${lv+1}！`);
+        } else {
+            const need=[];
+            if(have<req.count) need.push(`${req.mat} ${have}/${req.count}`);
+            if(!expOk) need.push(`經驗 ${p.exp}/${expToNext()}`);
+            hints.push(`⚠️ 境界瓶頸（Lv${lv}）：要「破境」才可升 Lv${lv+1}（還差 ${need.join('、')}）`);
+        }
+    }
+    if(p.attrPoints>0) hints.push(`👤 有 ${p.attrPoints} 點屬性點未加（去「角色」分頁）`);
+    if(p.hasSoulSword){
+        if(!p.hasDragonSword&&p.inventory.some(i=>i.name==='神龍戰利品')) hints.push('🗡️ 有「神龍戰利品」：到城鎮「🗡️靈魂劍」可以合成「神龍劍」（攻擊 +30）');
+        if(p.soulSwordLv<lv+3){
+            const reqTier=Math.floor(p.soulSwordLv/3)+1;
+            const canDevour=p.inventory.some(i=>i.type==='weapon'&&G.WEAPON_TIERS[i.name]&&G.WEAPON_TIERS[i.name].tier>=reqTier);
+            if(canDevour) hints.push(`🗡️ 背包有可吞噬的打造武器：到城鎮「🗡️靈魂劍」可以升級（需要 Tier ${reqTier}+，上限 Lv${lv+3}）`);
+        }
+    }
+    if(!G.gameCompleted&&p.inventory.some(i=>i.name==='神龍召喚符')) hints.push('🐉 有「神龍召喚符」：去「南方大裂谷 → 神龍大火山」可以挑戰五神龍');
+    const avail=G.quests.filter(q=>!q.completed&&!q._accepted&&(!q.requireLv||lv>=q.requireLv));
+    if(avail.length>0) hints.push(`📋 有任務可接：${avail[0].name}${avail.length>1?` 等 ${avail.length} 個`:''}（去城鎮「📋任務」）`);
+    const craftable=[];
+    for(const [name,data] of Object.entries(G.WEAPON_TIERS)){
+        if(Object.entries(data.req).every(([m,c])=>countMaterial(m)>=c)) craftable.push(name);
+    }
+    if(craftable.length>0) hints.push(`🔨 材料夠打造：${craftable[0]}${craftable.length>1?` 等 ${craftable.length} 把`:''}（去城鎮「🔨鐵匠鋪」）`);
+    const deadPet=p.pets.find(pe=>pe.hp<=0);
+    if(deadPet) hints.push(`🐾 ${deadPet.name}倒下了：要 ${deadPet.reviveItem||(deadPet.name.includes('羽龍')?'羽龍羽毛':'飛龍鱗片')} 才可以復活（角色頁）`);
+    return hints;
+}
+function hintPanelHTML(){
+    const hints=getHints();
+    if(hints.length===0) return '';
+    let html='<div class="panel"><h3>💡 提示</h3>';
+    hints.forEach(h=>{ html+=`<div style="font-size:0.75rem;line-height:1.6;">${h}</div>`; });
+    html+='</div>';
+    return html;
+}
+
+// ==================== 新手指引 ====================
+const TUT_KEY = 'dragonSword_tutorialDone';
+const TUTORIAL_STEPS = [
+    '歡迎，年輕勇者！你的目標是討伐逃脫的五大神龍，令神龍王國恢復和平。<br>每一步都可以按「跳過指引」直接開始；之後想重看，可在主選單按「🧭 新手指引」；所有隱藏玩法就在「📖 遊戲玩法」。',
+    '🗺️ 探索：在地圖點一個地區 → 再點一個子地區。每次探索有 40% 機會遇到怪物、30% 機會拿到該區特產。<br>城鎮（例如清屋村）是安全的：可以購物、接任務、用功法。',
+    '⚔️ 戰鬥：按「⚔️普攻」或用技能（消耗耐力或 MP）；有出戰寵物時可以按「🐾寵物攻擊」或點寵物技能叫牠出招。<br>敵人清光就勝利，有經驗、金幣同素材；戰敗會扣 50 金，在「王國首都」以半血重生。',
+    '📋 任務：在城鎮按「📋任務」接受任務（例如「初出茅廬」要打 5 隻鐵爪鼠）；完成有金幣同道具。<br>底部「📜任務」分頁可以查看進度。',
+    '🏘️ 城鎮：清屋村、中央堡壘、王國首都、黑龍城邑（Lv15）都有：<br>🛒商店 買裝備、藥水同技能書；<br>🔨鐵匠鋪 用素材打造武器；<br>⚡功法 點擊累積功法經驗（Lv5／10／15／19 要「破境」）。',
+    '👤 角色：升級會得到屬性點（HP／MP／耐力／攻／防／敏），在「角色」分頁加點；也可以在這裡裝備道具、手動存檔（3 格），同查看「🏆 成就／統計」。',
+    '🗡️ 靈魂劍：Lv10 自動覺醒。在城鎮「🗡️靈魂劍」吞噬打造武器（只限鐵匠鋪那七把）可以升 Lv 同繼承技能；上限是角色 Lv+3。<br>打倒五神龍會得到「神龍戰利品」，可以用來合成「神龍劍」（攻擊 +30）。',
+    '🐉 神龍大火山：完成任務 1–8 會拿到「神龍召喚符」；在「南方大裂谷 → 神龍大火山」就可以挑戰五神龍，之後世界恢復和平！<br>怪物資料在「📖 怪物圖鑑」，有問題可以再看「📖 遊戲玩法」。',
+];
+function finishTutorial(){
+    try { localStorage.setItem(TUT_KEY, '1'); } catch(e){}
+}
+function showTutorial(step){
+    const i = step || 0;
+    const total = TUTORIAL_STEPS.length;
+    if(i >= total){ finishTutorial(); closeModal(); return; }
+    const btns = [];
+    if(i < total-1) btns.push({text:'下一步 ▶', cb:()=>{ showTutorial(i+1); }});
+    else btns.push({text:'⚔️ 開始冒險', cb:()=>{ finishTutorial(); showToast('⚔️ 踏上冒險旅程！'); }});
+    btns.push({text:'跳過指引', cb:()=>{ finishTutorial(); showToast('已跳過新手指引'); }});
+    modal(`🧭 新手引導 ${i+1}／${total}`, `<div style="font-size:0.8rem;text-align:left;line-height:1.7;">${TUTORIAL_STEPS[i]}</div>`, btns);
+}
+function startNew(){
+    if(G.hasProgress){
+        modal('⚔️ 開始新遊戲','目前已有一個進度，開始新遊戲會覆蓋它（自動存檔也會被覆寫）。',[
+            {text:'確定重來',cb:()=>newGameNow()},
+            {text:'取消',cb:()=>{}}
+        ]);
+        return;
+    }
+    newGameNow();
+}
+function newGameNow(){
+    initGame(); showBottom(true); switchTab('map'); showToast('⚔️ 踏上冒險旅程！');
+    let tutDone=false;
+    try { tutDone = localStorage.getItem(TUT_KEY)==='1'; } catch(e){}
+    if(!tutDone) showTutorial(0);
+}
+function resumeGame(){
+    if(G.inGame && G.hasProgress){
+        showBottom(true);
+        if(G.inBattle&&G.battleEnemies.length){ renderBattle(); return; }
+        switchTab('map');
+        return;
+    }
+    const saves=getSaves();
+    if(saves.length>0){ loadSlot(saves[0].slot); return; }
+    showToast('還沒有進度，請先開始新遊戲');
+}
+function initGame(){
+    initAllItems();
+    const P = G.player;
+    P.name = '勇者';
+    P.lv = 1; P.exp = 0; P.gold = 200; P.attrPoints = 0;
+    P.maxHp = 100; P.hp = 100; P.maxMp = 50; P.mp = 50; P.maxEnd = 50; P.end = 50;
+    P.atk = 10; P.def = 5; P.agi = 10;
+    P.buffs = []; P.shield = 0;
+    P.equipment = {head:null,chest:null,legs:null,hands:null,feet:null,neck:null,cloak:null};
+    P.inventory = [];
+    P.skills_combat = ['基礎斬擊']; P.skills_magic = ['冥想'];
+    P.hasSoulSword = false; P.hasDragonSword = false; P.soulSwordLv = 0; P.soulSwordAtkBonus = 0;
+    P.soulSwordSkills = [];
+    P.功法Lv = 1; P.功法Exp = 0; P.功法Name = '基礎心法';
+    P.pets = []; P.activePetIndex = -1;
+    P.visitedZones = {};
+    P.codex = {};
+    P.stats = {kills:0,elites:0,tamed:0,wins:0,itemTypes:{}};
+    P.achieved = {};
+    G.quests = JSON.parse(JSON.stringify(QUESTS));
+    G.completedQuests = [];
+    G.gameCompleted = false; G.godDragonKills = 0; G.unlockedBlackDragon = false;
+    G.inBattle = false; G.battleEnemies = []; G.battleLog = []; G.selectedEnemyIndex = 0;
+    G.currentZone = null; G.currentSubZone = null;
+    G.inGame = true;
+    G.hasProgress = true;
+    G.bottleneckNotified = 0;
+    addToInv('恢復藥水'); addToInv('恢復藥水'); addToInv('蘋果');
+}
+
+function switchTab(tab){
+    G.currentTab=tab;
+    document.querySelectorAll('#bottom-nav button').forEach(b=>b.classList.remove('active'));
+    const btn=document.querySelector(`[data-tab="${tab}"]`); if(btn) btn.classList.add('active');
+    if(G.inBattle && tab!=='char'){ renderBattle(); return; }
+    if(tab==='map') renderMap();
+    else if(tab==='char') renderChar();
+    else if(tab==='skills') renderSkills();
+    else if(tab==='quests') renderQuests();
+}
+
+
+// 地圖相關
+function zoneRecLv(diff){
+    if(diff<=1) return '1–4';
+    if(diff<=3) return '5–9';
+    if(diff<=4) return '10–14';
+    return '15+';
+}
+function renderMap(){
+    G.view='map';
+    if(G.inBattle) return renderBattle();
+    if(G.currentZone) return renderSub();
+    let html='<h3>神州大陸</h3><div class="map-grid">';
+    for(const [n,d] of Object.entries(G.mapZones))
+        html+=`<div class="map-zone" style="background-image:${zoneArtURL(n)}" onclick="enterZone('${n}')"><div class="plate"><b>${n}</b><small>難度${'⭐'.repeat(d.difficulty)} · 建議 Lv${zoneRecLv(d.difficulty)}</small></div></div>`;
+    html+='</div>';
+    if(G.gameCompleted) html+='<p style="text-align:center;color:#f3d089;font-size:.76rem;letter-spacing:1px;margin-top:10px;">🏆 已擊敗神龍！世界恢復和平。</p>';
+    html+=hintPanelHTML();
+    render(html);
+}
+function enterZone(z){
+    G.currentZone=z;
+    if(!G.player.visitedZones[z]){
+        G.player.visitedZones[z]=true;
+        const banner=`<div class="scene-banner" style="background-image:${zoneArtURL(z)}"><div class="sb-scrim"></div><div class="sb-text"><b>${z}</b><small>難度 ${'⭐'.repeat(G.mapZones[z].difficulty)} · 建議 Lv${zoneRecLv(G.mapZones[z].difficulty)}</small></div></div>`;
+        modal('🗺️ 地區引導', banner+`<p style="font-size:.78rem;line-height:1.7;color:#ddd0b8;">${G.mapZones[z].guide||'這裡充滿了未知的挑戰。'}</p>`,[{text:'明白了',cb:()=>renderSub()}]);
+    } else renderSub();
+}
+function renderSub(){
+    G.view='sub';
+    const zone=G.mapZones[G.currentZone]; if(!zone){ G.currentZone=null; renderMap(); return; }
+    let html=`<div class="scene-banner" style="background-image:${zoneArtURL(G.currentZone)}"><div class="sb-scrim"></div><div class="sb-text"><b>${G.currentZone}</b><small>難度 ${'⭐'.repeat(zone.difficulty)} · 建議 Lv${zoneRecLv(zone.difficulty)}（你 Lv${G.player.lv}）</small></div></div>`;
+    html+='<div class="map-grid">';
+    zone.subs.forEach(s=>{
+        const city=isCityName(s);
+        const art=city?cityArtURL(s):zoneArtURL(G.currentZone);
+        html+=`<div class="map-zone" style="background-image:${art}" onclick="explore('${G.currentZone}','${s}')"><div class="plate"><b>${city?'🏘️ ':'🌲 '}${s}</b><small>${city?'城鎮':'探索'}</small></div></div>`;
+    });
+    html+='</div>';
+    html+=hintPanelHTML();
+    html+='<button class="btn small" onclick="G.currentZone=null;renderMap()">⬅ 返回大陸</button>';
+    render(html);
+}
+function explore(zone,sub){
+    G.currentSubZone=sub;
+    if(['王國首都','黑龍城邑','中央堡壘','清屋村'].includes(sub)){ renderCity(sub); return; }
+    if(zone==='南方大裂谷'&&sub==='神龍大火山'){
+        checkAndGiveSummonToken();
+        if(G.gameCompleted){
+            modal('🐉 神龍大火山','五神龍已被討伐，世界恢復和平。',[{text:'再挑戰',cb:()=>spawnGodDragons()},{text:'離開',cb:()=>renderSub()}]);
+        } else if(G.player.inventory.some(i=>i.name==='神龍召喚符')){
+            spawnGodDragons();
+        } else {
+            modal('🐉 神龍大火山','需要【神龍召喚符】才能召喚神龍。',[{text:'離開',cb:()=>renderSub()}]);
+        }
+        return;
+    }
+    const roll=Math.random();
+    if(roll<0.4) spawnMonsters(zone,sub);
+    else if(roll<0.7){ const items=G.mapZones[zone].特产; if(items.length>0){ const item=items[Math.floor(Math.random()*items.length)]; addToInv(item); showToast(`🎁 獲得 ${item}`); } else showToast('🔍 沒有特別發現'); renderSub(); }
+    else { showToast('🔍 沒有特別發現'); renderSub(); }
+}
+function spawnGodDragons(){ const gods=['神龍·雷','神龍·火','神龍·毒','神龍·魔','神龍·冰']; G.battleEnemies=gods.map(n=>{ const d=MONSTERS[n]; return {...d,hp:d.hp,maxHp:d.hp,mp:50,maxMp:50,buffs:[],shield:0,name:n}; }); G.battleLog=[]; G.selectedEnemyIndex=0; G.inBattle=true; G.battleLog.push({text:'🐉 五大神龍降臨！最終決戰！',cls:'danger'}); renderBattle(); }
+function spawnMonsters(zone,sub){
+    const diff=G.mapZones[zone].difficulty;
+    const maxGrade=Math.min(4,Math.max(2,diff));
+    if(diff>=3&&Math.random()<0.1){
+        const spNames=Object.keys(MONSTERS).filter(n=>MONSTERS[n].系==='特殊'&&(MONSTERS[n].級||1)<=maxGrade);
+        if(spNames.length>0){
+            const sn=spNames[Math.floor(Math.random()*spNames.length)];
+            const sm=MONSTERS[sn];
+            G.battleEnemies=[{...sm,hp:sm.hp,maxHp:sm.hp,mp:30,maxMp:30,buffs:[],shield:sm.shield||0,name:sn}];
+            G.battleLog=[]; G.selectedEnemyIndex=0; G.inBattle=true;
+            G.battleLog.push({text:`✨ 遭遇特殊怪物 ${sn}！`,cls:'danger'});
+            renderBattle();
+            return;
+        }
+    }
+    let pool=[];
+    for(const [n,d] of Object.entries(MONSTERS)){
+        if(d.type==='god'||d.type==='boss'||d.type==='elite'||d.系==='特殊') continue;
+        if(d.zone==='any'){
+            if(d.type==='dragon'){ if(diff>=2) pool.push(n); }
+            else if((d.級||1)<=maxGrade) pool.push(n);
+        } else if(d.zone===zone){
+            pool.push(n);
+        }
+    }
+    if(zone==='南方大裂谷'&&sub==='飛龍谷'){
+        for(const [n,d] of Object.entries(MONSTERS)){ if(d.type==='dragon'&&d.zone===zone) pool.push(n); }
+    }
+    if(pool.length===0) pool=['鐵爪鼠'];
+    const enemies=[];
+    if(Math.random()<0.3&&G.mapZones[zone].difficulty>=3){ const boss=MONSTERS['魔師首領']; enemies.push({...boss,hp:boss.hp,maxHp:boss.hp,mp:30,maxMp:30,buffs:[],shield:0,name:'魔師首領'}); for(let i=0;i<2;i++){ const n=pool[Math.floor(Math.random()*pool.length)]; const m=MONSTERS[n]; enemies.push({...m,hp:m.hp,maxHp:m.hp,mp:20,maxMp:20,buffs:[],shield:0,name:n}); } }
+    else { const n=pool[Math.floor(Math.random()*pool.length)]; const m=MONSTERS[n]; const eliteName=(m.級>=2&&Math.random()<0.3)?n+'·菁英':null; if(eliteName&&MONSTERS[eliteName]){ const e=MONSTERS[eliteName]; enemies.push({...e,hp:e.hp,maxHp:e.hp,mp:30,maxMp:30,buffs:[],shield:0,name:eliteName}); } else enemies.push({...m,hp:m.hp,maxHp:m.hp,mp:20,maxMp:20,buffs:[],shield:0,name:n}); }
+    G.battleEnemies=enemies; G.battleLog=[]; G.selectedEnemyIndex=0; G.inBattle=true; G.battleLog.push({text:`⚔️ 遭遇 ${enemies.map(e=>e.name).join('、')}！`,cls:'danger'}); renderBattle();
+}
+
+// ==================== 戰鬥函數 ====================
+function addLog(text, cls){ G.battleLog.push({text:text, cls:cls||''}); if(G.battleLog.length>80) G.battleLog.shift(); }
+function barRow(label, cur, max, cls){
+    const pct = max>0 ? Math.max(0, Math.min(100, cur/max*100)) : 0;
+    return `<div class="bar-row"><span class="bar-label">${label}</span><div class="hp-bar"><div class="hp-bar-fill ${cls}" style="width:${pct}%"></div></div><span class="bar-num">${Math.max(0,cur)}/${max}</span></div>`;
+}
+function buffTag(b){
+    if(b.type==='dot') return `🩸毒${b.value||0}`;
+    if(b.type==='def_down') return `🔻防${b.value||0}`;
+    if(b.type==='agi_down') return `🔻敏${b.value||0}`;
+    if(b.type==='def_up') return `🛡️防+${b.value||0}`;
+    if(b.type==='agi_up') return `💨敏+${b.value||0}`;
+    if(b.type==='stun') return '💫暈';
+    return '';
+}
+function buffTagsHTML(unit){
+    const list=(unit.buffs||[]).filter(b=>b.turns>0).map(buffTag).filter(t=>t);
+    if(!list.length) return '';
+    return ` <span style="font-size:0.6rem;color:#f3d089;">${list.join(' ')}</span>`;
+}
+// 戰鬥結束時清走所有戰鬥狀態，避免中毒／降防帶到下一場
+function clearBattleStatus(){
+    const p=G.player;
+    p.buffs=[];
+    p.shield=0;
+    (p.pets||[]).forEach(pet=>{ pet.buffs=[]; pet.shield=0; });
+}
+let autoBattleTimer=null;
+function stopAutoBattle(){
+    if(autoBattleTimer){ clearInterval(autoBattleTimer); autoBattleTimer=null; }
+    G.autoBattle=false;
+}
+function toggleAutoBattle(){
+    if(autoBattleTimer){ stopAutoBattle(); showToast('⏹ 已停止自動戰鬥'); renderBattle(); return; }
+    if(!G.inBattle) return;
+    G.autoBattle=true;
+    showToast('⚡ 自動戰鬥：開（再按一次可停）');
+    autoBattleTimer=setInterval(()=>{
+        if(!G.inBattle||!G.battleEnemies.length||G.player.hp<=0){ stopAutoBattle(); return; }
+        if(G.currentTab!=='map'&&G.currentTab!=='char'){ stopAutoBattle(); return; }
+        // 有對話框開著（例如劇情、勝利）就先等玩家處理
+        if(document.getElementById('modal-container').innerHTML!=='') return;
+        // 血量太低自動停手，避免自動戰鬥把人打光
+        if(G.player.hp<=G.player.maxHp*0.2){
+            stopAutoBattle();
+            showToast('⚠️ HP 過低，已停止自動戰鬥');
+            renderBattle();
+            return;
+        }
+        playerAttack();
+    }, 600);
+    renderBattle();
+}
+function getActivePet(){
+    if(G.player.activePetIndex<0) return null;
+    const pet=G.player.pets[G.player.activePetIndex];
+    if(!pet||pet.hp<=0) return null;
+    return pet;
+}
+function addBuff(unit, type, value, turns){
+    if(!unit.buffs) unit.buffs=[];
+    let b=unit.buffs.find(x=>x.type===type);
+    if(!b){ b={type:type}; unit.buffs.push(b); }
+    b.turns=turns; b.value=value||0;
+    return b;
+}
+function decayBuffs(unit){
+    if(!unit.buffs) return;
+    for(let i=unit.buffs.length-1;i>=0;i--){
+        const b=unit.buffs[i];
+        b.turns=(b.turns||0)-1;
+        if(b.turns<=0) unit.buffs.splice(i,1);
+    }
+}
+function buffMod(unit, stat){
+    if(!unit.buffs) return 0;
+    let m=0;
+    for(const b of unit.buffs){
+        if(b.type===stat+'_up') m+=b.value||0;
+        else if(b.type===stat+'_down') m-=b.value||0;
+    }
+    return m;
+}
+function getAtk(){ let a=G.player.atk+G.player.soulSwordAtkBonus; for(let s of Object.values(G.player.equipment)) if(s&&s.atkBonus) a+=s.atkBonus; return a; }
+function getDef(){ let d=G.player.def+buffMod(G.player,'def'); for(let s of Object.values(G.player.equipment)) if(s&&s.defBonus) d+=s.defBonus; return Math.max(0,d); }
+function getAgi(){ let a=G.player.agi+buffMod(G.player,'agi'); for(let s of Object.values(G.player.equipment)) if(s&&s.special==='agi_up') a+=5; return Math.max(0,a); }
+function enemyDef(en){ return Math.max(0,(en.def||0)+buffMod(en,'def')); }
+function calcDamage(attackerAtk, defenderDef, skillMult=1.0, ignoreDef=false){
+    let base=attackerAtk*skillMult;
+    if(ignoreDef) return Math.max(1,Math.floor(base));
+    let defMult=100/(100+Math.max(0,defenderDef));
+    let final=base*defMult;
+    let bound=Math.max(1,Math.floor(final*0.1));
+    let swing=Math.floor(Math.random()*(bound*2+1))-bound;
+    return Math.max(1,Math.floor(final+swing));
+}
+function damageEnemy(en,dmg){
+    let absorbed=0;
+    if(en.shield>0){
+        absorbed=Math.min(en.shield,dmg);
+        en.shield-=absorbed;
+        dmg-=absorbed;
+    }
+    en.hp-=dmg;
+    if(en.trait==='thorns'&&dmg>0){
+        const back=Math.max(1,Math.floor(dmg*0.2));
+        G.player.hp=Math.max(1,G.player.hp-back);
+        addLog(`🪞 ${en.name}反傷 ${back} 點`,'danger');
+    }
+    return {dmg:dmg, absorbed:absorbed};
+}
+function damagePlayer(dmg){
+    sfxHurt();
+    let absorbed=0;
+    if(G.player.shield>0){
+        absorbed=Math.min(G.player.shield,dmg);
+        G.player.shield-=absorbed;
+        dmg-=absorbed;
+    }
+    G.player.hp-=dmg;
+    return {dmg:dmg, absorbed:absorbed};
+}
+function renderBattle(){
+    G.view='battle';
+    if(!G.inBattle||G.battleEnemies.length===0){ G.inBattle=false; renderMap(); return; }
+    const p=G.player;
+    const pet=getActivePet();
+    const where=G.currentZone||'神州大陸';
+    let html=`<div class="scene-banner" style="background-image:${zoneArtURL(where)}"><div class="sb-scrim"></div><div class="sb-text"><b>⚔️ 戰鬥</b><small>${where}${G.currentSubZone?' · '+G.currentSubZone:''}</small></div></div>`;
+    html+=`<div class="battle-card"><div class="unit-head"><span style="display:flex;align-items:center;gap:7px;">${heroArt(26)}<b>${p.name}</b></span><span style="font-size:.62rem;color:#b7a184;">Lv${p.lv}${p.shield>0?` <span class="chip">🛡️${p.shield}</span>`:''}${buffTagsHTML(p)}</span></div>`;
+    html+=barRow('HP',p.hp,p.maxHp,'player');
+    html+=barRow('MP',p.mp,p.maxMp,'mp');
+    html+=barRow('耐力',p.end,p.maxEnd,'end');
+    html+=`</div>`;
+    if(pet){
+        html+=`<div class="battle-card"><div class="unit-head"><span style="display:flex;align-items:center;gap:7px;">${monsterArt(pet.name,26)}<b>${pet.name}</b></span><span style="font-size:.62rem;color:#b7a184;">Lv${pet.lv}${buffTagsHTML(pet)}</span></div>`;
+        html+=barRow('HP',pet.hp,pet.maxHp,'pet');
+        const psks=pet.skills||[];
+        if(psks.length>0){
+            html+='<div style="margin-top:5px;">';
+            psks.forEach(skn=>{ html+=`<button class="btn small" onclick="petSkillTurn('${skn}')">${skn}</button>`; });
+            html+='</div>';
+        }
+        html+=`</div>`;
+    }
+    html+=`<div style="margin:8px 0 2px;">`;
+    G.battleEnemies.forEach((en,i)=>{
+        const hpP=Math.max(0,en.hp/en.maxHp*100);
+        const stun=(en.buffs||[]).some(b=>b.type==='stun'&&b.turns>0);
+        html+=`<div class="enemy-select${i===G.selectedEnemyIndex?' selected':''}" onclick="selectEnemy(${i})">`;
+        html+=monsterArt(en.name,30);
+        html+=`<div class="enemy-info"><div class="enemy-name">${en.name}`;
+        if(en.shield>0) html+=` <span class="chip">🛡️${en.shield}</span>`;
+        if(stun) html+=` <span class="chip">💫暈</span>`;
+        if((en.buffs||[]).some(b=>b.type==='dot')) html+=` <span class="chip">🩸毒</span>`;
+        html+=`</div><div class="hp-bar"><div class="hp-bar-fill" style="width:${hpP}%"></div></div>`;
+        html+=`<small style="font-size:.58rem;color:#b7a184;letter-spacing:0;">HP ${Math.max(0,en.hp)} / ${en.maxHp}</small></div></div>`;
+    });
+    html+=`</div>`;
+    html+=`<div style="margin:8px 0 4px;">`;
+    [...p.skills_combat,...p.skills_magic].forEach(sk=>{
+        const s=SKILLS[sk]; if(!s) return;
+        const can=(s.costType==='mp'?p.mp:p.end)>=s.cost;
+        html+=`<button class="btn small ${can?'':'red'}" onclick="useSkill('${sk}')" ${can?'':'disabled'}>${sk}(${s.cost})</button>`;
+    });
+    html+=`<button class="btn small" onclick="playerAttack()">⚔️普攻</button>`;
+    html+=`<button class="btn small ${G.autoBattle?'gold':''}" onclick="toggleAutoBattle()">${G.autoBattle?'⏹停自動':'⚡自動'}</button>`;
+    html+=`<button class="btn small" onclick="tryEscape()">🏃逃跑</button>`;
+    html+=`<button class="btn small blue" onclick="openBattleInv()">🎒背包</button>`;
+    if(pet) html+=`<button class="btn small" onclick="petManualAttack()">🐾寵物攻擊</button>`;
+    const target=G.battleEnemies[G.selectedEnemyIndex];
+    if(target&&target.type==='dragon'&&target.hp<=target.maxHp*0.2){
+        const need=target.name.includes('羽龍')?'羽龍羽毛':'飛龍鱗片';
+        if(p.inventory.some(i=>i.name===need)) html+=`<button class="btn small gold" onclick="tameDragon(${G.selectedEnemyIndex})">🐉馴服</button>`;
+        else html+=`<small style="color:#f3d089;">需${need}</small>`;
+    }
+    html+=`</div>`;
+    html+=`<div class="panel" style="max-height:124px;overflow-y:auto;padding:8px 10px;">${G.battleLog.slice(-6).map(l=>`<div class="log-entry ${l.cls||''}">${l.text}</div>`).join('')}</div>`;
+    render(html);
+}
+function selectEnemy(i){ G.selectedEnemyIndex=i; renderBattle(); }
+function playerAttack(){
+    if(!G.inBattle||G.battleEnemies.length===0) return;
+    const en=G.battleEnemies[G.selectedEnemyIndex]; if(!en) return;
+    sfxAttack();
+    const dmg=calcDamage(getAtk(),enemyDef(en));
+    const r=damageEnemy(en,dmg);
+    addLog(`🗡️ 攻擊${en.name}造成 ${r.dmg} 傷害`+(r.absorbed?`（護盾吸收 ${r.absorbed}）`:''));
+    if(en.hp<=0) defeatEnemy(en);
+    if(!G.inBattle) return;
+    enemyTurn();
+}
+function useSkill(skName){
+    if(!G.inBattle||G.battleEnemies.length===0) return;
+    const sk=SKILLS[skName]; if(!sk) return;
+    const costType=sk.costType==='mp'?'mp':'end';
+    if(G.player[costType]<sk.cost) return;
+    const selected=G.battleEnemies[G.selectedEnemyIndex];
+    if(sk.dmg>0&&!sk.all&&!selected) return;
+    G.player[costType]-=sk.cost;
+    if(sk.buff==='agi_up'){ addBuff(G.player,'agi_up',3,3); addLog(`✨ ${skName}：敏捷提升`,'important'); }
+    else if(sk.buff==='def_up'){ addBuff(G.player,'def_up',5,3); addLog(`✨ ${skName}：防禦提升`,'important'); }
+    if(sk.heal){ sfxHeal(); G.player.hp=Math.min(G.player.maxHp,G.player.hp+sk.heal); addLog(`💚 ${skName}：回復 ${sk.heal} HP`); }
+    if(sk.mpRestore){ G.player.mp=Math.min(G.player.maxMp,G.player.mp+sk.mpRestore); addLog(`💙 ${skName}：回復 ${sk.mpRestore} MP`); }
+    if(sk.shield){ G.player.shield=Math.max(G.player.shield,sk.shield); addLog(`🛡️ ${skName}：護盾 ${G.player.shield}`); }
+    let chainFrom=null, chainTotal=0, sfxDone=false;
+    if(sk.dmg>0){
+        const targets=sk.all?G.battleEnemies.slice():[selected];
+        let gotMain=false;
+        for(const en of targets){
+            if(!G.inBattle) break;
+            if(!en||en.hp<=0) continue;
+            const total=calcDamage(getAtk(),enemyDef(en),sk.dmg,sk.ignoreDef);
+            const r=damageEnemy(en,total);
+            if(!sfxDone){ sfxDone=true; sfxSkill(); }
+            addLog(`⚡ ${skName}對${en.name}造成 ${r.dmg} 傷害`+(r.absorbed?`（護盾吸收 ${r.absorbed}）`:''),'important');
+            if(!gotMain){ gotMain=true; chainFrom=en; chainTotal=total; }
+            const extra=[];
+            if(sk.stun){ addBuff(en,'stun',0,1); extra.push('眩暈'); }
+            if(sk.debuff==='def_down'){ addBuff(en,'def_down',3,3); extra.push('防禦下降'); }
+            else if(sk.debuff==='agi_down'){ addBuff(en,'agi_down',3,3); extra.push('敏捷下降'); }
+            if(sk.dot){ addBuff(en,'dot',sk.dot,3); extra.push(`中毒(${sk.dot}/回合)`); }
+            if(extra.length) addLog(`✨ ${en.name}：${extra.join('、')}`);
+            if(sk.lifesteal){
+                const heal=Math.floor(r.dmg*sk.lifesteal/100);
+                if(heal>0){ G.player.hp=Math.min(G.player.maxHp,G.player.hp+heal); addLog(`🩸 吸血：回復 ${heal} HP`); }
+            }
+            if(en.hp<=0) defeatEnemy(en);
+        }
+        if(sk.chain&&G.inBattle&&chainFrom&&chainTotal>0){
+            const chainDmg=Math.floor(chainTotal/2);
+            const others=G.battleEnemies.filter(o=>o!==chainFrom&&o.hp>0);
+            for(const o of others){
+                if(!G.inBattle) break;
+                if(o.hp<=0) continue;
+                const cr=damageEnemy(o,chainDmg);
+                addLog(`⚡ 連鎖：${o.name}受到 ${cr.dmg} 傷害`+(cr.absorbed?`（護盾吸收 ${cr.absorbed}）`:''),'important');
+                if(o.hp<=0) defeatEnemy(o);
+            }
+        }
+    }
+    if(sk.recoilHP){
+        const recoil=Math.floor(G.player.maxHp*sk.recoilHP);
+        G.player.hp-=recoil;
+        addLog(`⚠️ 禁術反噬：失去 ${recoil} HP`,'danger');
+    }
+    if(sk.recoilMaxHP){
+        G.player.maxHp=Math.max(1,G.player.maxHp-sk.recoilMaxHP);
+        if(G.player.hp>G.player.maxHp) G.player.hp=G.player.maxHp;
+        addLog(`⚠️ 禁術反噬：最大HP -${sk.recoilMaxHP}`,'danger');
+    }
+    if(G.player.hp<=0){ checkDeath(); return; }
+    if(!G.inBattle) return;
+    enemyTurn();
+}
+function enemyStrike(en, sk, skName, target){
+    const mult=sk&&sk.dmg?sk.dmg:1.0;
+    if(target===G.player){
+        const dmgCalc=calcDamage(en.atk, getDef(), mult);
+        const r=damagePlayer(dmgCalc);
+        if(sk) addLog(`💥 ${en.name}使用${skName}造成 ${r.dmg} 傷害`+(r.absorbed?`（護盾吸收 ${r.absorbed}）`:''),'danger');
+        else addLog(`💥 ${en.name}攻擊造成 ${r.dmg} 傷害`+(r.absorbed?`（護盾吸收 ${r.absorbed}）`:''),'danger');
+        if(sk&&sk.dot){ addBuff(G.player,'dot',sk.dot,3); addLog(`🧪 中毒：每回合 -${sk.dot} HP`,'danger'); }
+        if(sk&&sk.debuff==='def_down'){ addBuff(G.player,'def_down',2,3); addLog('🔻 防禦下降','danger'); }
+        if(sk&&sk.debuff==='agi_down'){ addBuff(G.player,'agi_down',2,3); addLog('🔻 敏捷下降','danger'); }
+        if(G.player.hp<=0) checkDeath();
+    } else {
+        const dmgCalc=calcDamage(en.atk, target.def||0, mult);
+        target.hp-=dmgCalc;
+        addLog(`💥 ${en.name}${sk?`使用${skName}`:''}攻擊${target.name}造成 ${dmgCalc} 傷害`,'danger');
+        if(target.hp<=0) addLog(`💀 ${target.name}倒下了！`,'danger');
+    }
+}
+function enemyAct(en){
+    const names=(en.skills&&en.skills.length)?en.skills:[];
+    if(!names.length){ enemyStrike(en,null,null,G.player); return; }
+    const skName=names[Math.floor(Math.random()*names.length)];
+    const sk=SKILLS[skName];
+    if(!sk){ enemyStrike(en,null,null,G.player); return; }
+    if(!sk.dmg||sk.dmg<=0){
+        if(sk.buff==='shield'){ en.shield=(en.shield||0)+20; addLog(`🛡️ ${en.name}使用${skName}：護盾 ${en.shield}`); return; }
+        if(sk.buff==='def_up'||sk.buff==='def_up_big'){ addBuff(en,'def_up',sk.buff==='def_up_big'?6:3,3); addLog(`🛡️ ${en.name}使用${skName}：防禦提升`); return; }
+        if(sk.debuff==='def_down'){ addBuff(G.player,'def_down',2,3); addLog(`💫 ${en.name}使用${skName}：防禦下降`,'danger'); return; }
+        if(sk.debuff==='agi_down'){ addBuff(G.player,'agi_down',2,3); addLog(`💫 ${en.name}使用${skName}：敏捷下降`,'danger'); return; }
+        if(sk.healPercent){ const heal=Math.floor(en.maxHp*sk.healPercent/100); en.hp=Math.min(en.maxHp,en.hp+heal); addLog(`💚 ${en.name}回復 ${heal} HP`); return; }
+        if(skName==='召喚小怪'){
+            const small=MONSTERS['鐵爪鼠'];
+            G.battleEnemies.push({...small, name:'鐵爪鼠', hp:small.hp, maxHp:small.hp, mp:20, maxMp:20, shield:0, buffs:[]});
+            addLog(`🐀 ${en.name}召喚了鐵爪鼠！`);
+            return;
+        }
+        addLog(`${en.name}使用${skName}`);
+        return;
+    }
+    if(sk.all){
+        enemyStrike(en,sk,skName,G.player);
+        if(!G.inBattle) return;
+        const pet=getActivePet();
+        if(pet) enemyStrike(en,sk,skName,pet);
+        return;
+    }
+    const pet=getActivePet();
+    let target=G.player;
+    if(pet&&Math.random()<0.3) target=pet;
+    enemyStrike(en,sk,skName,target);
+}
+function petCastSkill(skName, sk, en, pet){
+    if(sk.healPercent){
+        const heal=Math.floor(pet.maxHp*sk.healPercent/100);
+        pet.hp=Math.min(pet.maxHp,pet.hp+heal);
+        addLog(`🐾 ${pet.name}使用${skName}：回復 ${heal} HP`);
+        return;
+    }
+    if(sk.dmg&&sk.dmg>0){
+        const dmg=calcDamage(pet.atk, enemyDef(en), sk.dmg);
+        const r=damageEnemy(en,dmg);
+        addLog(`🐾 ${pet.name}使用${skName}造成 ${r.dmg} 傷害`+(r.absorbed?`（護盾吸收 ${r.absorbed}）`:''));
+    } else {
+        addLog(`🐾 ${pet.name}使用${skName}`);
+    }
+    if(sk.stun){ addBuff(en,'stun',0,1); addLog(`✨ ${en.name}眩暈`); }
+    if(sk.debuff){ addBuff(en,sk.debuff,3,3); addLog(`✨ ${en.name}${sk.debuff==='def_down'?'防禦下降':'敏捷下降'}`); }
+    if(sk.dot){ addBuff(en,'dot',sk.dot,3); addLog(`✨ ${en.name}中毒(${sk.dot}/回合)`); }
+}
+function petTurn(){
+    if(!G.inBattle) return;
+    const pet=getActivePet(); if(!pet) return;
+    const en=G.battleEnemies[G.selectedEnemyIndex]; if(!en||en.hp<=0) return;
+    const skills=pet.skills||[];
+    let skName=null, sk=null;
+    if(skills.length>0&&Math.random()<0.5){
+        skName=skills[Math.floor(Math.random()*skills.length)];
+        sk=SKILLS[skName]||null;
+    }
+    if(sk&&skName){
+        petCastSkill(skName, sk, en, pet);
+    } else {
+        const dmg=calcDamage(pet.atk, enemyDef(en));
+        const r=damageEnemy(en,dmg);
+        addLog(`🐾 ${pet.name}造成 ${r.dmg} 傷害`+(r.absorbed?`（護盾吸收 ${r.absorbed}）`:''));
+    }
+    if(en.hp<=0) defeatEnemy(en);
+}
+function petSkillTurn(skName){
+    if(!G.inBattle) return;
+    const pet=getActivePet(); if(!pet) return;
+    const sk=SKILLS[skName]; if(!sk) return;
+    if(!(pet.skills||[]).includes(skName)) return;
+    const en=G.battleEnemies[G.selectedEnemyIndex]; if(!en||en.hp<=0) return;
+    petCastSkill(skName, sk, en, pet);
+    if(en.hp<=0) defeatEnemy(en);
+    if(!G.inBattle) return;
+    enemyTurn({skipPet:true});
+}
+function enemyTurn(opts){
+    opts=opts||{};
+    if(!G.inBattle) return;
+    const dots=(G.player.buffs||[]).filter(b=>b.type==='dot'&&b.turns>0);
+    for(const b of dots){
+        G.player.hp-=(b.value||0);
+        addLog(`🩸 中毒：失去 ${b.value||0} HP`,'danger');
+    }
+    if(G.player.hp<=0){ checkDeath(); return; }
+    decayBuffs(G.player);
+
+    for(let i=G.battleEnemies.length-1;i>=0;i--){
+        if(!G.inBattle) return;
+        const en=G.battleEnemies[i]; if(!en||en.hp<=0) continue;
+        const edots=(en.buffs||[]).filter(b=>b.type==='dot'&&b.turns>0);
+        for(const b of edots){
+            en.hp-=(b.value||0);
+            addLog(`🩸 ${en.name}受到 ${b.value||0} 持續傷害`);
+        }
+        if(en.hp<=0){ defeatEnemy(en); continue; }
+        const stunned=(en.buffs||[]).find(b=>b.type==='stun'&&b.turns>0);
+        if(stunned){
+            addLog(`💫 ${en.name}暈眩中，跳過行動`);
+            decayBuffs(en);
+            continue;
+        }
+        if(en.type==='elite'&&en.hp<en.maxHp*0.4&&(en.skills||[]).includes('緩慢回復')){
+            const heal=Math.floor(en.maxHp*0.05);
+            en.hp=Math.min(en.maxHp,en.hp+heal);
+            addLog(`💚 ${en.name}回復 ${heal} HP`);
+            decayBuffs(en);
+            continue;
+        }
+        if(en.trait==='enrage'&&!en._enraged&&en.hp<en.maxHp*0.5){
+            en._enraged=true;
+            en.atk=Math.floor(en.atk*1.3);
+            addLog(`⚡ ${en.name}狂化！攻擊力提升`,'danger');
+        }
+        enemyAct(en);
+        if(!G.inBattle) return;
+        decayBuffs(en);
+    }
+    if(!G.inBattle) return;
+    if(!opts.skipPet){
+        petTurn();
+        if(!G.inBattle) return;
+    }
+    renderBattle();
+}
+function petManualAttack(){
+    if(!G.inBattle) return;
+    if(!getActivePet()){ showToast('沒有可出戰的寵物'); return; }
+    petTurn();
+    if(!G.inBattle) return;
+    enemyTurn({skipPet:true});
+}
+function defeatEnemy(en){
+    const idx=G.battleEnemies.indexOf(en);
+    if(idx<0) return;
+    if(en.trait==='revive'&&!en._revived){
+        en._revived=true;
+        en.hp=Math.floor(en.maxHp*0.5);
+        en.buffs=[]; en.shield=0;
+        addLog(`🌳 ${en.name}倒下後又再生！（剩 ${en.hp} HP）`,'danger');
+        return;
+    }
+    G.player.codex = G.player.codex || {};
+    G.player.codex[en.name] = true;
+    playerStats().kills++;
+    if(en.type==='elite') playerStats().elites++;
+    addLog(`🎉 擊敗${en.name} +${en.exp}EXP +${en.gold}金`,'important');
+    G.player.exp+=en.exp||0;
+    G.player.gold+=en.gold||0;
+    if(en.drops) addToInv(en.drops);
+    if(en.type==='elite'&&en.eliteDrop){ const dropItem=en.eliteDrop[Math.floor(Math.random()*en.eliteDrop.length)]; addToInv(dropItem); addLog(`✨ 菁英掉落 ${dropItem}`); }
+    if(en.type==='boss') addToInv('魔核');
+    let justCompletedFinal = false;
+    if(en.type==='god'){
+        G.godDragonKills++;
+        if(G.godDragonKills>=5&&!G.gameCompleted){
+            G.gameCompleted=true;
+            justCompletedFinal=true;
+            completeFinalQuest();
+            addLog('🏆 五神龍已被討伐，世界恢復和平。','important');
+        }
+    }
+    const pet=G.player.pets[G.player.activePetIndex];
+    if(pet&&pet.hp>0){
+        pet.exp=(pet.exp||0)+Math.floor((en.exp||0)/2);
+        while(pet.exp>=pet.lv*30){
+            pet.exp-=pet.lv*30; pet.lv++; pet.maxHp+=10; pet.hp=pet.maxHp; pet.atk+=2; pet.def+=1; pet.agi+=1;
+            pet.attrPoints=(pet.attrPoints||0)+2;
+            addLog(`🐾 ${pet.name}升級至Lv${pet.lv}！`);
+        }
+    }
+    updateQuestProgress(en.name);
+    G.battleEnemies.splice(idx,1);
+    if(G.selectedEnemyIndex>=G.battleEnemies.length) G.selectedEnemyIndex=0;
+    checkLevelUp();
+    if(G.battleEnemies.length===0){
+        G.inBattle=false;
+        stopAutoBattle();
+        clearBattleStatus();
+        playerStats().wins++;
+        sfxWin();
+        if(justCompletedFinal){ modal('🏆 勝利！','你擊敗了五大神龍！世界恢復和平。',[{text:'繼續',cb:()=>renderMap()}]); }
+        else { modal('勝利',G.battleLog.slice(-2).map(l=>l.text).join('<br>'),[{text:'繼續',cb:()=>renderSub()}]); }
+    }
+    checkAchievements();
+}
+function updateQuestProgress(enName){ G.quests.forEach(q=>{ if(q.completed||!q._accepted) return; if(q.target&&enName.includes(q.target)){ q._progress=(q._progress||0)+1; if(q._progress>=q.count) completeQuest(q); } }); }
+function updateQuestProgressForItem(itemName){ G.quests.forEach(q=>{ if(q.completed||!q._accepted) return; let needCheck=false; if(q.targetItem&&itemName===q.targetItem) needCheck=true; if(q.targetItem2&&itemName===q.targetItem2) needCheck=true; if(!needCheck) return; const count1=q.targetItem?G.player.inventory.filter(i=>i.name===q.targetItem).reduce((s,i)=>s+(i.qty||1),0):Infinity; const count2=q.targetItem2?G.player.inventory.filter(i=>i.name===q.targetItem2).reduce((s,i)=>s+(i.qty||1),0):Infinity; const ok1=!q.targetItem||count1>=(q.countItem||1); const ok2=!q.targetItem2||count2>=(q.countItem2||1); if(ok1&&ok2){ q._progress=Math.min(count1,count2); completeQuest(q); } else q._progress=Math.min(count1,count2); }); }
+function completeQuest(q){ q.completed=true; G.completedQuests.push(q.id); G.player.gold+=q.rewardGold; if(q.rewardItems) q.rewardItems.forEach(it=>addToInvSilent(it)); if(q.specialReward) addToInvSilent(q.specialReward); if(q.story) modal('📜 劇情',q.story,[{text:'繼續'}]); showToast(`📜 任務完成：${q.name}`); checkAndGiveSummonToken(); checkAchievements(); }
+function completeFinalQuest(){
+    const q=G.quests.find(q=>q.id===9);
+    if(!q||q.completed) return;
+    q._accepted=true;
+    q._progress=q.count||5;
+    completeQuest(q);
+}
+const BOTTLENECKS = [5,10,15,19];
+const BREAK_REQS = {5:{mat:'毒囊',count:3},10:{mat:'魔核碎片',count:5},15:{mat:'龍鱗碎片',count:5},19:{mat:'神龍戰利品',count:1}};
+const MAX_LEVEL = 20;
+function atBottleneck(lv){ return BOTTLENECKS.includes(lv); }
+function levelUpOnce(){
+    G.player.exp -= expToNext();
+    G.player.lv++;
+    sfxLevelUp();
+    G.player.maxHp += 15; G.player.hp = G.player.maxHp;
+    G.player.maxMp += 8; G.player.mp = G.player.maxMp;
+    G.player.atk += 3; G.player.def += 1; G.player.agi += 1;
+    G.player.end += 5; G.player.maxEnd += 5;
+    G.player.attrPoints += 3;
+    let msg='';
+    if(G.player.lv >= 10 && !G.player.hasSoulSword){ G.player.hasSoulSword = true; G.player.soulSwordLv = 1; msg='🗡️ 靈魂劍覺醒！'; }
+    if(G.player.lv >= 15 && !G.unlockedBlackDragon){ G.unlockedBlackDragon = true; msg=(msg?msg+'　':'')+'🗺️ 已解鎖黑龍城邑！'; }
+    if(atBottleneck(G.player.lv)){ const req=BREAK_REQS[G.player.lv]; msg=(msg?msg+'　':'')+`⚠️ Lv${G.player.lv} 瓶頸：要「破境」才可升 Lv${G.player.lv+1}（${req.mat}x${req.count}）`; }
+    if(msg) showToast(msg);
+    checkAchievements();
+}
+function checkLevelUp(){
+    while(G.player.lv < MAX_LEVEL && G.player.exp >= expToNext() && !atBottleneck(G.player.lv)) levelUpOnce();
+    if(atBottleneck(G.player.lv) && G.player.exp >= expToNext() && G.bottleneckNotified !== G.player.lv){
+        G.bottleneckNotified = G.player.lv;
+        const req = BREAK_REQS[G.player.lv];
+        showToast(`⚠️ 境界瓶頸 Lv${G.player.lv}：去城鎮「⚡功法」→「破境」（${req.mat}x${req.count}）`);
+    }
+}
+function expToNext(){ return Math.floor(100*Math.pow(G.player.lv,1.3)); }
+function tryEscape(){
+    if(!G.inBattle||G.battleEnemies.length===0) return;
+    const agiDiff=getAgi()-(G.battleEnemies[0]?.agi||0);
+    const chance=agiDiff>0?Math.min(0.95,agiDiff*0.15):Math.max(0.05,0.5+agiDiff*0.1);
+    if(Math.random()<chance){
+        G.inBattle=false; G.battleEnemies=[]; G.selectedEnemyIndex=0;
+        stopAutoBattle();
+        clearBattleStatus();
+        if(G.currentZone) renderSub(); else renderMap();
+        showToast('🏃 成功逃跑');
+    } else {
+        addLog('逃跑失敗','danger');
+        enemyTurn();
+    }
+}
+function checkDeath(){
+    if(G.player.hp>0) return;
+    sfxLose();
+    stopAutoBattle();
+    G.player.hp=Math.floor(G.player.maxHp*0.5);
+    const lost=Math.min(50,G.player.gold);
+    G.player.gold=Math.max(0,G.player.gold-lost);
+    clearBattleStatus();
+    G.inBattle=false; G.battleEnemies=[]; G.selectedEnemyIndex=0;
+    modal('💀戰敗',`損失 ${lost} 金幣，於王國首都以半血重生`,[{text:'好',cb:()=>{ G.currentZone='中央大高原'; G.currentSubZone='王國首都'; renderCity('王國首都'); }}]);
+}
+function tameDragon(idx){
+    const en=G.battleEnemies[idx]; if(!en||en.type!=='dragon') return;
+    const need=en.name.includes('羽龍')?'羽龍羽毛':'飛龍鱗片';
+    const itemIdx=G.player.inventory.findIndex(i=>i.name===need);
+    if(itemIdx<0) return;
+    removeInv(G.player.inventory[itemIdx].uid);
+    const pet={ name:en.name, hp:en.maxHp, maxHp:en.maxHp, atk:Math.floor(en.atk*0.8), def:en.def, agi:en.agi, skills:en.skills, exp:0, lv:1, attrPoints:0, reviveItem:need };
+    G.player.pets.push(pet);
+    playerStats().tamed++;
+    checkAchievements();
+    if(G.player.activePetIndex<0) G.player.activePetIndex=0;
+    G.battleEnemies.splice(idx,1);
+    if(G.selectedEnemyIndex>=G.battleEnemies.length) G.selectedEnemyIndex=0;
+    G.battleLog.push({text:`🐉 馴服${en.name}成功！`,cls:'important'});
+    if(G.battleEnemies.length===0){ G.inBattle=false; stopAutoBattle(); clearBattleStatus(); modal('馴服成功',`${en.name}已加入寵物`,[{text:'好',cb:()=>renderSub()}]); }
+    else renderBattle();
+}
+function revivePet(index){
+    const pet=G.player.pets[index]; if(!pet||pet.hp>0) return showToast('寵物仍存活');
+    const need=pet.reviveItem||(pet.name.includes('羽龍')?'羽龍羽毛':'飛龍鱗片');
+    const itemIdx=G.player.inventory.findIndex(i=>i.name===need);
+    if(itemIdx<0) return showToast(`需要${need}`);
+    removeInv(G.player.inventory[itemIdx].uid);
+    pet.hp=Math.floor(pet.maxHp*0.5);
+    showToast(`🐉 ${pet.name}已復活！`);
+    renderChar();
+}
+function openBattleInv(){
+    let html='<h3>🎒 戰鬥背包</h3>';
+    G.player.inventory.forEach(it=>{
+        html+=`<div style="font-size:0.7rem;padding:4px;">${it.name} ${it.qty>1?'x'+it.qty:''}`;
+        if(it.type==='consumable') html+=` <button class="btn small green" onclick="useBattleItem(${it.uid})">使用</button>`;
+        if(it.type==='weapon'||it.type==='armor') html+=` <button class="btn small blue" onclick="equipBattle(${it.uid})">裝備</button>`;
+        html+=`</div>`;
+    });
+    html+='<button class="btn small" onclick="renderBattle()">返回</button>';
+    render(html);
+}
+function useBattleItem(uid){
+    const it=G.player.inventory.find(i=>i.uid===uid); if(!it) return;
+    if(it.effect==='heal'){ sfxHeal(); G.player.hp=Math.min(G.player.maxHp,G.player.hp+it.value); }
+    else if(it.effect==='mp') G.player.mp=Math.min(G.player.maxMp,G.player.mp+it.value);
+    else if(it.effect==='end') G.player.end=Math.min(G.player.maxEnd,G.player.end+it.value);
+    else if(it.effect==='buff_str'){ G.player.atk+=1; addLog('💪 力量永久提升1點！'); }
+    else if(it.effect==='cure_poison'){ G.player.buffs=G.player.buffs.filter(b=>b.type!=='dot'); addLog('💊 解毒成功'); }
+    removeInv(uid);
+    renderBattle();
+}
+function equipBattle(uid){
+    const idx=G.player.inventory.findIndex(i=>i.uid===uid); if(idx<0) return;
+    const it=G.player.inventory[idx]; const slot=it.slot||'hands';
+    if(G.player.equipment[slot]) G.player.inventory.push(G.player.equipment[slot]);
+    G.player.equipment[slot]=it; G.player.inventory.splice(idx,1);
+    renderBattle();
+}
+
+
+function renderCity(city){
+    G.view='city';
+    if(city==='黑龍城邑'&&!G.unlockedBlackDragon&&G.player.lv<15){ showToast('🔒 需Lv15才能進入'); renderSub(); return; }
+    const subText={'王國首都':'神龍王國最後的堡壘','黑龍城邑':'龍族商旅之城','中央堡壘':'王國軍的前線要塞','清屋村':'草原邊的小村'}[city]||'';
+    let html=`<div class="scene-banner" style="background-image:${cityArtURL(city)}"><div class="sb-scrim"></div><div class="sb-text"><b>${city}</b><small>${subText}</small></div></div>`;
+    html+=`<button class="btn small blue" onclick="openShop()">🛒 商店</button> <button class="btn small" onclick="openSmith()">🔨 鐵匠鋪</button> <button class="btn small green" onclick="openQuestBoard()">📋 任務</button> <button class="btn small" onclick="openGongFa()">⚡ 功法</button> <button class="btn small" onclick="showGuide('city')">📖 玩法</button>`;
+    if(G.player.hasSoulSword) html+=` <button class="btn small" onclick="openSoul()">🗡️ 靈魂劍</button>`;
+    html+=` <button class="btn small" onclick="G.currentSubZone=null;renderSub()">⬅ 返回</button>`;
+    html+=hintPanelHTML();
+    render(html);
+}
+function openShop(){
+    const shop=G.cityShops[G.currentSubZone]; if(!shop) return;
+    const backBtn=`<button class="btn small" onclick="renderCity('${G.currentSubZone}')">⬅ 返回</button>`;
+    let html=`<div style="display:flex;justify-content:space-between;align-items:center;"><h3>🛒 ${G.currentSubZone}商店</h3>${backBtn}</div><p>金幣:${G.player.gold}</p>`;
+    html+=`<button class="btn small" onclick="openSell()">💰賣出</button><hr>`;
+    [...shop.weapons.map(n=>({name:n,type:'weapon'})),...shop.armor.map(n=>({name:n,type:'armor'})),...shop.items.map(n=>({name:n,type:'item'})),...shop.skillBooks.map(n=>({name:n,type:'skillBook'}))].forEach(g=>{
+        const it=findItem(g.name); const price=it?it.price:50;
+        let btns=`<button class="btn small green" onclick="buyItem('${g.name}',${price},'${g.type}',1)">買</button>`;
+        if(g.type==='item') btns+=`<button class="btn small green" onclick="buyItem('${g.name}',${price},'${g.type}',5)">買5</button>`;
+        html+=`<div style="display:flex;justify-content:space-between;align-items:center;font-size:0.7rem;padding:2px 0;"><span>${g.name} ${price}金</span><span>${btns}</span></div>`;
+    });
+    html+=backBtn;
+    render(html);
+}
+function openSell(){
+    const backBtn='<button class="btn small" onclick="openShop()">⬅ 返回</button>';
+    let html=`<div style="display:flex;justify-content:space-between;align-items:center;"><h3>💰 賣出物品</h3>${backBtn}</div><p style="font-size:0.7rem;">金幣:${G.player.gold}</p>`;
+    if(G.player.inventory.length===0) html+='<p style="font-size:0.75rem;">背包沒有東西</p>';
+    G.player.inventory.forEach(it=>{
+        const unit=Math.floor((it.price||10)/2);
+        const q=it.qty||1;
+        html+=`<div style="display:flex;justify-content:space-between;align-items:center;font-size:0.7rem;padding:2px 0;">`;
+        html+=`<span>${it.name}${q>1?` x${q}`:''}　單價 ${unit}</span><span>`;
+        html+=`<button class="btn small red" onclick="sellItem(${it.uid},1)">賣1</button>`;
+        if(q>1) html+=`<button class="btn small red" onclick="sellItem(${it.uid},${q})">賣全部 +${unit*q}</button>`;
+        html+=`</span></div>`;
+    });
+    html+=backBtn;
+    render(html);
+}
+function sellItem(uid, qty){
+    const idx=G.player.inventory.findIndex(i=>i.uid===uid); if(idx<0) return;
+    const it=G.player.inventory[idx];
+    const q=Math.min(qty||1, it.qty||1);
+    const gold=Math.floor((it.price||10)/2)*q;
+    G.player.gold+=gold;
+    if((it.qty||1)>q) it.qty-=q;
+    else G.player.inventory.splice(idx,1);
+    showToast(`💰 賣出 ${it.name}${q>1?` x${q}`:''} +${gold}金`);
+    openSell();
+}
+function buyItem(name,price,type,qty){
+    qty=qty||1;
+    if(G.player.gold<price*qty) return showToast('❌ 金幣不足');
+    if(type==='skillBook'){
+        const sk=SKILLS[name]; if(!sk) return;
+        const known=(sk.type==='combat'&&G.player.skills_combat.includes(name))||(sk.type==='magic'&&G.player.skills_magic.includes(name));
+        if(known){ showToast('⚠️ 已學習過此技能'); return; }
+        qty=1;
+    }
+    G.player.gold-=price*qty;
+    if(type==='skillBook'){
+        const sk=SKILLS[name];
+        if(sk.type==='combat') G.player.skills_combat.push(name);
+        else G.player.skills_magic.push(name);
+    } else { for(let i=0;i<qty;i++) addToInv(name); }
+    showToast(qty>1?`✅ 購買成功 x${qty}`:'✅ 購買成功');
+    openShop();
+}
+
+function openSmith(){
+    const backBtn=`<button class="btn small" onclick="renderCity('${G.currentSubZone}')">⬅ 返回</button>`;
+    let html=`<div style="display:flex;justify-content:space-between;align-items:center;"><h3>🔨 鐵匠鋪</h3>${backBtn}</div><p style="font-size:.72rem;color:#b7a184;">用探索得來的素材打造武器（打造武器可以餵給靈魂劍）。</p>`;
+    for(const [name,data] of Object.entries(G.WEAPON_TIERS)){
+        const reqs=Object.entries(data.req).map(([m,c])=>{
+            const ok=countMaterial(m)>=c;
+            return `<span class="chip" style="${ok?'color:#9fd8b4;border-color:rgba(90,160,120,.7);':''}">${m} ${Math.min(countMaterial(m),c)}/${c}</span>`;
+        }).join(' ');
+        html+=`<div class="panel"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;"><b style="font-size:.8rem;color:#ffe6b4;">${name}</b><span class="chip">Tier ${data.tier} · 攻 +${data.atk}</span></div>`;
+        html+=`<div style="margin:5px 0;">${reqs}</div>`;
+        html+=`<button class="btn small" onclick="craftWeapon('${name}')">打造</button></div>`;
+    }
+    html+=backBtn;
+    render(html);
+}
+function craftWeapon(weaponName){
+    const recipe=G.WEAPON_TIERS[weaponName]; if(!recipe) return showToast('❌ 無圖紙');
+    for(const [mat,amt] of Object.entries(recipe.req)){ if(countMaterial(mat)<amt) return showToast(`❌ 材料不足 ${mat}`); }
+    for(const [mat,amt] of Object.entries(recipe.req)) consumeMaterial(mat,amt);
+    addToInv(weaponName);
+    showToast(`🔨 打造成功：${weaponName}`);
+    openSmith();
+}
+
+function openGongFa(){
+    let html=`<h3>⚡ 功法</h3>`;
+    html+=`<div class="panel"><div style="display:flex;justify-content:space-between;font-size:.72rem;"><span style="color:#c9b491;">角色 Lv${G.player.lv}</span><span style="color:#c9b491;">經驗 ${G.player.exp} / ${expToNext()}</span></div>`;
+    html+=barRow('EXP',G.player.exp,expToNext(),'end');
+    html+=`<div style="font-size:.78rem;color:#ffe6b4;margin-top:6px;">${G.player.功法Name} Lv${G.player.功法Lv}</div>`;
+    html+=`<div style="font-size:.68rem;color:#b7a184;">每次點擊 +${3+G.player.功法Lv} 功法經驗（一半化為角色經驗）；功法經驗 ${G.player.功法Exp}</div>`;
+    html+=`<div class="xp-click-btn" onclick="gongFaClick()">⚡點擊</div></div>`;
+    html+=`<button class="btn small gold" onclick="breakThrough()">破境</button> <button class="btn small" onclick="renderCity('${G.currentSubZone}')">⬅ 返回</button>`;
+    render(html);
+}
+function gongFaClick(){
+    const gain=3+G.player.功法Lv;
+    G.player.功法Exp+=gain;
+    G.player.exp+=Math.floor(gain/2);
+    let msg=`功法+${gain}`;
+    while(G.player.功法Exp>=G.player.功法Lv*20){
+        G.player.功法Exp-=G.player.功法Lv*20;
+        G.player.功法Lv++;
+        G.player.maxHp+=3;
+        G.player.atk+=1;
+        msg+=' 功法Lv↑';
+    }
+    checkLevelUp();
+    openGongFa();
+    if(atBottleneck(G.player.lv)&&G.player.exp>=expToNext()) msg+='｜⚠️ 境界瓶頸！需破境';
+    showToast(`⚡ ${msg}`);
+}
+function breakThrough(){
+    const lv=G.player.lv;
+    const req=BREAK_REQS[lv];
+    let result='';
+    if(!req) result='❌ 未達瓶頸或條件不足';
+    else if(countMaterial(req.mat)<req.count) result=`❌ 需要${req.mat}x${req.count}`;
+    else if(G.player.exp<expToNext()) result='❌ 經驗不足';
+    else if(consumeMaterial(req.mat,req.count)){
+        levelUpOnce();
+        checkLevelUp();
+        result=`✨ 破境成功！消耗${req.mat}x${req.count}，升至 Lv.${G.player.lv}`;
+        if(lv===19) result=`🏆 終極破境！升至 Lv.${G.player.lv}`;
+    }
+    showToast(result);
+    openGongFa();
+}
+
+// ==================== 靈魂劍強化 (合成神龍劍) ====================
+function openSoul(){
+    let html=`<h3>🗡️靈魂劍 Lv${G.player.soulSwordLv}</h3>`;
+    html+=`<p>攻擊加成:${G.player.soulSwordAtkBonus} ${G.player.hasDragonSword?'(已進化為神龍劍)':''}</p>`;
+    if(G.player.hasSoulSword&&!G.player.hasDragonSword){
+        const hasToken=G.player.inventory.some(i=>i.name==='神龍戰利品');
+        if(hasToken){
+            html+=`<button class="btn gold" onclick="forgeDragonSword()">🐉 合成神龍劍 (消耗神龍戰利品)</button>`;
+        } else {
+            html+=`<p style="font-size:0.7rem;">需要【神龍戰利品】才能進化為神龍劍</p>`;
+        }
+    }
+    html+=`<hr><p style="font-size:0.8rem;">吞噬武器來成長靈魂劍</p>`;
+    const weapons=G.player.inventory.filter(i=>i.type==='weapon'&&G.WEAPON_TIERS[i.name]);
+    if(weapons.length===0) html+=`<p>無合適武器</p>`;
+    else weapons.forEach(w=>{
+        const data=G.WEAPON_TIERS[w.name];
+        html+=`<div style="font-size:0.7rem;">${w.name} (Tier${data.tier}) <button class="btn small" onclick="devourWeapon('${w.name}')">吞噬</button></div>`;
+    });
+    html+=`<button class="btn small" onclick="renderCity('${G.currentSubZone}')">返回</button>`;
+    render(html);
+}
+function forgeDragonSword(){
+    const idx=G.player.inventory.findIndex(i=>i.name==='神龍戰利品');
+    if(idx<0) return showToast('❌ 沒有神龍戰利品');
+    removeInv(G.player.inventory[idx].uid);
+    G.player.hasDragonSword=true;
+    G.player.soulSwordAtkBonus+=30;
+    checkAchievements();
+    showToast('🐉 靈魂劍已進化為神龍劍！攻擊力大幅提升！');
+    openSoul();
+}
+function devourWeapon(weaponName){
+    const data=G.WEAPON_TIERS[weaponName]; if(!data) return showToast('❌ 無法吞噬');
+    const idx=G.player.inventory.findIndex(i=>i.name===weaponName&&i.type==='weapon');
+    if(idx<0) return showToast('❌ 背包中沒有該武器');
+    if(G.player.soulSwordLv>=G.player.lv+3) return showToast('❌ 靈魂劍已達上限');
+    const reqTier=Math.floor(G.player.soulSwordLv/3)+1;
+    if(data.tier<reqTier) return showToast(`❌ 需要 Tier ${reqTier} 以上武器`);
+    G.player.inventory.splice(idx,1);
+    G.player.soulSwordLv++;
+    G.player.soulSwordAtkBonus+=Math.floor(data.atk*0.5);
+    if(data.skill&&!G.player.soulSwordSkills.includes(data.skill)){
+        G.player.soulSwordSkills.push(data.skill);
+        if(SKILLS[data.skill]?.type==='combat'&&!G.player.skills_combat.includes(data.skill)) G.player.skills_combat.push(data.skill);
+        else if(SKILLS[data.skill]?.type==='magic'&&!G.player.skills_magic.includes(data.skill)) G.player.skills_magic.push(data.skill);
+        showToast(`靈魂劍繼承技能：${data.skill}`);
+    }
+    showToast(`⚔️ 吞噬成功！靈魂劍 Lv${G.player.soulSwordLv}`);
+    openSoul();
+}
+
+function openQuestBoard(){
+    const backBtn=`<button class="btn small" onclick="renderCity('${G.currentSubZone}')">⬅ 返回</button>`;
+    let html=`<div style="display:flex;justify-content:space-between;align-items:center;"><h3>📋 任務</h3>${backBtn}</div>`;
+    const list=G.quests.filter(q=>!q.completed&&(!q.requireLv||G.player.lv>=q.requireLv));
+    if(list.length===0) html+='<div class="panel"><p style="font-size:.72rem;color:#a89a80;">暫時沒有可接的任務。</p></div>';
+    list.forEach(q=>{
+        html+=`<div class="panel"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;"><b style="color:#ffe6b4;font-size:.8rem;">${q.name}</b>`;
+        html+=`<span class="chip">${q._accepted?`進行中 ${q._progress||0}/${q.count||q.countItem||q.countItem2||'?'}`:'可接'}</span></div>`;
+        html+=`<p style="font-size:.7rem;color:#b7a184;margin-top:4px;">${q.desc}</p>`;
+        if(!q._accepted) html+=`<button class="btn small green" onclick="acceptQuest(${q.id})">接受</button>`;
+        html+=`</div>`;
+    });
+    html+=backBtn;
+    render(html);
+}
+function acceptQuest(id, from){
+    const q=G.quests.find(q=>q.id===id); if(!q) return;
+    q._accepted=true;
+    q._progress=q._progress||0;
+    recountItemQuest(q);
+    showToast('📜 任務已接受');
+    if(from==='tab') renderQuests(); else openQuestBoard();
+}
+// 接任務時如果素材已經在背包，直接照背包點算，不必再拾一次才計數
+function recountItemQuest(q){
+    if(!q.targetItem&&!q.targetItem2) return;
+    const countOf=name=>G.player.inventory.filter(i=>i.name===name).reduce((s,i)=>s+(i.qty||1),0);
+    const c1=q.targetItem?countOf(q.targetItem):Infinity;
+    const c2=q.targetItem2?countOf(q.targetItem2):Infinity;
+    q._progress=Math.min(c1,c2);
+    const need1=q.targetItem?(q.countItem||1):0;
+    const need2=q.targetItem2?(q.countItem2||1):0;
+    if(!q.completed&&(q.targetItem?c1>=need1:true)&&(q.targetItem2?c2>=need2:true)) completeQuest(q);
+}
+
+function renderChar(){
+    G.view='char';
+    if(G.inBattle) return renderBattle();
+    const p=G.player;
+    let html=`<h3>👤 角色</h3>`;
+    html+=`<div class="panel">`;
+    html+=`<div class="unit-head"><span style="display:flex;align-items:center;gap:8px;">${heroArt(30)}<b style="font-size:.9rem;">${p.name}</b></span><span class="chip">Lv ${p.lv}</span></div>`;
+    html+=barRow('EXP',p.exp,expToNext(),'end');
+    html+=barRow('HP',p.hp,p.maxHp,'player');
+    html+=barRow('MP',p.mp,p.maxMp,'mp');
+    html+=barRow('耐力',p.end,p.maxEnd,'end');
+    html+=`<div style="margin-top:8px;"><input value="${p.name}" onchange="G.player.name=this.value" style="max-width:160px;"></div>`;
+    html+=`</div>`;
+    html+=`<div class="panel"><h3>屬性點　剩 ${p.attrPoints}</h3>`;
+    html+=`<div style="font-size:.72rem;color:#d9c4a0;margin-bottom:4px;">攻擊 ${getAtk()}　防禦 ${getDef()}　敏捷 ${getAgi()}</div>`;
+    const dis=p.attrPoints>0?'':'disabled';
+    html+=`<button class="btn small" ${dis} onclick="addAttr('hp')">HP+10</button>`;
+    html+=`<button class="btn small" ${dis} onclick="addAttr('mp')">MP+5</button>`;
+    html+=`<button class="btn small" ${dis} onclick="addAttr('end')">耐力+5</button>`;
+    html+=`<button class="btn small" ${dis} onclick="addAttr('atk')">攻+1</button>`;
+    html+=`<button class="btn small" ${dis} onclick="addAttr('def')">防+1</button>`;
+    html+=`<button class="btn small" ${dis} onclick="addAttr('agi')">敏+1</button>`;
+    html+=`</div>`;
+    html+=`<div class="panel"><h3>存檔與系統</h3>`;
+    html+=`<button class="btn small" onclick="saveGameManual(0)">💾 存檔1</button>`;
+    html+=`<button class="btn small" onclick="saveGameManual(1)">💾 存檔2</button>`;
+    html+=`<button class="btn small" onclick="saveGameManual(2)">💾 存檔3</button><br>`;
+    html+=`<button class="btn small blue" onclick="showLoadMenu('char')">📂 讀取存檔</button>`;
+    html+=`<button class="btn small" onclick="backToMenu()">🏠 回主選單</button>`;
+    html+=`<button class="btn small" onclick="openCodex('char')">📖 怪物圖鑑</button>`;
+    html+=`<button class="btn small" onclick="toggleSound()">🔊 音效：${G.soundOn===false?'關':'開'}</button>`;
+    html+=`</div>`;
+    if(p.buffs.length>0){
+        html+=`<div class="panel"><h3>狀態</h3>`;
+        p.buffs.forEach(b=>{
+            let desc='';
+            if(b.type==='dot') desc=`中毒(${b.value}/回合, 剩餘${b.turns})`;
+            else if(b.type==='def_down') desc=`防禦下降 -${b.value}(剩餘${b.turns}回合)`;
+            else if(b.type==='agi_down') desc=`敏捷下降 -${b.value}(剩餘${b.turns}回合)`;
+            else if(b.type==='def_up') desc=`防禦提升 +${b.value}(剩餘${b.turns}回合)`;
+            else if(b.type==='agi_up') desc=`敏捷提升 +${b.value}(剩餘${b.turns}回合)`;
+            html+=`<div style="font-size:0.7rem;">${desc}</div>`;
+        });
+        html+=`</div>`;
+    }
+    html+=`<div class="panel"><h3>寵物</h3>`;
+    if(p.pets.length===0) html+=`<p style="font-size:.72rem;color:#a89a80;">無寵物。把元素飛龍或羽龍打到 HP ≤ 20%，就可以馴服。</p>`;
+    else p.pets.forEach((pet,i)=>{
+        html+=`<div style="display:flex;align-items:flex-start;gap:9px;margin:9px 0;">`;
+        html+=`<div style="flex:0 0 26px;padding-top:2px;">${monsterArt(pet.name,26)}</div>`;
+        html+=`<div style="flex:1;min-width:0;font-size:.7rem;">`;
+        html+=`<div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:2px;"><b style="color:#ffe6b4;">${pet.name}</b><span class="chip">Lv ${pet.lv}${i===p.activePetIndex?' · 出戰中':''}</span></div>`;
+        html+=barRow('HP',pet.hp,pet.maxHp,'pet');
+        html+=`<div style="color:#b7a184;font-size:.66rem;">攻 ${pet.atk}　防 ${pet.def}　敏 ${pet.agi}　屬性點 ${pet.attrPoints||0}</div>`;
+        html+=`<div style="margin-top:4px;">`;
+        html+=`<button class="btn small" onclick="setActivePet(${i})">${i===p.activePetIndex?'出戰中':'設為出戰'}</button>`;
+        if(pet.hp<=0) html+=`<button class="btn small red" onclick="revivePet(${i})">復活</button>`;
+        if(pet.attrPoints>0){
+            html+=`<button class="btn small" onclick="petAddAttr(${i},'hp')">HP+10</button>`;
+            html+=`<button class="btn small" onclick="petAddAttr(${i},'atk')">攻+1</button>`;
+            html+=`<button class="btn small" onclick="petAddAttr(${i},'def')">防+1</button>`;
+            html+=`<button class="btn small" onclick="petAddAttr(${i},'agi')">敏+1</button>`;
+        }
+        html+=`</div></div></div>`;
+    });
+    html+=`</div>`;
+    html+=`<div class="panel"><h3>裝備</h3>`;
+    ['head','chest','legs','hands','feet','neck','cloak'].forEach(slot=>{
+        const eq=p.equipment[slot];
+        let info=slot;
+        if(eq) info+=` ${eq.name} ${eq.atkBonus?'攻+'+eq.atkBonus:''}${eq.defBonus?'防+'+eq.defBonus:''}`;
+        html+=`<div class="item-slot${eq?' equipped':''}" onclick="unequip('${slot}')">${info}</div>`;
+    });
+    html+=`</div><div class="panel"><h3>背包</h3>`;
+    p.inventory.forEach((it,i)=>{
+        let info=it.name;
+        if(it.atkBonus) info+=` 攻+${it.atkBonus}`;
+        if(it.defBonus) info+=` 防+${it.defBonus}`;
+        html+=`<div style="font-size:0.7rem;">${info} ${it.qty>1?'x'+it.qty:''}`;
+        if(it.type==='consumable') html+=` <button class="btn small green" onclick="useItem(${it.uid})">使用</button>`;
+        if(it.type==='weapon'||it.type==='armor') html+=` <button class="btn small blue" onclick="equipItem(${it.uid})">裝備</button>`;
+        html+=`</div>`;
+    });
+    html+=`</div>`;
+    const stats=playerStats();
+    html+=`<div class="panel"><h3>🏆 成就／統計</h3>`;
+    html+=`<div style="font-size:0.75rem;line-height:1.6;">`;
+    html+=`· 擊敗怪物數：${stats.kills}<br>`;
+    html+=`· 精英數：${stats.elites}<br>`;
+    html+=`· 馴服龍數：${stats.tamed}<br>`;
+    html+=`· 完成任務數：${G.completedQuests.length}<br>`;
+    html+=`· 神龍擊敗數：${G.godDragonKills}<br>`;
+    html+=`· 道具種類：${Object.keys(stats.itemTypes).length}`;
+    html+=`</div><hr>`;
+    ACHIEVEMENTS.forEach(a=>{
+        const done=!!(G.player.achieved&&G.player.achieved[a.id]);
+        html+=`<div style="font-size:0.75rem;">${done?'✔':'▢'} ${a.name}</div>`;
+    });
+    html+=`</div>`;
+    html+=`<div style="font-size:0.6rem;color:#a08060;">${G.lastSaveAt?`上次存檔：${new Date(G.lastSaveAt).toLocaleTimeString()}`:'尚未存檔'}　·　自動存檔每 30 秒一次</div>`;
+    render(html);
+}
+function addAttr(attr){
+    if(G.player.attrPoints>0){
+        if(attr==='hp'){ G.player.maxHp+=10; G.player.hp+=10; }
+        else if(attr==='mp'){ G.player.maxMp+=5; G.player.mp+=5; }
+        else if(attr==='end'){ G.player.maxEnd+=5; G.player.end+=5; }
+        else G.player[attr]++;
+        G.player.attrPoints--;
+        renderChar();
+    }
+}
+function petAddAttr(idx,attr){
+    const pet=G.player.pets[idx]; if(!pet||pet.attrPoints<=0) return;
+    if(attr==='hp'){ pet.maxHp+=10; pet.hp+=10; }
+    else pet[attr]++;
+    pet.attrPoints--;
+    renderChar();
+}
+function equipItem(uid){
+    const idx=G.player.inventory.findIndex(i=>i.uid===uid); if(idx<0) return;
+    const it=G.player.inventory[idx]; const slot=it.slot||'hands';
+    if(G.player.equipment[slot]) G.player.inventory.push(G.player.equipment[slot]);
+    G.player.equipment[slot]=it; G.player.inventory.splice(idx,1);
+    renderChar();
+}
+function unequip(slot){ if(G.player.equipment[slot]){ G.player.inventory.push(G.player.equipment[slot]); G.player.equipment[slot]=null; renderChar(); } }
+function useItem(uid){
+    const it=G.player.inventory.find(i=>i.uid===uid); if(!it) return;
+    if(it.effect==='heal'){ sfxHeal(); G.player.hp=Math.min(G.player.maxHp,G.player.hp+it.value); }
+    else if(it.effect==='mp') G.player.mp=Math.min(G.player.maxMp,G.player.mp+it.value);
+    else if(it.effect==='end') G.player.end=Math.min(G.player.maxEnd,G.player.end+it.value);
+    else if(it.effect==='buff_str'){ G.player.atk+=1; showToast('力量永久提升1點！'); }
+    else if(it.effect==='cure_poison'){ G.player.buffs=G.player.buffs.filter(b=>b.type!=='dot'); showToast('💊 解毒成功'); }
+    removeInv(uid);
+    renderChar();
+}
+function setActivePet(i){ if(G.player.pets[i]?.hp<=0){ showToast('寵物已死亡，請先復活'); return; } G.player.activePetIndex=i; renderChar(); }
+
+function renderSkills(){
+    G.view='skills';
+    let html = '<h3>⚔️ 技能</h3>';
+    html += '<div style="display:flex; gap:6px; margin-bottom:8px; justify-content:center;">';
+    html += `<button class="btn small ${G.player._skillTab!=='tree'?'gold':''}" onclick="showSkillTab('learned')">已學技能</button>`;
+    html += `<button class="btn small ${G.player._skillTab==='tree'?'gold':''}" onclick="showSkillTab('tree')">技能樹</button>`;
+    html += '</div>';
+
+    if(G.player._skillTab === 'tree'){
+        html += '<div class="panel"><h3>技能樹（已學會高亮）</h3>';
+        const learnableSkills = [];
+        for(const [name, sk] of Object.entries(SKILLS)){
+            if(sk.cost && sk.cost > 0 && !sk.healPercent && !sk.recoilHP && !sk.recoilMaxHP && name !== '緩慢回復' && name !== '召喚小怪'){
+                learnableSkills.push(name);
+            }
+        }
+        learnableSkills.sort();
+        for(const name of learnableSkills){
+            const isLearned = G.player.skills_combat.includes(name) || G.player.skills_magic.includes(name);
+            html += `<span class="skill-tree-item ${isLearned?'learned':'locked'}">${name}</span>`;
+        }
+        html += '</div>';
+    } else {
+        html += '<div class="panel"><h3>戰鬥技能（耐力）</h3>';
+        if(G.player.skills_combat.length===0) html+='<p style="font-size:.72rem;color:#a89a80;">還沒有戰鬥技能。</p>';
+        G.player.skills_combat.forEach(s=>{
+            const d=SKILLS[s];
+            if(d) html+=`<div style="display:flex;justify-content:space-between;gap:8px;font-size:.72rem;padding:4px 0;border-bottom:1px dashed rgba(120,86,52,.25);"><b style="color:#ffe6b4;">${s}</b><span style="color:#b7a184;">${d.desc||''}　<span class="chip">耐力 ${d.cost}</span></span></div>`;
+        });
+        html += '</div><div class="panel"><h3>魔法技能（MP）</h3>';
+        if(G.player.skills_magic.length===0) html+='<p style="font-size:.72rem;color:#a89a80;">還沒有魔法技能。</p>';
+        G.player.skills_magic.forEach(s=>{
+            const d=SKILLS[s];
+            if(d) html+=`<div style="display:flex;justify-content:space-between;gap:8px;font-size:.72rem;padding:4px 0;border-bottom:1px dashed rgba(120,86,52,.25);"><b style="color:#ffe6b4;">${s}</b><span style="color:#b7a184;">${d.desc||''}　<span class="chip">MP ${d.cost}</span></span></div>`;
+        });
+        html += '</div>';
+    }
+    render(html);
+}
+function showSkillTab(tab){
+    G.player._skillTab = tab;
+    renderSkills();
+}
+
+function renderQuests(){
+    G.view='quests';
+    let html='<h3>📜 任務</h3>';
+    const active=G.quests.filter(q=>q._accepted&&!q.completed);
+    if(active.length===0) html+='<div class="panel"><p style="font-size:.72rem;color:#a89a80;">沒有進行中的任務。</p></div>';
+    active.forEach(q=>{
+        html+=`<div class="panel"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;"><b style="color:#ffe6b4;">${q.name}</b><span class="chip">${q._progress||0} / ${q.count||q.countItem||q.countItem2||'?'}</span></div>`;
+        html+=`<div style="font-size:.7rem;color:#b7a184;margin-top:4px;">${q.desc}</div></div>`;
+    });
+    const avail=G.quests.filter(q=>!q.completed&&!q._accepted&&(!q.requireLv||G.player.lv>=q.requireLv));
+    if(avail.length){
+        html+='<div class="panel"><h3>可接任務</h3>';
+        avail.forEach(q=>{
+            html+=`<div style="padding:6px 0;border-bottom:1px dashed rgba(120,86,52,.25);"><b style="font-size:.76rem;color:#ffe6b4;">${q.name}</b>`;
+            html+=`<div style="font-size:.7rem;color:#b7a184;margin:2px 0 4px;">${q.desc}</div>`;
+            html+=`<button class="btn small green" onclick="acceptQuest(${q.id},'tab')">接受</button></div>`;
+        });
+        html+='</div>';
+    }
+    const locked=G.quests.filter(q=>!q.completed&&!q._accepted&&q.requireLv&&G.player.lv<q.requireLv);
+    if(locked.length){
+        html+='<div class="panel"><h3>未達等級</h3>';
+        locked.forEach(q=>{ html+=`<p style="font-size:.7rem;color:#8f8270;padding:2px 0;">🔒 ${q.name}（需 Lv${q.requireLv}）</p>`; });
+        html+='</div>';
+    }
+    if(G.completedQuests.length){
+        html+='<div class="panel"><h3>已完成</h3>';
+        G.completedQuests.forEach(id=>{ const q=QUESTS.find(q=>q.id===id); if(q) html+=`<p style="font-size:.72rem;color:#9fd8b4;padding:2px 0;">✔ ${q.name}</p>`; });
+        html+='</div>';
+    }
+    render(html);
+}
+
+function render(h){ document.getElementById('main-area').innerHTML=h; }
+function showBottom(s){ document.getElementById('bottom-nav').style.display=s?'flex':'none'; }
+function modal(title,content,btns){
+    let btnHtml=btns?btns.map((b,i)=>`<button class="btn ${b.cls||''}" id="modbtn-${i}">${b.text}</button>`).join(''):'';
+    document.getElementById('modal-container').innerHTML=`<div class="modal-overlay" id="mod-overlay"><div class="modal"><h2>${title}</h2><div>${content}</div><div>${btnHtml}</div></div></div>`;
+    if(btns) btns.forEach((b,i)=>{ const el=document.getElementById('modbtn-'+i); if(el) el.onclick=()=>{ closeModal(); if(b.cb)b.cb(); }; });
+}
+function closeModal(){ document.getElementById('modal-container').innerHTML=''; }
+
+// 自動補發神龍召喚符
+function checkAndGiveSummonToken(){
+    const allPreQuestsDone = G.quests.filter(q=>q.id>=1 && q.id<=8).every(q=>q.completed);
+    const hasToken = G.player.inventory.some(i=>i.name==='神龍召喚符');
+    if(!G.gameCompleted && allPreQuestsDone && !hasToken){
+        addToInvSilent('神龍召喚符');
+        showToast('⚠️ 已自動補發神龍召喚符！');
+    }
+}
+
+// 自動恢復與存檔
+setInterval(()=>{
+    if(!G.inGame||G.inBattle) return;
+    G.player.hp = Math.min(G.player.maxHp, G.player.hp + 2);
+    G.player.mp = Math.min(G.player.maxMp, G.player.mp + 2);
+    G.player.end = Math.min(G.player.maxEnd, G.player.end + 2);
+    for(let eq of Object.values(G.player.equipment)){
+        if(eq?.special==='mpRegen') G.player.mp = Math.min(G.player.maxMp, G.player.mp + 1);
+        if(eq?.special==='endRegen') G.player.end = Math.min(G.player.maxEnd, G.player.end + 1);
+    }
+    // 角色頁開著時同步更新血條（只限真正顯示角色頁，並保留捲動位置）
+    if(G.currentTab==='char'&&G.view==='char'&&!G.inBattle&&document.getElementById('modal-container').innerHTML===''){
+        const el=document.getElementById('main-area'); const top=el.scrollTop;
+        renderChar();
+        el.scrollTop=top;
+    }
+}, 5000);
+
+setInterval(()=>{
+    if(G.inGame && !G.inBattle) saveGameAuto();
+}, 30000);
+
+document.addEventListener('DOMContentLoaded',()=>{
+    document.querySelectorAll('#bottom-nav button').forEach(b=>b.addEventListener('click',()=>switchTab(b.dataset.tab)));
+    stopAutoBattle();
+    loadSoundPref();
+    mainMenu();
+});
+</script>
+</body>
+</html>

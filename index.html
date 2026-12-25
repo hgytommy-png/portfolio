@@ -261,6 +261,8 @@
   .detail h1{margin:20px 0 0; font-size:clamp(25px,6.4vw,36px); line-height:1.15; letter-spacing:-.02em}
   .detail .meta{margin-top:12px; order:0}
   .detail-note{margin:14px 0 0; font-size:15px; line-height:1.75; color:var(--muted); white-space:pre-wrap}
+  .detail-version{display:flex; align-items:center; gap:8px; margin-top:12px}
+  .detail-version .select{min-width:96px}
   .playbar{
     position:fixed; left:0; right:0; bottom:0; z-index:60; display:flex; flex-direction:column; align-items:stretch; gap:6px;
     padding:10px calc(16px + env(safe-area-inset-left)) calc(10px + env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-right));
@@ -658,6 +660,7 @@
         <label class="field">網址（資料夾路徑，或 https 外部連結）<input id="wPath" required autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="作品/tetris/"></label>
         <label class="field">一句話簡介<input id="wNote" autocomplete="off"></label>
         <label class="field">類型（用逗號分開）<input id="wTags" autocomplete="off" placeholder="策略, 戰棋"></label>
+        <label class="field">版本（可省略，預設 1.0）<input id="wVersion" autocomplete="off" placeholder="1.0"></label>
         <label class="field">封面圖（可省略）<input id="wCover" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="作品/tetris/cover.svg"></label>
         <label class="field">年份（可省略）<input id="wYear" inputmode="numeric" autocomplete="off"></label>
         <p class="msg" id="workMsg" role="status"></p>
@@ -720,6 +723,10 @@
   </div>
   <h1 id="dTitle"></h1>
   <div class="meta" id="dMeta"></div>
+  <div class="detail-version" id="dVersionRow">
+    <label class="hint" for="dVersion">版本</label>
+    <select id="dVersion" class="select" aria-label="選擇版本"></select>
+  </div>
   <p class="detail-note" id="dNote"></p>
   <div class="row detail-fav-row"><button type="button" class="pill" id="dFav" aria-pressed="false">收藏</button></div>
 
@@ -1105,6 +1112,50 @@ function startGallery() {
       dPlaytime.hidden = true;
     }
   };
+
+  // 版本列：每款遊戲可以選版本（games.js 的 versions，沒寫就只有 version 或預設 1.0）
+  let detailVersions = [];
+  const versionsOf = (g) => {
+    const out = [];
+    if (Array.isArray(g.versions)) {
+      g.versions.forEach((it) => {
+        if (!it) return;
+        const v = String(typeof it === 'string' ? it : (it.v || it.version || '')).trim();
+        if (!v) return;
+        const target = (typeof it === 'object' && (it.url || it.path)) || g.url || g.path || '';
+        if (out.some((x) => x.v === v)) return;
+        out.push({ v, target });
+      });
+    }
+    if (!out.length) out.push({ v: String(g.version || '1.0'), target: g.url || g.path || '' });
+    return out;
+  };
+  const applyPlayTarget = (target) => {
+    dPlay.href = target || '#';
+    if (/^https?:\/\//i.test(dPlay.href)) dPlay.rel = 'noopener';
+    else dPlay.removeAttribute('rel');
+  };
+  const paintDetailVersion = (g) => {
+    if (!dVersion || !dVersionRow) return;
+    detailVersions = versionsOf(g);
+    dVersion.replaceChildren();
+    detailVersions.forEach((it, i) => {
+      const opt = document.createElement('option');
+      opt.value = String(i);
+      opt.textContent = it.v;
+      dVersion.append(opt);
+    });
+    const want = String(g.version || '1.0');
+    const idx = Math.max(0, detailVersions.findIndex((it) => it.v === want));
+    dVersion.value = String(idx);
+    applyPlayTarget(detailVersions[idx].target);
+  };
+  if (dVersion) {
+    dVersion.addEventListener('change', () => {
+      const it = detailVersions[Number(dVersion.value) || 0];
+      if (it) applyPlayTarget(it.target);
+    });
+  }
 
   const makeCard = (g) => {
     const a = document.createElement('a');
@@ -1582,6 +1633,8 @@ function startGallery() {
   const dTitle = document.getElementById('dTitle');
   const dMeta = document.getElementById('dMeta');
   const dNote = document.getElementById('dNote');
+  const dVersion = document.getElementById('dVersion');
+  const dVersionRow = document.getElementById('dVersionRow');
   const dPlay = document.getElementById('dPlay');
   const dPlaytime = document.getElementById('dPlaytime');
   const baseTitle = document.title;
@@ -1636,11 +1689,8 @@ function startGallery() {
     dNote.hidden = !g.note;
     paintDetailFav(g);
     paintDetailPlaytime(g);
+    paintDetailVersion(g);
     paintRecs(g);
-
-    dPlay.href = g.url || g.path;
-    if (/^https?:\/\//i.test(dPlay.href)) dPlay.rel = 'noopener';
-    else dPlay.removeAttribute('rel');
 
     if (window.showGameComments) window.showGameComments(g);
     window.scrollTo(0, 0);
@@ -1837,7 +1887,7 @@ function startGallery() {
   route();
 }
 </script>
-<script src="site.js?v=8"></script>
+<script src="site.js?v=9"></script>
 <script src="help.js?v=1"></script>
 <script src="player.js?v=17"></script>
 <script src="comments.js?v=30"></script>
