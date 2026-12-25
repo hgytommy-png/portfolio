@@ -263,6 +263,8 @@
   .detail-note{margin:14px 0 0; font-size:15px; line-height:1.75; color:var(--muted); white-space:pre-wrap}
   .detail-version{display:flex; align-items:center; gap:8px; margin-top:12px}
   .detail-version .select{min-width:96px}
+  .resume-row{margin-top:14px}
+  .resume-btn{text-decoration:none}
   .playbar{
     position:fixed; left:0; right:0; bottom:0; z-index:60; display:flex; flex-direction:column; align-items:stretch; gap:6px;
     padding:10px calc(16px + env(safe-area-inset-left)) calc(10px + env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-right));
@@ -608,6 +610,9 @@
     </div>
     <h1>作品集</h1>
     <p class="lede" id="lede" aria-live="polite">程式遊戲</p>
+    <div class="resume-row" id="resumeRow" hidden>
+      <a class="pill solid resume-btn" id="resumeBtn" href="#">▶ 繼續玩：<span id="resumeName"></span></a>
+    </div>
   </header>
 
   <div class="controls" id="controls" hidden>
@@ -1048,10 +1053,69 @@ function startGallery() {
   };
   const markPlayed = (g) => {
     const k = keyOf(g);
-    if (!k || played.includes(k)) return;
+    if (!k) return;
+    touchPlayed(g);
+    if (played.includes(k)) return;
     played.push(k);
     try { localStorage.setItem(PLAYED_KEY, JSON.stringify(played.slice(-300))); } catch (e) {}
   };
+
+  // 「繼續玩」：記住每款最後一次玩的時間（portfolio:lastplayed），作品集上方按鈕直接開最近玩過的那一款
+  const LAST_KEY = 'portfolio:lastplayed';
+  let lastPlayed = {};
+  try {
+    const v = JSON.parse(localStorage.getItem(LAST_KEY) || '{}');
+    if (v && typeof v === 'object' && !Array.isArray(v)) lastPlayed = v;
+  } catch (e) {}
+  const touchPlayed = (g) => {
+    const k = keyOf(g);
+    if (!k) return;
+    lastPlayed[k] = Date.now();
+    try { localStorage.setItem(LAST_KEY, JSON.stringify(lastPlayed)); } catch (e) {}
+  };
+  const resumeRow = document.getElementById('resumeRow');
+  const resumeBtn = document.getElementById('resumeBtn');
+  const resumeName = document.getElementById('resumeName');
+  const recentPlayed = () => {
+    const known = games.filter((g) => played.includes(keyOf(g)));
+    if (!known.length) return null;
+    let best = null;
+    let bestAt = 0;
+    known.forEach((g) => {
+      const t = Number(lastPlayed[keyOf(g)]) || 0;
+      if (t > bestAt) { bestAt = t; best = g; }
+    });
+    if (best) return best;
+    // 只有舊的玩過清單、還沒有時間時：清單越後面＝越晚玩過
+    const keys = played.filter((k) => games.some((g) => keyOf(g) === k));
+    const lastKey = keys[keys.length - 1];
+    return lastKey ? (games.find((g) => keyOf(g) === lastKey) || null) : null;
+  };
+  const paintResume = () => {
+    if (!resumeRow || !resumeBtn || !resumeName) return;
+    const g = recentPlayed();
+    const target = g ? (g.url || g.path || '') : '';
+    if (!g || !target) {
+      resumeRow.hidden = true;
+      resumeBtn.removeAttribute('href');
+      resumeName.textContent = '';
+      return;
+    }
+    resumeName.textContent = g.title || '未命名';
+    resumeBtn.href = target;
+    if (/^https?:\/\//i.test(resumeBtn.href)) resumeBtn.rel = 'noopener';
+    else resumeBtn.removeAttribute('rel');
+    resumeRow.hidden = false;
+  };
+  if (resumeBtn) {
+    resumeBtn.addEventListener('click', () => {
+      const g = recentPlayed();
+      if (!g) return;
+      lastY = Math.round(scrollY);
+      saveScroll();
+      touchPlayed(g);
+    });
+  }
 
   // 「收藏」記在這台裝置的 localStorage；登入的玩家才能在卡片與詳情頁按收藏／取消
   const FAV_KEY = 'portfolio:favs';
@@ -1573,7 +1637,10 @@ function startGallery() {
     try {
       const v = JSON.parse(localStorage.getItem(PLAYED_KEY) || '[]');
       if (Array.isArray(v)) played = v;
+      const lp = JSON.parse(localStorage.getItem(LAST_KEY) || '{}');
+      if (lp && typeof lp === 'object' && !Array.isArray(lp)) lastPlayed = lp;
     } catch (e) {}
+    paintResume();
     if (playedFilter) {
       render();
     } else {
@@ -1606,6 +1673,7 @@ function startGallery() {
   };
 
   render();
+  paintResume();
   window.refreshGameStats();
 
   if (savedScroll > 0) {
