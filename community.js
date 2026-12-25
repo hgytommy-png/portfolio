@@ -94,6 +94,11 @@
     const me = getMe();
     return !!(me && c && nameKey(c.n) === nameKey(me.name));
   };
+  const isOwnPost = (p) => {
+    const me = getMe();
+    if (!me || !p) return false;
+    return p.k ? p.k === me.key : nameKey(p.n) === nameKey(me.name);
+  };
   const hashStr = (text) => {
     let h = 2166136261;
     for (const ch of String(text)) { h ^= ch.codePointAt(0); h = Math.imul(h, 16777619); }
@@ -352,6 +357,83 @@
     }
   }
 
+  // 編輯自己的貼文：改標題和內容（遊戲檔案是說明），其他欄位（時間、讚、留言、置頂）都留著
+  function openPostEdit(p, li) {
+    const open = li.querySelector(':scope > .cm-editform');
+    if (open) { open.querySelector('input').focus(); return; }
+    const isArticle = p.t !== 'g';
+    const form = document.createElement('form');
+    form.className = 'cm-cform cm-editform';
+    form.noValidate = true;
+
+    const titleLabel = document.createElement('label');
+    titleLabel.className = 'field';
+    titleLabel.textContent = '標題（最多 60 個字）';
+    const titleInput = document.createElement('input');
+    titleInput.maxLength = 60;
+    titleInput.required = true;
+    titleInput.autocomplete = 'off';
+    titleInput.value = p.h || '';
+    titleLabel.append(titleInput);
+
+    const bodyLabel = document.createElement('label');
+    bodyLabel.className = 'field';
+    bodyLabel.textContent = isArticle ? '內容（最多 1000 個字）' : '說明（可省略，最多 1000 個字）';
+    const bodyInput = document.createElement('textarea');
+    bodyInput.rows = 4;
+    bodyInput.maxLength = 1000;
+    bodyInput.required = isArticle;
+    bodyInput.value = p.b || '';
+    bodyLabel.append(bodyInput);
+
+    const msg = document.createElement('p');
+    msg.className = 'msg';
+    const row = document.createElement('div');
+    row.className = 'row';
+    const save = document.createElement('button');
+    save.type = 'submit';
+    save.className = 'pill thin solid';
+    save.textContent = '儲存修改';
+    const cancel = document.createElement('button');
+    cancel.type = 'button';
+    cancel.className = 'pill thin';
+    cancel.textContent = '取消';
+    cancel.addEventListener('click', () => form.remove());
+    row.append(save, cancel);
+    form.append(titleLabel, bodyLabel, msg, row);
+
+    form.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      if (busy) return;
+      const title = titleInput.value.trim();
+      const body = bodyInput.value.trim();
+      msg.classList.remove('ok');
+      if (!title) { msg.textContent = '請填標題。'; titleInput.focus(); return; }
+      if (Array.from(title).length > 60) { msg.textContent = '標題最多 60 個字。'; titleInput.focus(); return; }
+      if (isArticle && !body) { msg.textContent = '請填文章內容。'; bodyInput.focus(); return; }
+      if (Array.from(body).length > 1000) { msg.textContent = '內容最多 1000 個字。'; bodyInput.focus(); return; }
+      busy = true;
+      save.disabled = true;
+      msg.textContent = '儲存中…';
+      try {
+        const fresh = mergePosts(await loadPosts());
+        if (!fresh.some((x) => x.id === p.id)) throw new Error('post missing');
+        const next = fresh.map((x) => (x.id === p.id ? { ...x, h: title, b: body } : x));
+        await savePosts(next);
+        posts = next;
+        busy = false;
+        renderFeed();
+      } catch (e) {
+        busy = false;
+        save.disabled = false;
+        msg.textContent = '儲存失敗，請檢查網路後再試。';
+      }
+    });
+
+    li.append(form);
+    titleInput.focus();
+  }
+
   async function toggleCommentLike(p, cId, btn) {
     const me = getMe();
     if (!me) return;
@@ -577,13 +659,13 @@
     }
 
     li.append(postLikeRow(p));
-    li.append(postFlagRow(p));
+    li.append(postFlagRow(p, li));
     li.append(commentBlock(p));
     return li;
   }
 
   /* ---------- 檢舉貼文：選原因後記進那篇的 fl 清單，貼文內容不受影響 ---------- */
-  function postFlagRow(p) {
+  function postFlagRow(p, li) {
     const wrap = document.createElement('div');
     wrap.className = 'c-like';
     const n = reportList(p).length;
@@ -595,6 +677,15 @@
     btn.setAttribute('aria-label', (n ? '已檢舉 ' : '檢舉 ') + '貼文：' + p.h);
     btn.addEventListener('click', () => openPostReport(p));
     wrap.append(btn);
+    if (isOwnPost(p)) {
+      const editBtn = document.createElement('button');
+      editBtn.type = 'button';
+      editBtn.className = 'pill thin';
+      editBtn.textContent = '編輯';
+      editBtn.setAttribute('aria-label', '編輯貼文：' + p.h);
+      editBtn.addEventListener('click', () => openPostEdit(p, li));
+      wrap.append(editBtn);
+    }
     if (canDeletePost(p)) {
       wrap.append(deleteButton('刪除貼文：' + p.h, (b) => deletePost(p, b)));
     }
