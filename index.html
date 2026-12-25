@@ -239,7 +239,7 @@
   .linkbtn{border:0; background:none; padding:0; font:inherit; color:var(--text); border-bottom:1px solid var(--line); cursor:pointer; -webkit-tap-highlight-color:transparent}
   .linkbtn:hover{border-color:var(--muted)}
 
-  .card-foot{display:flex; justify-content:flex-end; gap:6px; margin-top:4px}
+  .card-foot{display:flex; justify-content:flex-end; gap:6px; margin-top:4px; flex-wrap:wrap}
   .card-foot .pill{padding:5px 12px; font-size:12.5px}
   .badge.fav{color:#e8b13c; border-color:color-mix(in srgb, #e8b13c 45%, var(--line))}
   .badge.pin{color:#e8b13c; border-color:color-mix(in srgb, #e8b13c 45%, var(--line)); font-weight:600}
@@ -248,7 +248,8 @@
   .notice-tag{flex:0 0 auto; font-size:11.5px; font-weight:700; letter-spacing:.04em; color:var(--accent); border:1px solid color-mix(in srgb, var(--accent) 45%, var(--line)); border-radius:999px; padding:1px 8px}
   .notice-text{font-weight:600; overflow-wrap:anywhere}
   .notice-date{font-size:12px; color:var(--muted); margin-left:auto; white-space:nowrap}
-  .detail-fav-row{justify-content:flex-start; margin-top:12px}
+  .detail-fav-row{justify-content:flex-start; flex-wrap:wrap; margin-top:12px}
+  .detail-share-msg{margin:0; min-height:0; font-size:12.5px}
 
   /* ---------- 遊戲詳情頁 ---------- */
   .detail{max-width:820px; padding-bottom:calc(104px + env(safe-area-inset-bottom))}
@@ -764,7 +765,7 @@
     <select id="dVersion" class="select" aria-label="選擇版本"></select>
   </div>
   <p class="detail-note" id="dNote"></p>
-  <div class="row detail-fav-row"><button type="button" class="pill" id="dFav" aria-pressed="false">收藏</button></div>
+  <div class="row detail-fav-row"><button type="button" class="pill" id="dFav" aria-pressed="false">收藏</button><button type="button" class="pill" id="dShare">分享</button><span class="msg detail-share-msg" id="dShareMsg" role="status"></span></div>
 
   <section class="comments-panel" id="commentsSection" aria-label="評分與留言">
     <h2>評分與留言</h2>
@@ -1274,6 +1275,45 @@ function startGallery() {
     }
   };
 
+  // 「分享」：複製一條直接開啟這款遊戲詳情頁的網址（#game=<代號>），失敗時在按鈕上顯示提示
+  function legacyCopyText(text) {
+    try {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.setAttribute('readonly', '');
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.append(ta);
+      ta.select();
+      ta.setSelectionRange(0, ta.value.length);
+      const ok = document.execCommand('copy');
+      ta.remove();
+      return ok;
+    } catch (e) { return false; }
+  }
+  function copyLinkText(text) {
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        return navigator.clipboard.writeText(text).then(() => true).catch(() => legacyCopyText(text));
+      }
+    } catch (e) {}
+    return Promise.resolve(legacyCopyText(text));
+  }
+  const gameShareUrl = (g) => location.origin + location.pathname + location.search + '#game=' + encodeURIComponent(slugOf(g));
+  async function shareGame(g, btn) {
+    const ok = await copyLinkText(gameShareUrl(g));
+    if (btn) {
+      btn.classList.toggle('on', !!ok);
+      btn.textContent = ok ? '已複製連結' : '複製失敗';
+      clearTimeout(btn.__shareTimer);
+      btn.__shareTimer = setTimeout(() => {
+        btn.classList.remove('on');
+        btn.textContent = '分享';
+      }, 1800);
+    }
+    return ok;
+  }
+
   // 版本列：每款遊戲可以選版本（games.js 的 versions，沒寫就只有 version 或預設 1.0）
   let detailVersions = [];
   const versionsOf = (g) => {
@@ -1412,7 +1452,17 @@ function startGallery() {
       event.stopPropagation();
       openDetailComments(g);
     });
-    foot.append(favBtn, commentBtn);
+    const shareBtn = document.createElement('button');
+    shareBtn.type = 'button';
+    shareBtn.className = 'pill thin game-share-btn';
+    shareBtn.textContent = '分享';
+    shareBtn.setAttribute('aria-label', '分享：' + (g.title || '未命名'));
+    shareBtn.addEventListener('click', (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      shareGame(g, shareBtn);
+    });
+    foot.append(favBtn, commentBtn, shareBtn);
     // 作者登入時才看得到「精選」按鈕：按一下固定在最上面，再按一次取消
     if (window.getAuthor && window.getAuthor()) {
       const pinBtn = document.createElement('button');
@@ -1979,6 +2029,29 @@ function startGallery() {
       toggleFav(currentGame);
       paintDetailFav(currentGame);
       render();
+    });
+  }
+  // 詳情頁的「分享」：複製這款遊戲的連結，成功或失敗都給提示
+  const dShare = document.getElementById('dShare');
+  const dShareMsg = document.getElementById('dShareMsg');
+  let dShareTimer = 0;
+  if (dShare) {
+    dShare.addEventListener('click', async () => {
+      if (!currentGame) return;
+      dShare.disabled = true;
+      const ok = await copyLinkText(gameShareUrl(currentGame));
+      dShare.disabled = false;
+      if (dShareMsg) {
+        dShareMsg.textContent = ok ? '已複製這款遊戲的連結。' : '無法複製連結，請從網址列複製。';
+        dShareMsg.classList.toggle('ok', ok);
+      }
+      clearTimeout(dShareTimer);
+      dShareTimer = setTimeout(() => {
+        if (dShareMsg) {
+          dShareMsg.textContent = '';
+          dShareMsg.classList.remove('ok');
+        }
+      }, 2400);
     });
   }
   document.addEventListener('player:change', () => {
