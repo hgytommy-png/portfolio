@@ -705,7 +705,7 @@
     const existing = list.find((p) => p && p.k === player.key);
     if (!existing) throw new Error('account missing');
     if (existing.m || existing.req) return;
-    const req = { w: Date.now(), h: Math.round(sec / 360) / 10 };
+    const req = { w: Date.now(), h: Number((sec / 3600).toFixed(1)) };
     const next = list.map((p) => (p && p.k === player.key ? { ...p, req } : p));
     await save(next);
     applyMembers(next);
