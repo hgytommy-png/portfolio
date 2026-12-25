@@ -106,6 +106,16 @@
   const likeList = (x) => (Array.isArray(x && x.lk) ? x.lk : []).filter((k) => typeof k === 'string');
   const authorLikeList = (x) => (Array.isArray(x && x.la) ? x.la : []).filter((k) => typeof k === 'string');
 
+  /* ---------- 檢舉：每篇貼文有一份 fl 清單（原因＋時間） ---------- */
+  const REPORTS = [
+    { id: 'ads', label: '廣告' },
+    { id: 'spam', label: '洗版' },
+    { id: 'rude', label: '不雅' },
+    { id: 'other', label: '其他' },
+  ];
+  const reportList = (x) => (Array.isArray(x && x.fl) ? x.fl : [])
+    .filter((f) => f && REPORTS.some((r) => r.id === f.r));
+
   // textdb 的讀取偶爾會慢半拍：合併讀到的資料與畫面上已有的貼文，避免把剛發佈的內容蓋掉
   function mergePosts(fresh) {
     const byId = new Map();
@@ -479,8 +489,78 @@
     }
 
     li.append(postLikeRow(p));
+    li.append(postFlagRow(p));
     li.append(commentBlock(p));
     return li;
+  }
+
+  /* ---------- 檢舉貼文：選原因後記進那篇的 fl 清單，貼文內容不受影響 ---------- */
+  function postFlagRow(p) {
+    const wrap = document.createElement('div');
+    wrap.className = 'c-like';
+    const n = reportList(p).length;
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'flag-btn' + (n ? ' on' : '');
+    btn.disabled = n > 0;
+    btn.textContent = n ? '已檢舉' : '檢舉';
+    btn.setAttribute('aria-label', (n ? '已檢舉 ' : '檢舉 ') + '貼文：' + p.h);
+    btn.addEventListener('click', () => openPostReport(p));
+    wrap.append(btn);
+    return wrap;
+  }
+
+  const postReportDlg = $('postReportDlg');
+  const postReportWho = $('postReportWho');
+  const postReportReasons = $('postReportReasons');
+  const postReportMsg = $('postReportMsg');
+  let postReportTarget = null;
+
+  function openPostReport(p) {
+    if (!postReportDlg) return;
+    postReportTarget = p;
+    if (postReportWho) postReportWho.textContent = '檢舉「' + p.h + '」：選一個原因。';
+    if (postReportMsg) { postReportMsg.textContent = ''; postReportMsg.classList.remove('ok'); }
+    if (!postReportDlg.open) postReportDlg.showModal();
+  }
+
+  async function sendPostReport(reason) {
+    const t = postReportTarget;
+    if (!t) return;
+    if (postReportMsg) { postReportMsg.textContent = '送出中…'; postReportMsg.classList.remove('ok'); }
+    try {
+      const fresh = mergePosts(await loadPosts());
+      if (!fresh.some((x) => x.id === t.id)) throw new Error('post missing');
+      const entry = { r: reason, w: Date.now() };
+      const next = fresh.map((x) => {
+        if (x.id !== t.id) return x;
+        if (reportList(x).length) return x;
+        return { ...x, fl: [...reportList(x), entry] };
+      });
+      await savePosts(next);
+      posts = next;
+      postReportTarget = null;
+      if (postReportDlg && postReportDlg.open) postReportDlg.close();
+      renderFeed();
+    } catch (e) {
+      if (postReportMsg) postReportMsg.textContent = '檢舉失敗，請檢查網路後再試。';
+    }
+  }
+
+  if (postReportReasons) {
+    REPORTS.forEach((r) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'pill thin';
+      b.textContent = r.label;
+      b.addEventListener('click', () => sendPostReport(r.id));
+      postReportReasons.append(b);
+    });
+  }
+  if (postReportDlg) {
+    const close = $('postReportClose');
+    if (close) close.addEventListener('click', () => postReportDlg.close());
+    postReportDlg.addEventListener('close', () => { postReportTarget = null; });
   }
 
   // 作者置頂：同一時間只有一篇置頂（置頂新的一篇會取代舊的），狀態存在共用社區資料的 pin
@@ -659,6 +739,48 @@
   window.showCommunity = () => {
     paintComposer();
     loadFeed();
+  };
+
+  /* ---------- 作者面板：被檢舉的貼文（忽略清紀錄、刪除移除整篇） ---------- */
+  window.loadReportedPosts = async () => {
+    const list = await loadPosts();
+    const out = [];
+    list.forEach((p) => {
+      const reports = reportList(p);
+      if (!reports.length) return;
+      out.push({
+        id: p.id,
+        title: p.h,
+        who: p.n,
+        type: p.t,
+        text: p.b || (p.fn ? '遊戲檔案：' + p.fn : '（沒有內容）'),
+        when: p.w,
+        reports,
+      });
+    });
+    out.sort((a, b) => b.reports.length - a.reports.length || b.when - a.when);
+    return out;
+  };
+
+  // action: 'ignore' 清掉這篇的檢舉紀錄；'delete' 直接移除整篇貼文
+  window.resolvePostReports = async (entry, action) => {
+    const fresh = await loadPosts();
+    if (!fresh.some((p) => p.id === entry.id)) throw new Error('post missing');
+    let next;
+    if (action === 'delete') {
+      next = fresh.filter((p) => p.id !== entry.id);
+    } else {
+      next = fresh.map((p) => {
+        if (p.id !== entry.id) return p;
+        const copy = { ...p };
+        delete copy.fl;
+        return copy;
+      });
+    }
+    await savePosts(next);
+    posts = next;
+    if (!view.hidden) renderFeed();
+    return next;
   };
 
   document.addEventListener('player:change', () => {

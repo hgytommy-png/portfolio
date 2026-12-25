@@ -688,6 +688,11 @@
     <ul class="report-list" id="reportList"></ul>
     <p class="msg" id="reportMsg" role="status"></p>
 
+    <h3>被檢舉的貼文</h3>
+    <p class="hint">訪客在社區貼文旁按「檢舉」時會記在這裡（同一篇被多人檢舉就累加次數）。「忽略」只清掉檢舉紀錄、貼文照常留著；「刪除」直接移除那篇貼文（按兩次確認）。</p>
+    <ul class="report-list" id="postReportList"></ul>
+    <p class="msg" id="postReportMsg" role="status"></p>
+
     <h3>會員管理</h3>
     <p class="hint">只有作者能開通會員：一般玩家在帳號面板的「會員申請」可以看到自己在這台裝置的遊玩時間，滿 10 小時就能送出申請，這裡會標「申請會員（遊玩 N 小時）」，按「設為會員」升格（申請紀錄會清掉）。會員在留言串的名字旁會顯示「會員」徽章；身分存在共用的帳號資料，換裝置登入也一樣。</p>
     <ul class="work-list" id="memberList"></ul>
@@ -901,6 +906,16 @@
   <p class="hint" id="reportWho"></p>
   <div class="badge-picks" id="reportReasons" role="group" aria-label="檢舉原因"></div>
   <p class="msg" id="reportMsg" role="status"></p>
+</dialog>
+
+<dialog id="postReportDlg" aria-labelledby="postReportTitle">
+  <div class="help-head">
+    <h2 id="postReportTitle">檢舉貼文</h2>
+    <button type="button" class="pill thin" id="postReportClose" aria-label="關閉檢舉">✕</button>
+  </div>
+  <p class="hint" id="postReportWho"></p>
+  <div class="badge-picks" id="postReportReasons" role="group" aria-label="檢舉原因"></div>
+  <p class="msg" id="postReportMsg" role="status"></p>
 </dialog>
 
 <dialog id="privacyDlg" aria-labelledby="privacyTitle">
@@ -2045,10 +2060,10 @@ function startGallery() {
   route();
 }
 </script>
-<script src="site.js?v=9"></script>
+<script src="site.js?v=10"></script>
 <script src="help.js?v=1"></script>
 <script src="player.js?v=17"></script>
 <script src="comments.js?v=30"></script>
-<script src="community.js?v=5"></script>
+<script src="community.js?v=6"></script>
 </body>
 </html>

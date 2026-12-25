@@ -347,6 +347,8 @@
   const memberMsg = $('memberMsg');
   const reportListEl = $('reportList');
   const reportMsg = $('reportMsg');
+  const postReportListEl = $('postReportList');
+  const postReportMsg = $('postReportMsg');
   const syncMsg = $('syncMsg');
   const ghToken = $('ghToken');
   const rememberToken = $('rememberToken');
@@ -393,6 +395,7 @@
     drawAuthors();
     drawPlayers();
     drawReports();
+    drawPostReports();
     loadStats();
     paintToken();
     armIdle();
@@ -460,6 +463,111 @@
     if (/^https?:\/\//i.test(target)) { game.url = target; delete game.path; }
     saveWorks([...currentGames(), game]);
   });
+
+  /* ---------- 被檢舉的貼文：列出社區裡被檢舉的貼文，可以忽略或刪除 ---------- */
+  async function drawPostReports() {
+    if (!postReportListEl) return;
+    clearNode(postReportListEl);
+    postReportMsg.classList.remove('ok');
+    if (!window.loadReportedPosts) {
+      postReportMsg.textContent = '社區模組還沒準備好，稍後再試。';
+      return;
+    }
+    postReportMsg.textContent = '正在讀取被檢舉的貼文…';
+    let rows = [];
+    try {
+      rows = await window.loadReportedPosts();
+    } catch (e) {
+      postReportMsg.textContent = '讀不到檢舉資料，請檢查網路後再試。';
+      return;
+    }
+    clearNode(postReportListEl);
+    if (!rows.length) {
+      const li = document.createElement('li');
+      li.className = 'hint';
+      li.textContent = '目前沒有被檢舉的貼文。';
+      postReportListEl.append(li);
+      postReportMsg.textContent = '';
+      return;
+    }
+    rows.forEach((entry) => postReportListEl.append(postReportRow(entry)));
+    postReportMsg.textContent = '共 ' + rows.length + ' 篇被檢舉。';
+    postReportMsg.classList.add('ok');
+  }
+
+  function postReportRow(entry) {
+    const li = document.createElement('li');
+    const head = document.createElement('div');
+    head.className = 'rp-head';
+    const title = document.createElement('b');
+    title.textContent = entry.title + '（' + entry.who + ' 的' + (entry.type === 'g' ? '遊戲檔案' : '文章') + '）';
+    const when = document.createElement('span');
+    when.textContent = entry.reports.length + ' 次檢舉';
+    head.append(title, when);
+
+    const text = document.createElement('p');
+    text.className = 'rp-text';
+    text.textContent = entry.text;
+
+    const reasons = document.createElement('p');
+    reasons.className = 'rp-text';
+    const counts = new Map();
+    entry.reports.forEach((f) => counts.set(f.r, (counts.get(f.r) || 0) + 1));
+    reasons.textContent = '原因：' + [...counts.entries()]
+      .map(([r, n]) => (window.reportReasonLabel ? window.reportReasonLabel(r) : r) + ' ×' + n)
+      .join('、');
+
+    const actions = document.createElement('div');
+    actions.className = 'rp-actions';
+
+    const ignore = document.createElement('button');
+    ignore.type = 'button';
+    ignore.className = 'pill thin';
+    ignore.textContent = '忽略';
+    ignore.setAttribute('aria-label', '忽略 ' + entry.title + ' 的檢舉');
+    ignore.addEventListener('click', async () => {
+      ignore.disabled = true;
+      try {
+        await window.resolvePostReports(entry, 'ignore');
+        await drawPostReports();
+      } catch (e) {
+        ignore.disabled = false;
+        postReportMsg.textContent = '操作失敗，請檢查網路後再試。';
+        postReportMsg.classList.remove('ok');
+      }
+    });
+
+    const del = document.createElement('button');
+    del.type = 'button';
+    del.className = 'pill thin';
+    del.textContent = '刪除';
+    del.setAttribute('aria-label', '刪除 ' + entry.title + ' 這篇貼文');
+    let armed = 0;
+    del.addEventListener('click', async () => {
+      const now = Date.now();
+      if (!armed || now - armed > 4000) {
+        armed = now;
+        del.textContent = '再按一次';
+        del.classList.add('solid');
+        return;
+      }
+      del.disabled = true;
+      try {
+        await window.resolvePostReports(entry, 'delete');
+        await drawPostReports();
+      } catch (e) {
+        del.disabled = false;
+        del.textContent = '刪除';
+        del.classList.remove('solid');
+        postReportMsg.textContent = '刪除失敗，請檢查網路後再試。';
+        postReportMsg.classList.remove('ok');
+      }
+    });
+
+    actions.append(ignore, del);
+    li.append(head, text, reasons, actions);
+    return li;
+  }
 
   async function drawAuthors() {
     const list = await allAuthors();
