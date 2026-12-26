@@ -171,10 +171,35 @@
     if (!res.ok || !json || json.status !== 1) throw new Error('HTTP ' + res.status);
   }
 
-  /* ---------- 名字列：頭像＋名字（會員顏色／徽章／稱號／「會員」標記） ---------- */
+  /* ---------- 名字列：頭像＋名字（會員顏色／徽章／稱號／「會員」標記）；點名字打開玩家小卡 ---------- */
+  const isAuthorName = (name) => {
+    const key = nameKey(name);
+    return Array.isArray(window.AUTHORS) && window.AUTHORS.some((a) => a && nameKey(a.name) === key);
+  };
+  function openCommunityCard(name) {
+    if (!window.openPlayerCard) return;
+    const key = nameKey(name);
+    const postCount = posts.filter((p) => p && nameKey(p.n) === key).length;
+    let commentCount = 0;
+    posts.forEach((p) => {
+      (Array.isArray(p.c) ? p.c : []).forEach((c) => {
+        if (c && nameKey(c.n) === key) commentCount++;
+      });
+    });
+    window.openPlayerCard(name, '社區發文 ' + postCount + ' 篇・留言 ' + commentCount + ' 則');
+  }
   function whoBox(name) {
-    const wrap = document.createElement('span');
-    wrap.className = 'cm-who';
+    const clickable = !isAuthorName(name);
+    const wrap = document.createElement(clickable ? 'button' : 'span');
+    if (clickable) {
+      wrap.type = 'button';
+      wrap.className = 'c-who cm-who';
+      wrap.setAttribute('aria-haspopup', 'dialog');
+      wrap.setAttribute('aria-label', '檢視 ' + name + ' 的玩家小卡');
+      wrap.addEventListener('click', () => openCommunityCard(name));
+    } else {
+      wrap.className = 'cm-who';
+    }
     const st = memberStyle(name);
     if (window.buildAvatar) wrap.append(window.buildAvatar(name, st ? st.av : '', st ? st.oc : ''));
     const b = document.createElement('b');

@@ -1,0 +1,5246 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#08101f" />
+  <title>Turbo Drift</title>
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      overflow: hidden;
+      background: #08101f;
+      color: #fff;
+      font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", "Noto Sans TC", "PingFang TC", sans-serif;
+      -webkit-user-select: none;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+      overscroll-behavior: none;
+    }
+
+    #scene {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      touch-action: none;
+    }
+
+    #hud {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+    }
+
+    .panel {
+      position: absolute;
+      background: rgba(8, 14, 26, 0.55);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 16px;
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
+    }
+
+    .mono {
+      font-variant-numeric: tabular-nums;
+      font-feature-settings: "tnum";
+    }
+
+    /* ---------- 左上：圈數 / 時間 / 里程 ---------- */
+    .stats {
+      top: calc(12px + env(safe-area-inset-top));
+      left: 12px;
+      padding: 8px 12px;
+      min-width: 150px;
+    }
+    .stats .row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      line-height: 1.62;
+    }
+    .stats .k {
+      font-size: 10px;
+      letter-spacing: 0.16em;
+      color: rgba(255, 255, 255, 0.5);
+      font-weight: 600;
+    }
+    .stats .v {
+      font-size: 13px;
+      font-weight: 700;
+    }
+    .stats .v.hi { color: #ffd76a; }
+
+    /* ---------- 右上：小地圖 ---------- */
+    .map {
+      top: calc(12px + env(safe-area-inset-top));
+      right: 12px;
+      width: 106px;
+      height: 106px;
+      padding: 7px;
+    }
+    #minimap { display: block; width: 100%; height: 100%; }
+
+    .chips {
+      position: absolute;
+      top: calc(126px + env(safe-area-inset-top));
+      right: 12px;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 6px;
+    }
+    .chip {
+      pointer-events: auto;
+      padding: 6px 11px;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      color: rgba(255, 255, 255, 0.85);
+      background: rgba(8, 14, 26, 0.6);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      border-radius: 999px;
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      cursor: pointer;
+    }
+    .chip:active { background: rgba(255, 90, 44, 0.55); }
+
+    /* ---------- 警示條 ---------- */
+    .warning {
+      position: absolute;
+      left: 50%;
+      transform: translateX(-50%);
+      top: calc(16px + env(safe-area-inset-top));
+      padding: 6px 14px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 800;
+      letter-spacing: 0.14em;
+      background: rgba(255, 74, 40, 0.88);
+      color: #fff;
+      opacity: 0;
+      transition: opacity 0.18s ease;
+      white-space: nowrap;
+      box-shadow: 0 8px 26px rgba(255, 60, 30, 0.35);
+    }
+    .warning.show { opacity: 1; }
+
+    /* ---------- 中央訊息 ---------- */
+    .message {
+      position: absolute;
+      left: 50%;
+      top: 34%;
+      transform: translate(-50%, -50%) scale(0.92);
+      font-size: clamp(40px, 11vw, 88px);
+      font-weight: 900;
+      letter-spacing: -0.03em;
+      opacity: 0;
+      transition: opacity 0.16s ease, transform 0.16s ease;
+      text-shadow: 0 10px 44px rgba(0, 0, 0, 0.65);
+      white-space: nowrap;
+    }
+    .message.show {
+      opacity: 1;
+      transform: translate(-50%, -50%) scale(1);
+    }
+
+    /* ---------- 儀表板（透明精簡：只保留數字與小儀表，不擋路） ---------- */
+    .dash {
+      left: 50%;
+      transform: translateX(-50%);
+      bottom: calc(158px + env(safe-area-inset-bottom));
+      width: auto;
+      max-width: min(92vw, 330px);
+      padding: 5px 12px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      background: transparent;
+      border: none;
+      border-radius: 0;
+      backdrop-filter: none;
+      -webkit-backdrop-filter: none;
+      box-shadow: none;
+      text-shadow: 0 2px 10px rgba(0, 0, 0, 0.75);
+    }
+    #gauge {
+      width: 62px;
+      height: 62px;
+      display: block;
+      flex: 0 0 auto;
+    }
+    .dash-mid {
+      flex: 1 1 auto;
+      min-width: 0;
+    }
+    .dash-mid .spd {
+      font-size: 26px;
+      font-weight: 800;
+      line-height: 1;
+      letter-spacing: -0.03em;
+    }
+    .dash-mid .spd small {
+      font-size: 10px;
+      letter-spacing: 0.2em;
+      color: rgba(255, 255, 255, 0.5);
+      font-weight: 700;
+      margin-left: 3px;
+    }
+    .dash-mid .sub {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 5px;
+      font-size: 10px;
+      letter-spacing: 0.08em;
+      color: rgba(255, 255, 255, 0.6);
+      font-weight: 700;
+    }
+    .dash-mid .sub b { color: #ffd76a; }
+    .dash-mid .surf {
+      display: inline-block;
+      margin-top: 6px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 10px;
+      font-weight: 800;
+      letter-spacing: 0.1em;
+      background: rgba(255, 255, 255, 0.14);
+    }
+    .pedals {
+      display: flex;
+      gap: 6px;
+      flex: 0 0 auto;
+    }
+    .pedal-wrap {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 3px;
+    }
+    .pedal {
+      width: 12px;
+      height: 44px;
+      border-radius: 6px;
+      background: rgba(255, 255, 255, 0.1);
+      display: flex;
+      align-items: flex-end;
+      overflow: hidden;
+    }
+    .pedal i {
+      display: block;
+      width: 100%;
+      height: 0%;
+      background: linear-gradient(180deg, #5ef0a8, #1b9c62);
+    }
+    .pedal.brake i { background: linear-gradient(180deg, #ffb27a, #ff3b1f); }
+    .pedal-wrap span {
+      font-size: 8px;
+      letter-spacing: 0.06em;
+      color: rgba(255, 255, 255, 0.5);
+    }
+
+    /* ---------- 底部提示 ---------- */
+    .hint {
+      left: 50%;
+      transform: translateX(-50%);
+      bottom: calc(122px + env(safe-area-inset-bottom));
+      padding: 7px 13px;
+      font-size: 11px;
+      color: rgba(255, 255, 255, 0.68);
+      letter-spacing: 0.03em;
+      white-space: nowrap;
+    }
+
+    /* ---------- 觸控按鍵 ---------- */
+    .cluster {
+      position: absolute;
+      bottom: calc(16px + env(safe-area-inset-bottom));
+      display: flex;
+      gap: 10px;
+    }
+    .cluster-left { left: 14px; }
+    .cluster-right {
+      right: 14px;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+    .cluster-right .hb { grid-column: 1 / span 2; height: 42px; font-size: 13px; letter-spacing: 0.16em; }
+
+    .pbtn {
+      pointer-events: auto;
+      width: 68px;
+      height: 68px;
+      border-radius: 20px;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      background: rgba(10, 18, 32, 0.6);
+      color: #fff;
+      font-size: 21px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      touch-action: none;
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      transition: background 0.1s ease, transform 0.1s ease;
+    }
+    .pbtn.gas { background: rgba(52, 214, 140, 0.24); }
+    .pbtn.brake { background: rgba(255, 90, 44, 0.22); }
+    .pbtn.hb { background: rgba(255, 206, 74, 0.2); }
+    .pbtn.active { transform: scale(0.94); background: rgba(255, 90, 44, 0.72); }
+
+    /* ---------- 搖桿操控 ---------- */
+    #joyWrap {
+      position: absolute;
+      left: 14px;
+      bottom: calc(16px + env(safe-area-inset-bottom));
+      width: 128px;
+      height: 128px;
+      pointer-events: auto;
+      touch-action: none;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 5;
+    }
+    #joyBase {
+      width: 100%;
+      height: 100%;
+      border-radius: 50%;
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      background: rgba(10, 18, 32, 0.42);
+      position: relative;
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+    }
+    #joyKnob {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: 56px;
+      height: 56px;
+      margin: -28px 0 0 -28px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 35% 30%, #77879e, #2b3648);
+      border: 1px solid rgba(255, 255, 255, 0.32);
+      pointer-events: none;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+    }
+    body.ctl-joy #joyWrap { display: flex; }
+    body.ctl-joy .cluster-left,
+    body.ctl-joy #btnGas,
+    body.ctl-joy #btnBrake { display: none; }
+    body.ctl-btn #joyWrap { display: none !important; }
+
+    /* ---------- 氮氣 / 連擊 / 速度感 ---------- */
+    .pbtn.nos { background: rgba(70, 214, 255, 0.22); }
+    .cluster-right .nos { grid-column: 1 / span 2; height: 42px; font-size: 13px; letter-spacing: 0.16em; }
+
+    .nosbar {
+      margin-top: 6px;
+      width: 100%;
+      height: 5px;
+      border-radius: 3px;
+      background: rgba(255, 255, 255, 0.14);
+      overflow: hidden;
+    }
+    .nosbar i {
+      display: block;
+      height: 100%;
+      width: 100%;
+      background: linear-gradient(90deg, #46d6ff, #8a6bff);
+    }
+    .nosbar.on i { background: linear-gradient(90deg, #d8f9ff, #46d6ff); }
+
+    #combo {
+      position: absolute;
+      left: 14px;
+      top: calc(146px + env(safe-area-inset-top));
+      text-align: left;
+      transform: scale(0.88);
+      transform-origin: left top;
+      opacity: 0;
+      transition: opacity 0.16s ease, transform 0.16s ease;
+      text-shadow: 0 4px 18px rgba(0, 0, 0, 0.65);
+      pointer-events: none;
+    }
+    #combo.show { opacity: 1; transform: scale(1); }
+    #combo .c1 { font-size: 27px; font-weight: 900; letter-spacing: -0.02em; color: #ffd76a; }
+    #combo .c2 { font-size: 12px; font-weight: 800; letter-spacing: 0.16em; color: rgba(255, 255, 255, 0.72); }
+
+    /* ---------- 電影感暗角 ---------- */
+    #vignette {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      background: radial-gradient(ellipse at 50% 46%, rgba(0, 0, 0, 0) 48%, rgba(4, 8, 18, 0.36) 100%);
+    }
+
+    #speedfx {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      opacity: 0;
+      background:
+        radial-gradient(circle at 50% 52%, rgba(0, 0, 0, 0) 34%, rgba(0, 0, 0, 0.6) 100%),
+        radial-gradient(circle at 50% 52%, rgba(70, 214, 255, 0) 42%, rgba(70, 214, 255, 0.42) 100%);
+    }
+
+    /* ---------- 完賽畫面 ---------- */
+    .finish {
+      position: absolute;
+      inset: 0;
+      display: grid;
+      place-items: center;
+      background: rgba(4, 8, 16, 0.72);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      pointer-events: auto;
+      z-index: 12;
+    }
+    .finish.hidden { display: none; }
+    .finish .card {
+      width: min(84vw, 340px);
+      padding: 24px 22px 20px;
+      text-align: center;
+      background: rgba(12, 20, 36, 0.9);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 22px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.5);
+    }
+    .finish h1 {
+      margin: 0 0 16px;
+      font-size: 28px;
+      letter-spacing: 0.04em;
+    }
+    .finish .frow {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      padding: 8px 0;
+      font-size: 13px;
+      color: rgba(255, 255, 255, 0.66);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    }
+    .finish .frow b {
+      font-size: 18px;
+      color: #fff;
+    }
+    .finish button {
+      pointer-events: auto;
+      margin-top: 18px;
+      width: 100%;
+      padding: 13px 0;
+      border: none;
+      border-radius: 14px;
+      background: linear-gradient(90deg, #ff7a2c, #ff3b1f);
+      color: #fff;
+      font-size: 15px;
+      font-weight: 800;
+      letter-spacing: 0.1em;
+      cursor: pointer;
+    }
+
+    /* ---------- 載入 / 錯誤提示 ---------- */
+    .boot {
+      position: fixed;
+      inset: 0;
+      z-index: 30;
+      display: grid;
+      place-items: center;
+      background: #08101f;
+      color: rgba(255, 255, 255, 0.82);
+      transition: opacity 0.35s ease;
+    }
+    .boot.hidden {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
+    .boot .boot-inner {
+      padding: 0 24px;
+      text-align: center;
+      font-size: 15px;
+      letter-spacing: 0.14em;
+      line-height: 1.8;
+    }
+    .boot-spinner {
+      width: 34px;
+      height: 34px;
+      margin: 0 auto 16px;
+      border-radius: 50%;
+      border: 2px solid rgba(255, 255, 255, 0.16);
+      border-top-color: #ff5a2c;
+      animation: bootspin 0.9s linear infinite;
+    }
+    @keyframes bootspin {
+      to { transform: rotate(360deg); }
+    }
+    .boot-error {
+      letter-spacing: 0.04em;
+      font-size: 13px;
+      color: #ff9a7a;
+      word-break: break-word;
+      line-height: 1.7;
+    }
+    .boot-sub {
+      margin-top: 12px;
+      font-size: 11px;
+      letter-spacing: 0.06em;
+      line-height: 1.7;
+      color: rgba(255, 255, 255, 0.45);
+    }
+
+    /* ---------- 主畫面／地圖選擇 ---------- */
+    .game-menu {
+      position: fixed;
+      inset: 0;
+      z-index: 25;
+      display: grid;
+      place-items: center;
+      padding: 20px;
+      background: rgba(4, 8, 16, 0.78);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+    }
+    .game-menu.hidden { display: none; }
+    .game-menu .menu-card {
+      width: min(92vw, 380px);
+      padding: 22px 20px;
+      border-radius: 22px;
+      background: rgba(12, 20, 36, 0.94);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+    }
+    .game-menu h2 {
+      margin: 0 0 4px;
+      font-size: 22px;
+      letter-spacing: 0.06em;
+    }
+    .game-menu .menu-sub {
+      margin: 0 0 16px;
+      font-size: 12px;
+      line-height: 1.6;
+      color: rgba(255, 255, 255, 0.52);
+      letter-spacing: 0.04em;
+    }
+    .menu-list { display: grid; gap: 9px; }
+    .game-menu h3 {
+      margin: 16px 0 8px;
+      font-size: 12px;
+      letter-spacing: 0.18em;
+      color: rgba(255, 255, 255, 0.5);
+      font-weight: 700;
+    }
+    .game-menu .menu-card {
+      max-height: 86vh;
+      overflow-y: auto;
+    }
+    .map-btn {
+      pointer-events: auto;
+      text-align: left;
+      padding: 13px 15px;
+      border-radius: 16px;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      background: rgba(255, 255, 255, 0.06);
+      color: #fff;
+      font-size: 16px;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      cursor: pointer;
+    }
+    .map-btn span {
+      display: block;
+      margin-top: 4px;
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      color: rgba(255, 255, 255, 0.55);
+    }
+    .map-btn.on {
+      border-color: #ff7a2c;
+      background: rgba(255, 90, 44, 0.22);
+    }
+    .menu-start {
+      pointer-events: auto;
+      margin-top: 16px;
+      width: 100%;
+      padding: 14px 0;
+      border: none;
+      border-radius: 14px;
+      background: linear-gradient(90deg, #ff7a2c, #ff3b1f);
+      color: #fff;
+      font-size: 15px;
+      font-weight: 800;
+      letter-spacing: 0.1em;
+      cursor: pointer;
+    }
+
+    .errbar {
+      position: fixed;
+      left: 50%;
+      bottom: calc(14px + env(safe-area-inset-bottom));
+      transform: translateX(-50%);
+      z-index: 40;
+      display: none;
+      max-width: min(88vw, 420px);
+      padding: 10px 14px;
+      border-radius: 12px;
+      background: rgba(120, 24, 12, 0.94);
+      border: 1px solid rgba(255, 130, 90, 0.5);
+      color: #fff;
+      font-size: 12px;
+      line-height: 1.55;
+      word-break: break-word;
+      pointer-events: none;
+    }
+    .errbar.show { display: block; }
+
+    /* ---------- 桌機滑鼠：收起觸控鍵 ---------- */
+    @media (hover: hover) and (pointer: fine) {
+      .cluster { display: none; }
+      #joyWrap { display: none !important; }
+      .dash { bottom: calc(16px + env(safe-area-inset-bottom)); }
+      .hint { bottom: calc(140px + env(safe-area-inset-bottom)); }
+    }
+  </style>
+</head>
+<body>
+  <div id="boot" class="boot">
+    <div class="boot-inner">
+      <div class="boot-spinner"></div>
+      <p id="bootMsg">載入中…</p>
+      <p id="bootSub" class="boot-sub"></p>
+    </div>
+  </div>
+
+  <div id="errbar" class="errbar"></div>
+
+  <script>
+    /* 早期錯誤攔截：任何載入或執行錯誤都會顯示在畫面上，不會無聲全黑 */
+    (function () {
+      var bootEl = document.getElementById('boot');
+      var bootMsgEl = document.getElementById('bootMsg');
+      var errEl = document.getElementById('errbar');
+
+      function showError(text) {
+        if (!text) return;
+        if (errEl) {
+          errEl.textContent = text;
+          errEl.classList.add('show');
+        }
+        if (bootEl && !bootEl.classList.contains('hidden') && bootMsgEl) {
+          bootMsgEl.classList.add('boot-error');
+          bootMsgEl.textContent = text;
+        }
+      }
+
+      window.showGameError = showError;
+
+      window.addEventListener('error', function (e) {
+        showError('錯誤：' + (e && e.message ? e.message : '未知錯誤'));
+      });
+
+      window.addEventListener('unhandledrejection', function (e) {
+        showError('錯誤：' + String(e && e.reason ? e.reason : e));
+      });
+
+      document.addEventListener('error', function (e) {
+        var t = e.target;
+        if (t && (t.tagName === 'SCRIPT' || t.tagName === 'LINK')) {
+          var url = t.getAttribute('src') || t.getAttribute('href') || t.currentSrc || '';
+          // 3D 引擎由下方載入器負責重試，這裡不重複報錯
+          if (url.indexOf('three') >= 0) return;
+          showError('資源載入失敗：<' + String(t.tagName).toLowerCase() + '> ' + (url || '（無路徑）'));
+        }
+      }, true);
+    })();
+  </script>
+
+  <canvas id="scene"></canvas>
+  <div id="vignette"></div>
+  <div id="speedfx"></div>
+
+  <div id="hud">
+    <div class="panel stats">
+      <div class="row"><span class="k">LAP</span><span class="v mono" id="lapVal">1 / 3</span></div>
+      <div class="row"><span class="k">POS</span><span class="v mono" id="posVal">1 / 3</span></div>
+      <div class="row"><span class="k">TIME</span><span class="v mono" id="timeVal">0:00.00</span></div>
+      <div class="row"><span class="k">BEST</span><span class="v mono" id="bestVal">--:--</span></div>
+      <div class="row"><span class="k">ODO</span><span class="v mono hi" id="odoVal">0.00 km</span></div>
+    </div>
+
+    <div class="panel map"><canvas id="minimap"></canvas></div>
+
+    <div class="chips">
+      <button id="modeBtn" class="chip">操控：搖桿</button>
+      <button id="styleBtn" class="chip">玩法：街機</button>
+      <button id="lapBtn" class="chip">圈數：3</button>
+      <button id="mapBtn" class="chip">地圖</button>
+      <button id="carBtn" class="chip">車輛</button>
+      <button id="camBtn" class="chip">視角：第三人稱</button>
+      <button id="muteBtn" class="chip">音效 ON</button>
+      <button id="resetBtn" class="chip">重置</button>
+    </div>
+
+    <div id="warning" class="warning"></div>
+    <div id="message" class="message"></div>
+    <div id="combo">
+      <div class="c1">x1.0</div>
+      <div class="c2">DRIFT</div>
+    </div>
+
+    <div class="panel dash">
+      <canvas id="gauge"></canvas>
+      <div class="dash-mid">
+        <div class="spd mono"><span id="speedVal">0</span><small>KM/H</small></div>
+        <div class="sub mono">
+          <span id="carVal">街跑</span>
+          <span>檔位 <b id="gearVal">1</b></span>
+          <span>RPM <b id="rpmVal">900</b></span>
+          <span>漂移 <b id="driftVal">0</b></span>
+        </div>
+        <div class="surf" id="surfVal">柏油</div>
+        <div class="nosbar" id="nosWrap"><i id="nosBar"></i></div>
+      </div>
+      <div class="pedals">
+        <div class="pedal-wrap">
+          <div class="pedal"><i id="thrBar"></i></div>
+          <span>油門</span>
+        </div>
+        <div class="pedal-wrap">
+          <div class="pedal brake"><i id="brkBar"></i></div>
+          <span>煞車</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel hint">搖桿轉向（下拉煞車）· 氮氣加速 · 手煞甩尾 · C 切換視角 · 右上可切換操控與玩法</div>
+
+    <div id="joyWrap"><div id="joyBase"><div id="joyKnob"></div></div></div>
+    <div class="cluster cluster-left">
+      <button class="pbtn" id="btnLeft">◀</button>
+      <button class="pbtn" id="btnRight">▶</button>
+    </div>
+    <div class="cluster cluster-right">
+      <button class="pbtn hb" id="btnHand">手煞</button>
+      <button class="pbtn nos" id="btnNos">氮氣</button>
+      <button class="pbtn brake" id="btnBrake">▼</button>
+      <button class="pbtn gas" id="btnGas">▲</button>
+    </div>
+
+    <div id="finish" class="finish hidden">
+      <div class="card">
+        <h1>完賽</h1>
+        <div class="frow"><span>名次</span><b class="mono" id="fPos">1 / 3</b></div>
+        <div class="frow"><span>總時間</span><b class="mono" id="fTotal">--:--</b></div>
+        <div class="frow"><span>最快圈</span><b class="mono" id="fBest">--:--</b></div>
+        <div class="frow"><span>漂移分</span><b class="mono" id="fDrift">0</b></div>
+        <div class="frow"><span>最佳連擊</span><b class="mono" id="fCombo">x1.0</b></div>
+        <div class="frow"><span>最高時速</span><b class="mono" id="fTop">0 km/h</b></div>
+        <button id="againBtn">再玩一次</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="menu" class="game-menu hidden">
+    <div class="menu-card">
+      <h2>選擇賽道</h2>
+      <p class="menu-sub">街區 · 荒野 · 山地 · 海岸 · 高速公路 · 夜城　—　比賽中也可從右上角「地圖」隨時切換</p>
+      <div class="menu-list" id="menuList"></div>
+      <h3 class="menu-h3">選擇車輛</h3>
+      <div class="menu-list" id="carList"></div>
+      <button id="menuStart" class="menu-start">開始競速</button>
+    </div>
+  </div>
+
+  <script src="./vendor/three.min.js"></script>
+
+  <script>
+    /* 遊戲主體包成函式：本機引擎檔抓不到時會自動改用 CDN 再啟動 */
+    let gameStarted = false;
+
+    function startGame() {
+      if (gameStarted || !window.THREE) return;
+      gameStarted = true;
+      try {
+
+    /* =========================================================
+       基本設定
+    ========================================================= */
+    const CONFIG = {
+      samples: 720,
+      halfWidth: 9,
+    };
+
+    const CAR = {
+      mass: 1280,
+      inertia: 1750,
+      wheelbase: 2.62,
+      cgFront: 1.16,        // 重心到前軸
+      cgRear: 1.46,         // 重心到後軸
+      cgHeight: 0.52,
+      trackWidth: 1.88,
+      wheelR: 0.34,
+      brakeForce: 14500,
+      reverseForce: 3600,
+      cdA: 0.82,
+      topSpeed: 76,
+      finalDrive: 3.55,
+      torque: 400,
+      grip: 1,
+      handling: 1,
+      latGrip: 1,
+      name: '街跑',
+    };
+
+    /* ---------- 車種 ---------- */
+    const CARS = [
+      {
+        id: 'street',
+        name: '街跑',
+        desc: '均衡好上手',
+        color: 0xf0321a,
+        width: 1.86, length: 4.0, height: 0.62, cabinH: 0.56, wing: true,
+        stats: { mass: 1280, torque: 400, topSpeed: 76, brakeForce: 14500, cdA: 0.82, grip: 1.0, handling: 1.0, latGrip: 1.0 },
+      },
+      {
+        id: 'muscle',
+        name: '肌肉車',
+        desc: '極速高・轉向偏鈍',
+        color: 0x3a6fd8,
+        width: 2.06, length: 4.6, height: 0.74, cabinH: 0.5, wing: false,
+        stats: { mass: 1660, torque: 560, topSpeed: 86, brakeForce: 15600, cdA: 0.95, grip: 0.94, handling: 0.8, latGrip: 0.94 },
+      },
+      {
+        id: 'offroad',
+        name: '越野車',
+        desc: '抓地強・不易甩尾',
+        color: 0x2fa15e,
+        width: 1.98, length: 4.1, height: 0.82, cabinH: 0.68, wing: false,
+        stats: { mass: 1520, torque: 460, topSpeed: 64, brakeForce: 16000, cdA: 1.0, grip: 1.12, handling: 1.06, latGrip: 1.14 },
+      },
+      {
+        id: 'proto',
+        name: '原型賽車',
+        desc: '極速與操控兼備',
+        color: 0xf5c518,
+        width: 1.9, length: 4.2, height: 0.46, cabinH: 0.42, wing: true,
+        stats: { mass: 1050, torque: 500, topSpeed: 92, brakeForce: 17500, cdA: 0.68, grip: 1.14, handling: 1.2, latGrip: 1.04 },
+      },
+    ];
+
+    function applyCarStats(def) {
+      CAR.mass = def.stats.mass;
+      CAR.inertia = 1400 + def.stats.mass * 0.22;
+      CAR.torque = def.stats.torque;
+      CAR.topSpeed = def.stats.topSpeed;
+      CAR.brakeForce = def.stats.brakeForce;
+      CAR.cdA = def.stats.cdA;
+      CAR.grip = def.stats.grip;
+      CAR.handling = def.stats.handling;
+      CAR.latGrip = def.stats.latGrip;
+      CAR.name = def.name;
+    }
+
+    const GEARS = [3.36, 2.19, 1.62, 1.26, 1.02, 0.84];
+    const IDLE_RPM = 900;
+    const LIMIT_RPM = 7400;
+
+    const SURF = {
+      asphalt: { mu: 1.10, roll: 0.014, label: '柏油', color: '#8f959f' },
+      wet:     { mu: 0.84, roll: 0.020, label: '濕滑', color: '#4f7ba8' },
+      ice:     { mu: 0.24, roll: 0.006, label: '結冰', color: '#bfe6ff' },
+      gravel:  { mu: 0.70, roll: 0.055, label: '碎石', color: '#c9a878' },
+      grass:   { mu: 0.50, roll: 0.130, label: '草地', color: '#5f8a45' },
+    };
+
+    const TAU = Math.PI * 2;
+    const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
+    const lerp = (a, b, t) => a + (b - a) * t;
+    const damp = (a, b, lambda, dt) => THREE.MathUtils.damp(a, b, lambda, dt);
+
+    /* =========================================================
+       渲染器 / 場景 / 相機
+    ========================================================= */
+    const canvas = document.getElementById('scene');
+    const renderer = new THREE.WebGLRenderer({
+      canvas,
+      antialias: true,
+      powerPreference: 'high-performance',
+      // 保留繪圖緩衝：部分 web view 在前後景切換時會清空 canvas，造成整片黑
+      preserveDrawingBuffer: true,
+    });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setSize(window.innerWidth, window.innerHeight, false);
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.05;
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+
+    const scene = new THREE.Scene();
+    scene.fog = new THREE.Fog(0xa9c8ec, 200, 560);
+
+    const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 2400);
+    camera.position.set(0, 8, -16);
+    scene.add(camera);
+
+    /* ---------- 天空（漸層 + 太陽光暈 + 雲層 + 星空） ---------- */
+    const SUN_DIR = new THREE.Vector3(90, 140, 70).normalize();
+    const skyMat = new THREE.ShaderMaterial({
+      side: THREE.BackSide,
+      depthWrite: false,
+      fog: false,
+      uniforms: {
+        uTop: { value: new THREE.Color('#14468f') },
+        uMid: { value: new THREE.Color('#8cbdf2') },
+        uBot: { value: new THREE.Color('#f7e8d1') },
+        uSunDir: { value: SUN_DIR.clone() },
+        uSunCol: { value: new THREE.Color('#fff2d0') },
+        uCloudCol: { value: new THREE.Color('#ffffff') },
+        uCloud: { value: 0.6 },
+        uStars: { value: 0 },
+        uTime: { value: 0 },
+      },
+      vertexShader: `
+        varying vec3 vPos;
+        void main() {
+          vPos = position;
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        }
+      `,
+      fragmentShader: `
+        uniform vec3 uTop;
+        uniform vec3 uMid;
+        uniform vec3 uBot;
+        uniform vec3 uSunDir;
+        uniform vec3 uSunCol;
+        uniform vec3 uCloudCol;
+        uniform float uCloud;
+        uniform float uStars;
+        uniform float uTime;
+        varying vec3 vPos;
+
+        float hash21(vec2 p) {
+          p = fract(p * vec2(123.34, 345.45));
+          p += dot(p, p + 34.345);
+          return fract(p.x * p.y);
+        }
+        float vnoise(vec2 p) {
+          vec2 i = floor(p);
+          vec2 f = fract(p);
+          vec2 u = f * f * (3.0 - 2.0 * f);
+          float a = hash21(i);
+          float b = hash21(i + vec2(1.0, 0.0));
+          float c = hash21(i + vec2(0.0, 1.0));
+          float d = hash21(i + vec2(1.0, 1.0));
+          return mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
+        }
+        float fbm(vec2 p) {
+          float v = 0.0;
+          float amp = 0.5;
+          for (int i = 0; i < 4; i++) {
+            v += amp * vnoise(p);
+            p = p * 2.04 + vec2(11.3, 7.7);
+            amp *= 0.5;
+          }
+          return v;
+        }
+
+        void main() {
+          vec3 dir = normalize(vPos);
+          float h = dir.y;
+          vec3 col = mix(uBot, uMid, smoothstep(-0.06, 0.26, h));
+          col = mix(col, uTop, smoothstep(0.18, 0.82, h));
+
+          vec3 sdir = normalize(uSunDir);
+          float sd = max(dot(dir, sdir), 0.0);
+          float disc = smoothstep(0.9990, 0.9996, sd);
+          float halo = pow(sd, 26.0) * 0.35 + pow(sd, 5.0) * 0.12;
+          col += uSunCol * (disc * 1.8 + halo);
+
+          if (uStars > 0.001 && h > 0.02) {
+            vec2 sp = dir.xz / (h + 0.28) * 46.0;
+            float rnd = hash21(floor(sp));
+            float star = smoothstep(0.972, 0.998, rnd);
+            float tw = 0.65 + 0.35 * sin(uTime * 2.6 + rnd * 97.0);
+            col += vec3(0.85, 0.92, 1.0) * star * tw * uStars * smoothstep(0.02, 0.3, h);
+          }
+
+          if (uCloud > 0.001 && h > 0.015) {
+            vec2 cp = dir.xz / (h + 0.16) * 0.6 + vec2(uTime * 0.0045, uTime * 0.0022);
+            float c = fbm(cp * 2.1);
+            float mask = smoothstep(0.50, 0.82, c) * smoothstep(0.015, 0.20, h);
+            float sunSide = pow(sd, 3.0) * 0.35;
+            vec3 ccol = mix(uCloudCol * 0.72, uCloudCol * 1.06 + uSunCol * sunSide, smoothstep(0.52, 0.92, c));
+            col = mix(col, ccol, clamp(mask * uCloud, 0.0, 0.92));
+          }
+
+          gl_FragColor = vec4(pow(max(col, vec3(0.0)), vec3(0.4545)), 1.0);
+        }
+      `,
+    });
+    const sky = new THREE.Mesh(new THREE.SphereGeometry(1200, 32, 16), skyMat);
+    sky.frustumCulled = false;
+    scene.add(sky);
+
+    /* ---------- 燈光 ---------- */
+    const hemiLight = new THREE.HemisphereLight(0xbdd9ff, 0x3e5a34, 1.35);
+    scene.add(hemiLight);
+
+    const sun = new THREE.DirectionalLight(0xfff2d2, 2.3);
+    sun.position.set(90, 140, 70);
+    sun.castShadow = true;
+    sun.shadow.mapSize.set(2048, 2048);
+    sun.shadow.bias = -0.0007;
+    const shadowCam = sun.shadow.camera;
+    shadowCam.left = -58;
+    shadowCam.right = 58;
+    shadowCam.top = 58;
+    shadowCam.bottom = -58;
+    shadowCam.near = 20;
+    shadowCam.far = 420;
+    shadowCam.updateProjectionMatrix();
+    scene.add(sun);
+    scene.add(sun.target);
+
+    /* =========================================================
+       程式化貼圖
+    ========================================================= */
+    function makeCanvas(w, h) {
+      const c = document.createElement('canvas');
+      c.width = w;
+      c.height = h;
+      return c;
+    }
+
+    function asphaltTexture(base, speckle) {
+      const W = 256, H = 512;
+      const c = makeCanvas(W, H);
+      const g = c.getContext('2d');
+      g.fillStyle = base;
+      g.fillRect(0, 0, W, H);
+
+      // 大面積色斑，破除單調
+      for (let i = 0; i < 26; i++) {
+        const x = Math.random() * W, y = Math.random() * H;
+        const r = 18 + Math.random() * 60;
+        const grd = g.createRadialGradient(x, y, 0, x, y, r);
+        const dark = Math.random() < 0.5;
+        grd.addColorStop(0, dark ? 'rgba(0,0,0,0.13)' : 'rgba(255,255,255,0.05)');
+        grd.addColorStop(1, 'rgba(0,0,0,0)');
+        g.fillStyle = grd;
+        g.fillRect(x - r, y - r, r * 2, r * 2);
+      }
+
+      // 輪胎磨損的兩條深色帶
+      const wear = g.createLinearGradient(0, 0, W, 0);
+      wear.addColorStop(0.0, 'rgba(0,0,0,0)');
+      wear.addColorStop(0.28, 'rgba(0,0,0,0.11)');
+      wear.addColorStop(0.42, 'rgba(0,0,0,0.02)');
+      wear.addColorStop(0.58, 'rgba(0,0,0,0.02)');
+      wear.addColorStop(0.72, 'rgba(0,0,0,0.11)');
+      wear.addColorStop(1.0, 'rgba(0,0,0,0)');
+      g.fillStyle = wear;
+      g.fillRect(0, 0, W, H);
+
+      // 瀝青顆粒
+      for (let i = 0; i < 24000; i++) {
+        const r = Math.random();
+        g.fillStyle = r < 0.42
+          ? 'rgba(255,255,255,' + (speckle * (0.6 + Math.random() * 0.9)) + ')'
+          : r < 0.86 ? 'rgba(0,0,0,0.16)' : 'rgba(255,255,255,0.02)';
+        const s = 0.6 + Math.random() * 1.8;
+        g.fillRect(Math.random() * W, Math.random() * H, s, s);
+      }
+
+      // 細裂縫
+      g.strokeStyle = 'rgba(0,0,0,0.32)';
+      g.lineWidth = 1;
+      for (let i = 0; i < 7; i++) {
+        let x = Math.random() * W;
+        let y = Math.random() * H;
+        g.beginPath();
+        g.moveTo(x, y);
+        for (let k = 0; k < 5; k++) {
+          x += (Math.random() - 0.5) * 44;
+          y += 14 + Math.random() * 44;
+          g.lineTo(x, y);
+        }
+        g.stroke();
+      }
+
+      // 邊線
+      g.fillStyle = 'rgba(238,240,244,0.86)';
+      g.fillRect(13, 0, 9, H);
+      g.fillRect(234, 0, 9, H);
+      // 中央虛線
+      g.fillStyle = 'rgba(246,214,110,0.88)';
+      for (let y = 0; y < H; y += 128) g.fillRect(121, y, 12, 76);
+      return finishRoadTexture(c);
+    }
+
+    function wetTexture() {
+      const W = 256, H = 512;
+      const c = makeCanvas(W, H);
+      const g = c.getContext('2d');
+      g.fillStyle = '#232b38';
+      g.fillRect(0, 0, W, H);
+      // 積水反光斑塊
+      for (let i = 0; i < 60; i++) {
+        const x = Math.random() * W, y = Math.random() * H;
+        const rx = 16 + Math.random() * 58, ry = 6 + Math.random() * 20;
+        const grd = g.createRadialGradient(x, y, 0, x, y, rx);
+        grd.addColorStop(0, 'rgba(150,195,235,' + (0.10 + Math.random() * 0.14) + ')');
+        grd.addColorStop(1, 'rgba(150,195,235,0)');
+        g.fillStyle = grd;
+        g.save();
+        g.translate(x, y);
+        g.scale(1, ry / rx);
+        g.beginPath();
+        g.arc(0, 0, rx, 0, TAU);
+        g.fill();
+        g.restore();
+      }
+      // 細小水紋
+      for (let i = 0; i < 2200; i++) {
+        g.fillStyle = 'rgba(190,220,250,' + (0.03 + Math.random() * 0.07) + ')';
+        g.fillRect(Math.random() * W, Math.random() * H, 6 + Math.random() * 18, 1.2);
+      }
+      for (let i = 0; i < 6000; i++) {
+        g.fillStyle = Math.random() < 0.5 ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.12)';
+        g.fillRect(Math.random() * W, Math.random() * H, 1.6, 1.6);
+      }
+      g.fillStyle = 'rgba(232,240,250,0.78)';
+      g.fillRect(13, 0, 9, H);
+      g.fillRect(234, 0, 9, H);
+      g.fillStyle = 'rgba(240,220,140,0.78)';
+      for (let y = 0; y < H; y += 128) g.fillRect(121, y, 12, 76);
+      return finishRoadTexture(c);
+    }
+
+    function iceTexture() {
+      const W = 256, H = 512;
+      const c = makeCanvas(W, H);
+      const g = c.getContext('2d');
+      const grad = g.createLinearGradient(0, 0, W, H);
+      grad.addColorStop(0, '#e6f5ff');
+      grad.addColorStop(0.45, '#bcdcf5');
+      grad.addColorStop(0.7, '#dff1ff');
+      grad.addColorStop(1, '#c4e2fa');
+      g.fillStyle = grad;
+      g.fillRect(0, 0, W, H);
+      // 冰層內部雲霧
+      for (let i = 0; i < 26; i++) {
+        const x = Math.random() * W, y = Math.random() * H, r = 20 + Math.random() * 60;
+        const grd = g.createRadialGradient(x, y, 0, x, y, r);
+        grd.addColorStop(0, Math.random() < 0.5 ? 'rgba(255,255,255,0.35)' : 'rgba(120,170,215,0.25)');
+        grd.addColorStop(1, 'rgba(255,255,255,0)');
+        g.fillStyle = grd;
+        g.fillRect(x - r, y - r, r * 2, r * 2);
+      }
+      // 冰裂
+      g.strokeStyle = 'rgba(110,160,205,0.6)';
+      for (let i = 0; i < 40; i++) {
+        g.lineWidth = 0.6 + Math.random() * 1.4;
+        g.beginPath();
+        let x = Math.random() * W;
+        let y = Math.random() * H;
+        g.moveTo(x, y);
+        for (let k = 0; k < 4; k++) {
+          x += (Math.random() - 0.5) * 60;
+          y += (Math.random() - 0.5) * 80;
+          g.lineTo(x, y);
+        }
+        g.stroke();
+      }
+      // 雪粒反光
+      for (let i = 0; i < 5000; i++) {
+        g.fillStyle = 'rgba(255,255,255,' + (0.15 + Math.random() * 0.55) + ')';
+        const s = 1 + Math.random() * 1.8;
+        g.fillRect(Math.random() * W, Math.random() * H, s, s);
+      }
+      // 邊線（淡）
+      g.fillStyle = 'rgba(120,170,215,0.35)';
+      g.fillRect(13, 0, 7, H);
+      g.fillRect(236, 0, 7, H);
+      return finishRoadTexture(c);
+    }
+
+    function gravelTexture() {
+      const W = 256, H = 512;
+      const c = makeCanvas(W, H);
+      const g = c.getContext('2d');
+      g.fillStyle = '#8a7150';
+      g.fillRect(0, 0, W, H);
+      // 石礫
+      for (let i = 0; i < 7000; i++) {
+        const r = Math.random();
+        g.fillStyle = r < 0.35 ? 'rgba(204,182,146,0.9)' : r < 0.65 ? 'rgba(150,126,94,0.9)' : r < 0.85 ? 'rgba(112,95,72,0.9)' : 'rgba(236,224,204,0.8)';
+        const s = 1.2 + Math.random() * 3.4;
+        g.beginPath();
+        g.ellipse(Math.random() * W, Math.random() * H, s, s * (0.6 + Math.random() * 0.6), Math.random() * TAU, 0, TAU);
+        g.fill();
+      }
+      // 車轍
+      const rut = g.createLinearGradient(0, 0, W, 0);
+      rut.addColorStop(0.0, 'rgba(0,0,0,0)');
+      rut.addColorStop(0.30, 'rgba(0,0,0,0.16)');
+      rut.addColorStop(0.50, 'rgba(0,0,0,0)');
+      rut.addColorStop(0.70, 'rgba(0,0,0,0.16)');
+      rut.addColorStop(1.0, 'rgba(0,0,0,0)');
+      g.fillStyle = rut;
+      g.fillRect(0, 0, W, H);
+      g.fillStyle = 'rgba(238,232,220,0.5)';
+      g.fillRect(13, 0, 8, H);
+      g.fillRect(235, 0, 8, H);
+      return finishRoadTexture(c);
+    }
+
+    function finishRoadTexture(c) {
+      const t = new THREE.CanvasTexture(c);
+      t.wrapS = THREE.ClampToEdgeWrapping;
+      t.wrapT = THREE.RepeatWrapping;
+      t.colorSpace = THREE.SRGBColorSpace;
+      t.anisotropy = renderer.capabilities.getMaxAnisotropy();
+      return t;
+    }
+
+    function makeCurbTexture() {
+      const c = makeCanvas(16, 64);
+      const g = c.getContext('2d');
+      g.fillStyle = '#eef1f4';
+      g.fillRect(0, 0, 16, 64);
+      g.fillStyle = '#dd3a28';
+      g.fillRect(0, 0, 16, 32);
+      g.fillStyle = 'rgba(0,0,0,0.18)';
+      g.fillRect(0, 30, 16, 4);
+      const t = new THREE.CanvasTexture(c);
+      t.wrapS = THREE.RepeatWrapping;
+      t.wrapT = THREE.RepeatWrapping;
+      t.colorSpace = THREE.SRGBColorSpace;
+      t.anisotropy = renderer.capabilities.getMaxAnisotropy();
+      return t;
+    }
+
+    function makeGrassTexture() {
+      const S = 256;
+      const c = makeCanvas(S, S);
+      const g = c.getContext('2d');
+      g.fillStyle = '#5f8a45';
+      g.fillRect(0, 0, S, S);
+      for (let i = 0; i < 16; i++) {
+        const x = Math.random() * S, y = Math.random() * S, r = 22 + Math.random() * 60;
+        const grd = g.createRadialGradient(x, y, 0, x, y, r);
+        grd.addColorStop(0, Math.random() < 0.5 ? 'rgba(0,0,0,0.10)' : 'rgba(255,255,255,0.06)');
+        grd.addColorStop(1, 'rgba(0,0,0,0)');
+        g.fillStyle = grd;
+        g.fillRect(x - r, y - r, r * 2, r * 2);
+      }
+      // 草葉
+      for (let i = 0; i < 14000; i++) {
+        const r = Math.random();
+        g.fillStyle = r < 0.42 ? 'rgba(88,128,62,0.9)' : r < 0.76 ? 'rgba(116,156,76,0.85)' : 'rgba(64,98,48,0.85)';
+        const x = Math.random() * S, y = Math.random() * S;
+        g.fillRect(x, y, 1.4, 3 + Math.random() * 4);
+      }
+      const t = new THREE.CanvasTexture(c);
+      t.wrapS = THREE.RepeatWrapping;
+      t.wrapT = THREE.RepeatWrapping;
+      t.repeat.set(90, 90);
+      t.colorSpace = THREE.SRGBColorSpace;
+      t.anisotropy = renderer.capabilities.getMaxAnisotropy();
+      return t;
+    }
+
+    function makeCheckerTexture() {
+      const c = makeCanvas(64, 16);
+      const g = c.getContext('2d');
+      for (let y = 0; y < 2; y++) {
+        for (let x = 0; x < 8; x++) {
+          g.fillStyle = (x + y) % 2 === 0 ? '#f2f4f8' : '#11151d';
+          g.fillRect(x * 8, y * 8, 8, 8);
+        }
+      }
+      const t = new THREE.CanvasTexture(c);
+      t.wrapS = THREE.RepeatWrapping;
+      t.wrapT = THREE.ClampToEdgeWrapping;
+      t.repeat.set(6, 1);
+      t.colorSpace = THREE.SRGBColorSpace;
+      return t;
+    }
+
+    /* ---------- 建築外牆貼圖：4m x 4m 一單位，內含 2 x 2 扇窗 ---------- */
+    const FACADE_WIN = { x: 34, y: 26, w: 60, h: 78 };
+
+    function drawWindow(g, x, y, w, h, glassA, glassB) {
+      // 窗框
+      g.fillStyle = 'rgba(255,255,255,0.55)';
+      g.fillRect(x - 4, y - 4, w + 8, h + 8);
+      // 玻璃
+      const grd = g.createLinearGradient(x, y, x + w, y + h);
+      grd.addColorStop(0, glassA);
+      grd.addColorStop(1, glassB);
+      g.fillStyle = grd;
+      g.fillRect(x, y, w, h);
+      // 玻璃斜向反光
+      g.fillStyle = 'rgba(255,255,255,0.15)';
+      g.beginPath();
+      g.moveTo(x, y + h * 0.58);
+      g.lineTo(x + w * 0.55, y);
+      g.lineTo(x + w, y);
+      g.lineTo(x + w, y + h * 0.26);
+      g.closePath();
+      g.fill();
+      // 窗台陰影
+      g.fillStyle = 'rgba(0,0,0,0.18)';
+      g.fillRect(x - 6, y + h + 4, w + 12, 6);
+    }
+
+    function facadeCanvas(kind) {
+      const S = 256;
+      const c = makeCanvas(S, S);
+      const g = c.getContext('2d');
+
+      if (kind === 'glass') {
+        // 玻璃帷幕大樓
+        g.fillStyle = '#dbe6f2';
+        g.fillRect(0, 0, S, S);
+        for (let ry = 0; ry < 4; ry++) {
+          for (let rx = 0; rx < 4; rx++) {
+            const x = rx * 64 + 3, y = ry * 64 + 4;
+            const shade = 0.50 + Math.random() * 0.35;
+            const grd = g.createLinearGradient(x, y, x + 58, y + 56);
+            grd.addColorStop(0, 'rgba(66,106,146,' + shade + ')');
+            grd.addColorStop(0.5, 'rgba(128,174,214,' + (shade * 0.85) + ')');
+            grd.addColorStop(1, 'rgba(44,78,114,' + shade + ')');
+            g.fillStyle = grd;
+            g.fillRect(x, y, 58, 56);
+            g.fillStyle = 'rgba(255,255,255,0.13)';
+            g.beginPath();
+            g.moveTo(x, y + 34);
+            g.lineTo(x + 34, y);
+            g.lineTo(x + 52, y);
+            g.lineTo(x, y + 52);
+            g.closePath();
+            g.fill();
+          }
+        }
+        g.strokeStyle = 'rgba(40,56,74,0.7)';
+        g.lineWidth = 4;
+        for (let i = 0; i <= 4; i++) {
+          g.beginPath(); g.moveTo(0, i * 64); g.lineTo(S, i * 64); g.stroke();
+          g.beginPath(); g.moveTo(i * 64, 0); g.lineTo(i * 64, S); g.stroke();
+        }
+      } else if (kind === 'brick') {
+        // 紅磚 / 陶土外牆
+        g.fillStyle = '#e7c9b4';
+        g.fillRect(0, 0, S, S);
+        g.strokeStyle = 'rgba(150,100,72,0.32)';
+        g.lineWidth = 1;
+        for (let y = 0; y < S; y += 12) {
+          g.beginPath(); g.moveTo(0, y); g.lineTo(S, y); g.stroke();
+          const off = ((y / 12) | 0) % 2 === 0 ? 0 : 16;
+          for (let x = off; x < S; x += 32) {
+            g.beginPath(); g.moveTo(x, y); g.lineTo(x, y + 12); g.stroke();
+          }
+        }
+        for (let cy = 0; cy < 2; cy++) {
+          for (let cx = 0; cx < 2; cx++) {
+            const wx = cx * 128 + FACADE_WIN.x, wy = cy * 128 + FACADE_WIN.y;
+            drawWindow(g, wx, wy, FACADE_WIN.w, FACADE_WIN.h, '#243242', '#41566a');
+            if (Math.random() < 0.4) {
+              g.fillStyle = 'rgba(178,118,78,0.55)';
+              g.fillRect(wx, wy, FACADE_WIN.w, 18);
+            }
+          }
+        }
+        g.fillStyle = 'rgba(120,84,60,0.32)';
+        for (let y = 0; y < S; y += 128) g.fillRect(0, y, S, 4);
+      } else if (kind === 'modern') {
+        // 現代混凝土 + 水平窗帶
+        g.fillStyle = '#dfe2e6';
+        g.fillRect(0, 0, S, S);
+        for (let cy = 0; cy < 2; cy++) {
+          const y = cy * 128 + 30;
+          g.fillStyle = '#2c3a4c';
+          g.fillRect(10, y, S - 20, 66);
+          const grd = g.createLinearGradient(0, y, 0, y + 66);
+          grd.addColorStop(0, 'rgba(120,160,200,0.5)');
+          grd.addColorStop(1, 'rgba(24,36,52,0.55)');
+          g.fillStyle = grd;
+          g.fillRect(10, y, S - 20, 66);
+          g.fillStyle = 'rgba(210,216,224,0.75)';
+          for (let x = 10; x <= S - 10; x += 31) g.fillRect(x, y, 3, 66);
+          g.fillStyle = 'rgba(0,0,0,0.18)';
+          g.fillRect(6, y + 70, S - 12, 5);
+        }
+        for (let i = 0; i < 4000; i++) {
+          g.fillStyle = Math.random() < 0.5 ? 'rgba(0,0,0,0.05)' : 'rgba(255,255,255,0.06)';
+          g.fillRect(Math.random() * S, Math.random() * S, 2, 2);
+        }
+      } else {
+        // stone：米色粉刷外牆 + 獨立窗
+        g.fillStyle = '#eeeae2';
+        g.fillRect(0, 0, S, S);
+        for (let i = 0; i < 6000; i++) {
+          g.fillStyle = Math.random() < 0.5 ? 'rgba(0,0,0,0.035)' : 'rgba(255,255,255,0.05)';
+          g.fillRect(Math.random() * S, Math.random() * S, 2.4, 2.4);
+        }
+        g.fillStyle = 'rgba(0,0,0,0.07)';
+        for (let y = 0; y < S; y += 128) g.fillRect(0, y, S, 3);
+        for (let cy = 0; cy < 2; cy++) {
+          for (let cx = 0; cx < 2; cx++) {
+            const wx = cx * 128 + FACADE_WIN.x, wy = cy * 128 + FACADE_WIN.y;
+            drawWindow(g, wx, wy, FACADE_WIN.w, FACADE_WIN.h, '#1d2a38', '#3b526c');
+            const style = Math.random();
+            if (style < 0.3) {
+              // 窗下冷氣機
+              g.fillStyle = 'rgba(92,100,110,0.85)';
+              g.fillRect(wx + 8, wy + FACADE_WIN.h + 12, 30, 16);
+              g.fillStyle = 'rgba(40,46,54,0.6)';
+              g.fillRect(wx + 11, wy + FACADE_WIN.h + 15, 24, 4);
+            } else if (style < 0.46) {
+              // 小陽台欄杆
+              g.fillStyle = 'rgba(60,70,84,0.5)';
+              g.fillRect(wx - 6, wy + FACADE_WIN.h + 8, FACADE_WIN.w + 12, 4);
+            }
+          }
+        }
+      }
+      return c;
+    }
+
+    function makeFacadeTexture(kind) {
+      const t = new THREE.CanvasTexture(facadeCanvas(kind));
+      t.wrapS = THREE.RepeatWrapping;
+      t.wrapT = THREE.RepeatWrapping;
+      t.colorSpace = THREE.SRGBColorSpace;
+      t.anisotropy = renderer.capabilities.getMaxAnisotropy();
+      return t;
+    }
+
+    // 夜間點亮窗戶的自發光貼圖（與外牆窗格對齊）
+    function makeFacadeEmissive(kind) {
+      const S = 256;
+      const c = makeCanvas(S, S);
+      const g = c.getContext('2d');
+      g.fillStyle = '#000000';
+      g.fillRect(0, 0, S, S);
+      const cols = ['#ffd88a', '#ffc46a', '#ffb14e', '#cfe8ff'];
+      if (kind === 'glass') {
+        for (let ry = 0; ry < 4; ry++) {
+          for (let rx = 0; rx < 4; rx++) {
+            if (Math.random() < 0.72) continue;
+            g.globalAlpha = 0.25 + Math.random() * 0.6;
+            g.fillStyle = cols[(Math.random() * cols.length) | 0];
+            g.fillRect(rx * 64 + 6, ry * 64 + 7, 52, 50);
+          }
+        }
+      } else {
+        for (let cy = 0; cy < 2; cy++) {
+          for (let cx = 0; cx < 2; cx++) {
+            if (Math.random() < 0.58) continue;
+            const wx = cx * 128 + FACADE_WIN.x, wy = cy * 128 + FACADE_WIN.y;
+            g.globalAlpha = 0.35 + Math.random() * 0.65;
+            g.fillStyle = cols[(Math.random() * cols.length) | 0];
+            g.fillRect(wx, wy, FACADE_WIN.w, FACADE_WIN.h);
+            if (Math.random() < 0.5) {
+              g.globalAlpha *= 0.6;
+              g.fillStyle = '#000000';
+              g.fillRect(wx + 6, wy + FACADE_WIN.h * 0.55, FACADE_WIN.w * 0.4, FACADE_WIN.h * 0.45);
+            }
+          }
+        }
+      }
+      g.globalAlpha = 1;
+      const t = new THREE.CanvasTexture(c);
+      t.wrapS = THREE.RepeatWrapping;
+      t.wrapT = THREE.RepeatWrapping;
+      t.colorSpace = THREE.SRGBColorSpace;
+      t.anisotropy = renderer.capabilities.getMaxAnisotropy();
+      return t;
+    }
+
+    /* ---------- 屋頂 / 混凝土 ---------- */
+    function makeRoofTexture() {
+      const S = 128;
+      const c = makeCanvas(S, S);
+      const g = c.getContext('2d');
+      g.fillStyle = '#b9bcc2';
+      g.fillRect(0, 0, S, S);
+      g.strokeStyle = 'rgba(0,0,0,0.16)';
+      g.lineWidth = 2;
+      for (let i = 0; i <= S; i += 32) {
+        g.beginPath(); g.moveTo(i, 0); g.lineTo(i, S); g.stroke();
+        g.beginPath(); g.moveTo(0, i); g.lineTo(S, i); g.stroke();
+      }
+      for (let i = 0; i < 2600; i++) {
+        g.fillStyle = Math.random() < 0.5 ? 'rgba(0,0,0,0.08)' : 'rgba(255,255,255,0.08)';
+        g.fillRect(Math.random() * S, Math.random() * S, 2, 2);
+      }
+      const t = new THREE.CanvasTexture(c);
+      t.wrapS = THREE.RepeatWrapping;
+      t.wrapT = THREE.RepeatWrapping;
+      t.colorSpace = THREE.SRGBColorSpace;
+      t.anisotropy = renderer.capabilities.getMaxAnisotropy();
+      return t;
+    }
+
+    /* ---------- 輪圈貼圖（貼在輪胎側面圓盤） ---------- */
+    function makeWheelFaceTexture() {
+      const S = 128;
+      const c = makeCanvas(S, S);
+      const g = c.getContext('2d');
+      g.fillStyle = '#0d0f14';
+      g.fillRect(0, 0, S, S);
+      const rim = g.createRadialGradient(56, 54, 4, 64, 64, 40);
+      rim.addColorStop(0, '#eef2f8');
+      rim.addColorStop(0.6, '#9aa6b8');
+      rim.addColorStop(1, '#5b6676');
+      g.fillStyle = rim;
+      g.beginPath();
+      g.arc(64, 64, 38, 0, TAU);
+      g.fill();
+      g.strokeStyle = '#2b3340';
+      g.lineWidth = 7;
+      for (let i = 0; i < 5; i++) {
+        const a = (i / 5) * TAU;
+        g.beginPath();
+        g.moveTo(64, 64);
+        g.lineTo(64 + Math.cos(a) * 34, 64 + Math.sin(a) * 34);
+        g.stroke();
+      }
+      g.fillStyle = '#39424f';
+      g.beginPath();
+      g.arc(64, 64, 11, 0, TAU);
+      g.fill();
+      g.strokeStyle = 'rgba(0,0,0,0.5)';
+      g.lineWidth = 4;
+      g.beginPath();
+      g.arc(64, 64, 60, 0, TAU);
+      g.stroke();
+      const t = new THREE.CanvasTexture(c);
+      t.colorSpace = THREE.SRGBColorSpace;
+      t.anisotropy = renderer.capabilities.getMaxAnisotropy();
+      return t;
+    }
+
+    /* ---------- 柔光精靈（車燈 / 燈光光暈） ---------- */
+    function makeGlowSpriteTexture() {
+      const S = 64;
+      const c = makeCanvas(S, S);
+      const g = c.getContext('2d');
+      const grd = g.createRadialGradient(S / 2, S / 2, 0, S / 2, S / 2, S / 2);
+      grd.addColorStop(0, 'rgba(255,255,255,1)');
+      grd.addColorStop(0.28, 'rgba(255,255,255,0.62)');
+      grd.addColorStop(0.6, 'rgba(255,255,255,0.16)');
+      grd.addColorStop(1, 'rgba(255,255,255,0)');
+      g.fillStyle = grd;
+      g.fillRect(0, 0, S, S);
+      const t = new THREE.CanvasTexture(c);
+      t.colorSpace = THREE.SRGBColorSpace;
+      return t;
+    }
+
+    /* =========================================================
+       地圖設定
+    ========================================================= */
+    const MAPS = [
+      {
+        id: 'city',
+        name: '街區',
+        desc: '霓虹街道 · 積水路面 · 高速彎',
+        halfWidth: 9.5,
+        radius: (a) => 110 + 24 * Math.sin(a * 3) + 11 * Math.sin(a * 5 + 0.7),
+        zones: [
+          { from: 0.00, to: 0.22, surface: 'asphalt' },
+          { from: 0.22, to: 0.31, surface: 'wet' },
+          { from: 0.31, to: 0.52, surface: 'asphalt' },
+          { from: 0.52, to: 0.60, surface: 'gravel' },
+          { from: 0.60, to: 0.82, surface: 'asphalt' },
+          { from: 0.82, to: 0.92, surface: 'wet' },
+          { from: 0.92, to: 1.00, surface: 'asphalt' },
+        ],
+        sky: ['#101a3e', '#7b8fbd', '#e6cdb0'],
+        fog: { color: 0x93a2bb, near: 200, far: 540 },
+        sun: { color: 0xffe1bb, intensity: 2.0 },
+        cloud: 0.62, cloudCol: '#ffe9cf', stars: 0,
+        exposure: 1.06,
+        props: 'city',
+      },
+      {
+        id: 'wild',
+        name: '荒野',
+        desc: '砂石直道 · 峽谷斷崖',
+        halfWidth: 10,
+        radius: (a) => 124 + 40 * Math.sin(a * 2 + 0.4) + 18 * Math.sin(a * 4),
+        zones: [
+          { from: 0.00, to: 0.18, surface: 'gravel' },
+          { from: 0.18, to: 0.40, surface: 'asphalt' },
+          { from: 0.40, to: 0.55, surface: 'gravel' },
+          { from: 0.55, to: 0.68, surface: 'asphalt', cliff: true },
+          { from: 0.68, to: 0.86, surface: 'gravel' },
+          { from: 0.86, to: 1.00, surface: 'asphalt' },
+        ],
+        sky: ['#25518c', '#a9cbe8', '#f6dfb2'],
+        fog: { color: 0xe0c9a4, near: 220, far: 600 },
+        sun: { color: 0xffe6bb, intensity: 2.5 },
+        cloud: 0.45, cloudCol: '#fff3dc', stars: 0,
+        exposure: 1.08,
+        props: 'wild',
+      },
+      {
+        id: 'mountain',
+        name: '山地',
+        desc: '積雪路面 · 狹窄髮夾彎',
+        halfWidth: 8.4,
+        radius: (a) => 102 + 34 * Math.sin(a * 2 + 1.9) + 22 * Math.sin(a * 5 + 0.3),
+        zones: [
+          { from: 0.00, to: 0.14, surface: 'asphalt' },
+          { from: 0.14, to: 0.28, surface: 'ice' },
+          { from: 0.28, to: 0.42, surface: 'asphalt' },
+          { from: 0.42, to: 0.52, surface: 'gravel' },
+          { from: 0.52, to: 0.63, surface: 'asphalt', cliff: true },
+          { from: 0.63, to: 0.76, surface: 'asphalt' },
+          { from: 0.76, to: 0.88, surface: 'ice' },
+          { from: 0.88, to: 1.00, surface: 'asphalt' },
+        ],
+        sky: ['#123a6e', '#7fb0dd', '#eef4fa'],
+        fog: { color: 0xc6d7e8, near: 210, far: 580 },
+        sun: { color: 0xeaf2ff, intensity: 2.3 },
+        cloud: 0.6, cloudCol: '#ffffff', stars: 0,
+        exposure: 1.06,
+        props: 'mountain',
+      },
+      {
+        id: 'coast',
+        name: '海岸',
+        desc: '臨海高速彎 · 濕滑浪花',
+        halfWidth: 10.5,
+        radius: (a) => 128 + 30 * Math.sin(a * 2 + 2.4) + 15 * Math.sin(a * 3 + 1.1),
+        zones: [
+          { from: 0.00, to: 0.20, surface: 'asphalt' },
+          { from: 0.20, to: 0.34, surface: 'wet' },
+          { from: 0.34, to: 0.52, surface: 'asphalt' },
+          { from: 0.52, to: 0.64, surface: 'wet' },
+          { from: 0.64, to: 0.80, surface: 'gravel' },
+          { from: 0.80, to: 0.92, surface: 'asphalt' },
+          { from: 0.92, to: 1.00, surface: 'wet' },
+        ],
+        sky: ['#0d3f74', '#67a9dc', '#ffe9c6'],
+        fog: { color: 0xbcd8ec, near: 250, far: 660 },
+        sun: { color: 0xfff1d2, intensity: 2.5 },
+        cloud: 0.55, cloudCol: '#ffffff', stars: 0,
+        exposure: 1.08,
+        props: 'coast',
+        water: true,
+        groundRadius: 200,
+        hemi: 1.45,
+      },
+      {
+        id: 'highway',
+        name: '高速公路',
+        desc: '超寬直道 · 極速衝刺',
+        halfWidth: 12,
+        radius: (a) => 152 + 24 * Math.sin(a * 2 + 0.2) + 9 * Math.sin(a * 4 + 1.4),
+        zones: [
+          { from: 0.00, to: 0.30, surface: 'asphalt' },
+          { from: 0.30, to: 0.40, surface: 'wet' },
+          { from: 0.40, to: 0.66, surface: 'asphalt' },
+          { from: 0.66, to: 0.74, surface: 'gravel' },
+          { from: 0.74, to: 1.00, surface: 'asphalt' },
+        ],
+        sky: ['#1b2f63', '#8fa8d6', '#ffcf9a'],
+        fog: { color: 0xd8c6b0, near: 280, far: 720 },
+        sun: { color: 0xffe3ba, intensity: 2.3 },
+        cloud: 0.6, cloudCol: '#ffe6cc', stars: 0,
+        exposure: 1.06,
+        props: 'highway',
+        hemi: 1.3,
+      },
+      {
+        id: 'night',
+        name: '夜城',
+        desc: '霓虹夜色 · 街道急彎',
+        halfWidth: 9,
+        radius: (a) => 98 + 28 * Math.sin(a * 3 + 1.2) + 13 * Math.sin(a * 5 + 0.4),
+        zones: [
+          { from: 0.00, to: 0.24, surface: 'asphalt' },
+          { from: 0.24, to: 0.34, surface: 'wet' },
+          { from: 0.34, to: 0.58, surface: 'asphalt' },
+          { from: 0.58, to: 0.70, surface: 'wet' },
+          { from: 0.70, to: 0.86, surface: 'asphalt' },
+          { from: 0.86, to: 1.00, surface: 'wet' },
+        ],
+        sky: ['#04070f', '#131a3a', '#4a2350'],
+        fog: { color: 0x121a30, near: 120, far: 420 },
+        sun: { color: 0x9db4ff, intensity: 1.5 },
+        cloud: 0.28, cloudCol: '#39406b', stars: 1,
+        night: true,
+        exposure: 1.12,
+        props: 'night',
+        hemi: 0.8,
+      },
+    ];
+
+    let currentMap = MAPS[0];
+    let CENTER = [];
+    let TANGENTS = [];
+    let NORMALS = [];
+    let N = 0;
+    let ZONES = [];
+    let SEG = [];
+    let CUM = [];
+    let CURV = [];
+    let TRACK_LEN = 1;
+
+    function buildTrackGeometry(map) {
+      const CTRL = 30;
+      const controlPoints = [];
+      for (let i = 0; i < CTRL; i++) {
+        const a = (i / CTRL) * TAU;
+        const r = map.radius(a);
+        controlPoints.push(new THREE.Vector3(Math.cos(a) * r, 0, Math.sin(a) * r));
+      }
+      const curve = new THREE.CatmullRomCurve3(controlPoints, true, 'centripetal', 0.5);
+      CENTER = curve.getSpacedPoints(CONFIG.samples);
+      CENTER.pop();
+      N = CENTER.length;
+
+      TANGENTS = [];
+      NORMALS = [];
+      for (let i = 0; i < N; i++) {
+        const prev = CENTER[(i - 1 + N) % N];
+        const next = CENTER[(i + 1) % N];
+        const t = new THREE.Vector3().subVectors(next, prev);
+        t.y = 0;
+        t.normalize();
+        TANGENTS.push(t);
+        NORMALS.push(new THREE.Vector3(t.z, 0, -t.x));
+      }
+      ZONES = map.zones;
+      CONFIG.halfWidth = map.halfWidth;
+
+      /* ---------- 弧長 / 曲率（AI 跑線與排名用） ---------- */
+      SEG = [];
+      CUM = [];
+      CURV = [];
+      let acc = 0;
+      for (let i = 0; i < N; i++) {
+        CUM.push(acc);
+        const d = CENTER[i].distanceTo(CENTER[(i + 1) % N]);
+        SEG.push(d);
+        acc += d;
+      }
+      TRACK_LEN = acc > 0.001 ? acc : 1;
+
+      const K = 6;
+      for (let i = 0; i < N; i++) {
+        const t0 = TANGENTS[i];
+        const t1 = TANGENTS[(i + K) % N];
+        const dot = clamp(t0.x * t1.x + t0.z * t1.z, -1, 1);
+        const dTheta = Math.acos(dot);
+        let ds = 0;
+        for (let k = 0; k < K; k++) ds += SEG[(i + k) % N];
+        CURV.push(ds > 0.001 ? dTheta / ds : 0);
+      }
+    }
+
+    buildTrackGeometry(MAPS[0]);
+
+    /* ---------- 路面分區 ---------- */
+    function zoneAt(index) {
+      const f = index / N;
+      for (let i = 0; i < ZONES.length; i++) {
+        if (f >= ZONES[i].from && f < ZONES[i].to) return ZONES[i];
+      }
+      return ZONES[ZONES.length - 1];
+    }
+
+    function buildBand(i0, i1, innerOffset, outerOffset, y, vTile) {
+      const count = i1 - i0;
+      const positions = [];
+      const uvs = [];
+      const indices = [];
+      let dist = 0;
+      let prev = null;
+
+      for (let k = 0; k <= count; k++) {
+        const idx = ((i0 + k) % N + N) % N;
+        const c = CENTER[idx];
+        const nrm = NORMALS[idx];
+        positions.push(
+          c.x + nrm.x * innerOffset, y, c.z + nrm.z * innerOffset,
+          c.x + nrm.x * outerOffset, y, c.z + nrm.z * outerOffset
+        );
+        if (prev) dist += c.distanceTo(prev);
+        prev = c;
+        const v = dist / vTile;
+        uvs.push(0, v, 1, v);
+        if (k > 0) {
+          const b0 = (k - 1) * 2;
+          indices.push(b0, b0 + 2, b0 + 1, b0 + 2, b0 + 3, b0 + 1);
+        }
+      }
+
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+      geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+      geo.setIndex(indices);
+      geo.computeVertexNormals();
+      return geo;
+    }
+
+    function buildWall(i0, i1, offset, topY, bottomY, extraOut) {
+      const count = i1 - i0;
+      const positions = [];
+      const indices = [];
+      for (let k = 0; k <= count; k++) {
+        const idx = ((i0 + k) % N + N) % N;
+        const c = CENTER[idx];
+        const nrm = NORMALS[idx];
+        const x = c.x + nrm.x * offset;
+        const z = c.z + nrm.z * offset;
+        positions.push(x, topY, z, x, bottomY, z);
+        if (k > 0) {
+          const b0 = (k - 1) * 2;
+          indices.push(b0, b0 + 2, b0 + 1, b0 + 2, b0 + 3, b0 + 1);
+        }
+      }
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+      geo.setIndex(indices);
+      geo.computeVertexNormals();
+      return geo;
+    }
+
+    function nearestOnTrack(x, z) {
+      let best = Infinity;
+      let bestIndex = 0;
+      for (let i = 0; i < N; i++) {
+        const dx = x - CENTER[i].x;
+        const dz = z - CENTER[i].z;
+        const d2 = dx * dx + dz * dz;
+        if (d2 < best) {
+          best = d2;
+          bestIndex = i;
+        }
+      }
+      const c = CENTER[bestIndex];
+      const n = NORMALS[bestIndex];
+      const lateral = (x - c.x) * n.x + (z - c.z) * n.z;
+      return { index: bestIndex, dist: Math.sqrt(best), lateral: lateral };
+    }
+
+    function coarseDistanceToTrack(x, z) {
+      let best = Infinity;
+      let bestIndex = 0;
+      for (let i = 0; i < N; i += 3) {
+        const dx = x - CENTER[i].x;
+        const dz = z - CENTER[i].z;
+        const d2 = dx * dx + dz * dz;
+        if (d2 < best) {
+          best = d2;
+          bestIndex = i;
+        }
+      }
+      return { dist: Math.sqrt(best), index: bestIndex };
+    }
+
+    const ROAD_Y = 0.02;
+    const CLIFF_DEPTH = -16;
+
+    /* ---------- 地面貼圖（依地圖色系） ---------- */
+    function makeGroundTexture(base, speckle) {
+      const S = 256;
+      const c = makeCanvas(S, S);
+      const g = c.getContext('2d');
+      g.fillStyle = base;
+      g.fillRect(0, 0, S, S);
+      // 大塊明暗變化，降低重複感
+      for (let i = 0; i < 18; i++) {
+        const x = Math.random() * S, y = Math.random() * S, r = 20 + Math.random() * 70;
+        const grd = g.createRadialGradient(x, y, 0, x, y, r);
+        grd.addColorStop(0, Math.random() < 0.5 ? 'rgba(0,0,0,0.10)' : 'rgba(255,255,255,0.06)');
+        grd.addColorStop(1, 'rgba(0,0,0,0)');
+        g.fillStyle = grd;
+        g.fillRect(x - r, y - r, r * 2, r * 2);
+      }
+      for (let i = 0; i < 16000; i++) {
+        g.fillStyle = speckle;
+        g.globalAlpha = 0.25 + Math.random() * 0.6;
+        const s = Math.random() * 2.4 + 0.6;
+        g.fillRect(Math.random() * S, Math.random() * S, s, s);
+      }
+      g.globalAlpha = 1;
+      const t = new THREE.CanvasTexture(c);
+      t.wrapS = THREE.RepeatWrapping;
+      t.wrapT = THREE.RepeatWrapping;
+      t.repeat.set(90, 90);
+      t.colorSpace = THREE.SRGBColorSpace;
+      t.anisotropy = renderer.capabilities.getMaxAnisotropy();
+      return t;
+    }
+
+    /* ---------- 共用材質（只建立一次） ---------- */
+    const roadMats = {
+      asphalt: new THREE.MeshStandardMaterial({ map: asphaltTexture('#3b3e45', 0.045), roughness: 0.95, metalness: 0.02 }),
+      wet: new THREE.MeshStandardMaterial({ map: wetTexture(), roughness: 0.36, metalness: 0.45 }),
+      ice: new THREE.MeshStandardMaterial({ map: iceTexture(), roughness: 0.12, metalness: 0.35 }),
+      gravel: new THREE.MeshStandardMaterial({ map: gravelTexture(), roughness: 1, metalness: 0 }),
+    };
+
+    const curbMat = new THREE.MeshStandardMaterial({ map: makeCurbTexture(), roughness: 0.85, metalness: 0 });
+    const chasmMat = new THREE.MeshStandardMaterial({ color: 0x141c28, roughness: 1, metalness: 0, side: THREE.DoubleSide });
+
+    const groundMats = {
+      city: new THREE.MeshStandardMaterial({ map: makeGroundTexture('#4b4f57', 'rgba(255,255,255,0.05)'), roughness: 1 }),
+      wild: new THREE.MeshStandardMaterial({ map: makeGroundTexture('#c3a06a', 'rgba(120,90,50,0.25)'), roughness: 1 }),
+      mountain: new THREE.MeshStandardMaterial({ map: makeGroundTexture('#4e6349', 'rgba(160,180,150,0.18)'), roughness: 1 }),
+      coast: new THREE.MeshStandardMaterial({ map: makeGroundTexture('#d8c396', 'rgba(150,124,84,0.22)'), roughness: 1 }),
+      highway: new THREE.MeshStandardMaterial({ map: makeGroundTexture('#575d63', 'rgba(255,255,255,0.05)'), roughness: 1 }),
+      night: new THREE.MeshStandardMaterial({ map: makeGroundTexture('#22262f', 'rgba(120,140,180,0.14)'), roughness: 1 }),
+    };
+
+    /* ---------- 水面：動態波浪 + 天空反射 + 岸邊浪花 ---------- */
+    const waterUniforms = {
+      uTime: { value: 0 },
+      uDeep: { value: new THREE.Color(0x0b3760) },
+      uShallow: { value: new THREE.Color(0x1c86ad) },
+      uSky: { value: new THREE.Color(0x9ec8e8) },
+      uSunCol: { value: new THREE.Color(0xfff0d0) },
+      uSunDir: { value: SUN_DIR.clone() },
+      uShore: { value: 200 },
+      uFogColor: { value: new THREE.Color(0xbcd8ec) },
+      uFogNear: { value: 250 },
+      uFogFar: { value: 660 },
+    };
+    const waterMat = new THREE.ShaderMaterial({
+      uniforms: waterUniforms,
+      vertexShader: `
+        varying vec3 vWorld;
+        void main() {
+          vec4 wp = modelMatrix * vec4(position, 1.0);
+          vWorld = wp.xyz;
+          gl_Position = projectionMatrix * viewMatrix * wp;
+        }
+      `,
+      fragmentShader: `
+        uniform float uTime;
+        uniform vec3 uDeep;
+        uniform vec3 uShallow;
+        uniform vec3 uSky;
+        uniform vec3 uSunCol;
+        uniform vec3 uSunDir;
+        uniform vec3 uFogColor;
+        uniform float uFogNear;
+        uniform float uFogFar;
+        uniform float uShore;
+        varying vec3 vWorld;
+
+        float hash21(vec2 p) {
+          p = fract(p * vec2(123.34, 345.45));
+          p += dot(p, p + 34.345);
+          return fract(p.x * p.y);
+        }
+        float vnoise(vec2 p) {
+          vec2 i = floor(p);
+          vec2 f = fract(p);
+          vec2 u = f * f * (3.0 - 2.0 * f);
+          float a = hash21(i);
+          float b = hash21(i + vec2(1.0, 0.0));
+          float c = hash21(i + vec2(0.0, 1.0));
+          float d = hash21(i + vec2(1.0, 1.0));
+          return mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
+        }
+        float waves(vec2 p) {
+          float t = uTime;
+          float h = vnoise(p * 0.16 + vec2(t * 0.045, -t * 0.03));
+          h += vnoise(p * 0.42 + vec2(-t * 0.07, t * 0.05)) * 0.5;
+          h += sin(p.x * 0.5 + p.y * 0.32 + t * 1.1) * 0.16;
+          return h;
+        }
+
+        void main() {
+          vec2 p = vWorld.xz;
+          float e = 0.6;
+          float h0 = waves(p);
+          float hx = waves(p + vec2(e, 0.0));
+          float hz = waves(p + vec2(0.0, e));
+          vec3 n = normalize(vec3((h0 - hx) * 3.2, e, (h0 - hz) * 3.2));
+
+          vec3 V = normalize(cameraPosition - vWorld);
+          float fres = pow(1.0 - max(dot(n, V), 0.0), 4.0);
+          vec3 col = mix(uDeep, uShallow, 0.35 + 0.4 * (n.y - 0.6));
+          col = mix(col, uSky, clamp(fres, 0.0, 0.85));
+
+          vec3 H = normalize(normalize(uSunDir) + V);
+          float spec = pow(max(dot(n, H), 0.0), 120.0);
+          col += uSunCol * spec * 1.6;
+
+          float r = length(p);
+          float foamBand = smoothstep(uShore - 4.0, uShore + 1.5, r) * (1.0 - smoothstep(uShore + 1.5, uShore + 15.0, r));
+          float foam = foamBand * (0.55 + 0.45 * sin(r * 1.2 - uTime * 1.6 + h0 * 6.0));
+          col = mix(col, vec3(0.94, 0.98, 1.0), clamp(foam, 0.0, 1.0) * 0.85);
+
+          float dist = length(cameraPosition - vWorld);
+          float fogF = smoothstep(uFogNear, uFogFar, dist);
+          col = mix(col, uFogColor, fogF * 0.9);
+
+          gl_FragColor = vec4(pow(max(col, vec3(0.0)), vec3(0.4545)), 1.0);
+        }
+      `,
+    });
+
+    /* ---------- 建築外牆 / 屋頂 / 金屬材質（只建立一次） ---------- */
+    const facadeTexs = {
+      stone: makeFacadeTexture('stone'),
+      brick: makeFacadeTexture('brick'),
+      modern: makeFacadeTexture('modern'),
+      glass: makeFacadeTexture('glass'),
+    };
+    const facadeEmis = {
+      stone: makeFacadeEmissive('stone'),
+      brick: makeFacadeEmissive('brick'),
+      glass: makeFacadeEmissive('glass'),
+    };
+    const facadeMats = {
+      stone: new THREE.MeshStandardMaterial({ map: facadeTexs.stone, roughness: 0.92, metalness: 0.02, vertexColors: true }),
+      brick: new THREE.MeshStandardMaterial({ map: facadeTexs.brick, roughness: 0.95, metalness: 0.0, vertexColors: true }),
+      modern: new THREE.MeshStandardMaterial({ map: facadeTexs.modern, roughness: 0.8, metalness: 0.1, vertexColors: true }),
+      glass: new THREE.MeshStandardMaterial({ map: facadeTexs.glass, roughness: 0.18, metalness: 0.3, vertexColors: true }),
+      nightStone: new THREE.MeshStandardMaterial({
+        map: facadeTexs.stone, emissiveMap: facadeEmis.stone, emissive: 0xffffff, emissiveIntensity: 1.25,
+        roughness: 0.9, metalness: 0.05, vertexColors: true,
+      }),
+      nightBrick: new THREE.MeshStandardMaterial({
+        map: facadeTexs.brick, emissiveMap: facadeEmis.brick, emissive: 0xffffff, emissiveIntensity: 1.25,
+        roughness: 0.92, metalness: 0.03, vertexColors: true,
+      }),
+      nightGlass: new THREE.MeshStandardMaterial({
+        map: facadeTexs.glass, emissiveMap: facadeEmis.glass, emissive: 0xffffff, emissiveIntensity: 1.15,
+        roughness: 0.22, metalness: 0.3, vertexColors: true,
+      }),
+    };
+    const roofMat = new THREE.MeshStandardMaterial({ map: makeRoofTexture(), roughness: 0.95, metalness: 0.02, vertexColors: true });
+    const metalMat = new THREE.MeshStandardMaterial({ roughness: 0.5, metalness: 0.35, vertexColors: true });
+    const lampMat = new THREE.MeshStandardMaterial({
+      color: 0xfff6dc, emissive: 0xffe8b0, emissiveIntensity: 2.2, roughness: 0.4, metalness: 0.1,
+    });
+
+    /* ---------- 幾何合併工具：把大量靜態小物件併成單一網格 ---------- */
+    function newMerge() { return { pos: [], nor: [], uv: [], col: [] }; }
+
+    function mergeGeometry(m, geo, matrix, tint) {
+      const g = geo.index ? geo.toNonIndexed() : geo.clone();
+      if (matrix) g.applyMatrix4(matrix);
+      if (!g.attributes.normal) g.computeVertexNormals();
+      const p = g.attributes.position.array;
+      const n = g.attributes.normal.array;
+      const u = g.attributes.uv ? g.attributes.uv.array : null;
+      const r = tint ? tint.r : 1;
+      const gg = tint ? tint.g : 1;
+      const b = tint ? tint.b : 1;
+      const count = g.attributes.position.count;
+      for (let i = 0; i < count; i++) {
+        const i3 = i * 3;
+        m.pos.push(p[i3], p[i3 + 1], p[i3 + 2]);
+        m.nor.push(n[i3], n[i3 + 1], n[i3 + 2]);
+        if (u) m.uv.push(u[i * 2], u[i * 2 + 1]);
+        else m.uv.push(0, 0);
+        m.col.push(r, gg, b);
+      }
+    }
+
+    const _unitBox = new THREE.BoxGeometry(1, 1, 1).toNonIndexed();
+    const BOX_P = _unitBox.attributes.position.array;
+    const BOX_N = _unitBox.attributes.normal.array;
+    const BOX_U = _unitBox.attributes.uv.array;
+    const _boxColor = new THREE.Color();
+
+    // 帶貼圖座標縮放（tile 公尺重複一次）的方塊
+    function pushBox(m, w, h, d, x, y, z, rotY, colorHex, tile) {
+      _boxColor.set(colorHex);
+      const cr = _boxColor.r, cg = _boxColor.g, cb = _boxColor.b;
+      const t = tile || 4;
+      const cs = Math.cos(rotY || 0), sn = Math.sin(rotY || 0);
+      for (let i = 0; i < 36; i++) {
+        const face = (i / 6) | 0;
+        let su, sv;
+        if (face < 2) { su = d; sv = h; }
+        else if (face < 4) { su = w; sv = d; }
+        else { su = w; sv = h; }
+        const i3 = i * 3;
+        const lx = BOX_P[i3] * w;
+        const ly = BOX_P[i3 + 1] * h;
+        const lz = BOX_P[i3 + 2] * d;
+        m.pos.push(x + lx * cs + lz * sn, y + ly, z - lx * sn + lz * cs);
+        const nx = BOX_N[i3], ny = BOX_N[i3 + 1], nz = BOX_N[i3 + 2];
+        m.nor.push(nx * cs + nz * sn, ny, -nx * sn + nz * cs);
+        m.uv.push(BOX_U[i * 2] * su / t, BOX_U[i * 2 + 1] * sv / t);
+        m.col.push(cr, cg, cb);
+      }
+    }
+
+    function mergeToGeometry(m) {
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(m.pos, 3));
+      geo.setAttribute('normal', new THREE.Float32BufferAttribute(m.nor, 3));
+      geo.setAttribute('uv', new THREE.Float32BufferAttribute(m.uv, 2));
+      geo.setAttribute('color', new THREE.Float32BufferAttribute(m.col, 3));
+      geo.computeBoundingSphere();
+      return geo;
+    }
+
+    function mergeToMesh(m, material, cast, receive) {
+      const mesh = new THREE.Mesh(mergeToGeometry(m), material);
+      mesh.castShadow = cast !== false;
+      mesh.receiveShadow = receive === true;
+      return mesh;
+    }
+
+    /* ---------- 發光點（路燈、霓虹的柔光光暈，加法混合） ---------- */
+    const GLOW_MAX = 420;
+    const glowGeo = new THREE.BufferGeometry();
+    const glowPosArr = new Float32Array(GLOW_MAX * 3);
+    const glowColArr = new Float32Array(GLOW_MAX * 3);
+    const glowSizeArr = new Float32Array(GLOW_MAX);
+    glowGeo.setAttribute('position', new THREE.BufferAttribute(glowPosArr, 3));
+    glowGeo.setAttribute('aColor', new THREE.BufferAttribute(glowColArr, 3));
+    glowGeo.setAttribute('aSize', new THREE.BufferAttribute(glowSizeArr, 1));
+    glowGeo.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 4000);
+
+    const glowMat = new THREE.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      vertexShader: `
+        attribute float aSize;
+        attribute vec3 aColor;
+        varying vec3 vColor;
+        void main() {
+          vColor = aColor;
+          vec4 mv = modelViewMatrix * vec4(position, 1.0);
+          gl_PointSize = aSize * (300.0 / max(-mv.z, 1.0));
+          gl_Position = projectionMatrix * mv;
+        }
+      `,
+      fragmentShader: `
+        varying vec3 vColor;
+        void main() {
+          float d = length(gl_PointCoord - 0.5);
+          if (d > 0.5) discard;
+          float a = pow(smoothstep(0.5, 0.0, d), 2.2);
+          gl_FragColor = vec4(vColor, a);
+        }
+      `,
+    });
+
+    const glowPoints = new THREE.Points(glowGeo, glowMat);
+    glowPoints.frustumCulled = false;
+    scene.add(glowPoints);
+
+    let glowCursor = 0;
+    const _glowCol = new THREE.Color();
+
+    function resetGlow() {
+      glowCursor = 0;
+      glowSizeArr.fill(0);
+      glowPosArr.fill(0);
+      glowColArr.fill(0);
+      glowGeo.attributes.position.needsUpdate = true;
+      glowGeo.attributes.aColor.needsUpdate = true;
+      glowGeo.attributes.aSize.needsUpdate = true;
+    }
+
+    function addGlow(x, y, z, size, hex, intensity) {
+      if (glowCursor >= GLOW_MAX) return;
+      const i = glowCursor++;
+      _glowCol.set(hex).convertLinearToSRGB();
+      const k = intensity === undefined ? 1 : intensity;
+      glowPosArr[i * 3] = x;
+      glowPosArr[i * 3 + 1] = y;
+      glowPosArr[i * 3 + 2] = z;
+      glowColArr[i * 3] = _glowCol.r * k;
+      glowColArr[i * 3 + 1] = _glowCol.g * k;
+      glowColArr[i * 3 + 2] = _glowCol.b * k;
+      glowSizeArr[i] = size;
+      glowGeo.attributes.position.needsUpdate = true;
+      glowGeo.attributes.aColor.needsUpdate = true;
+      glowGeo.attributes.aSize.needsUpdate = true;
+    }
+
+    /* ---------- 路燈幾何（燈桿 + 燈臂 / 發光燈頭） ---------- */
+    const lampPoleGeo = (function () {
+      const m = newMerge();
+      mergeGeometry(m, new THREE.CylinderGeometry(0.34, 0.42, 0.5, 8), new THREE.Matrix4().makeTranslation(0, 0.25, 0), null);
+      mergeGeometry(m, new THREE.CylinderGeometry(0.11, 0.16, 8.6, 8), new THREE.Matrix4().makeTranslation(0, 4.3, 0), null);
+      mergeGeometry(m, new THREE.BoxGeometry(0.14, 0.14, 2.5), new THREE.Matrix4().makeTranslation(0, 8.5, 1.2), null);
+      return mergeToGeometry(m);
+    })();
+
+    const lampHeadGeo = (function () {
+      const m = newMerge();
+      mergeGeometry(m, new THREE.BoxGeometry(0.52, 0.2, 1.6), new THREE.Matrix4().makeTranslation(0, 8.4, 2.2), null);
+      return mergeToGeometry(m);
+    })();
+
+    const _lampTint = new THREE.Color();
+    const _lampMtx = new THREE.Matrix4();
+    const _lampQuat = new THREE.Quaternion();
+    const _lampPos = new THREE.Vector3();
+    const _lampScale = new THREE.Vector3(1, 1, 1);
+    const _yAxis = new THREE.Vector3(0, 1, 0);
+
+    function addStreetLamps(metal, lamps, opts) {
+      const o = opts || {};
+      const offset = o.offset === undefined ? 3.0 : o.offset;
+      const step = o.step || 18;
+      const poleHex = o.pole === undefined ? 0x8f98a6 : o.pole;
+      const glowHex = o.glow === undefined ? 0xffe0a4 : o.glow;
+      const glowSize = o.size === undefined ? 3.2 : o.size;
+      _lampTint.set(poleHex);
+      for (let k = 0; k < N; k += step) {
+        const c = CENTER[k];
+        const n = NORMALS[k];
+        const toCenter = n.x * -c.x + n.z * -c.z;
+        const side = toCenter >= 0 ? 1 : -1;
+        const px = c.x + n.x * side * (CONFIG.halfWidth + offset);
+        const pz = c.z + n.z * side * (CONFIG.halfWidth + offset);
+        const dirX = -n.x * side;
+        const dirZ = -n.z * side;
+        const yaw = Math.atan2(dirX, dirZ);
+        _lampQuat.setFromAxisAngle(_yAxis, yaw);
+        _lampPos.set(px, 0, pz);
+        _lampMtx.compose(_lampPos, _lampQuat, _lampScale);
+        mergeGeometry(metal, lampPoleGeo, _lampMtx, _lampTint);
+        mergeGeometry(lamps, lampHeadGeo, _lampMtx, null);
+        addGlow(px + dirX * 2.2, 8.05, pz + dirZ * 2.2, glowSize, glowHex, 1);
+      }
+    }
+
+    const worldRoot = new THREE.Group();
+    scene.add(worldRoot);
+
+    function clearWorld() {
+      for (let i = worldRoot.children.length - 1; i >= 0; i--) {
+        const c = worldRoot.children[i];
+        worldRoot.remove(c);
+        c.traverse((o) => {
+          if (o.isInstancedMesh && o.dispose) o.dispose();
+          if (o.geometry) o.geometry.dispose();
+        });
+      }
+    }
+
+    /* ---------- 建立整張地圖 ---------- */
+    function buildWorld(map) {
+      currentMap = map;
+      CONFIG.halfWidth = map.halfWidth;
+      clearWorld();
+      buildTrackGeometry(map);
+
+      skyMat.uniforms.uTop.value.set(map.sky[0]);
+      skyMat.uniforms.uMid.value.set(map.sky[1]);
+      skyMat.uniforms.uBot.value.set(map.sky[2]);
+      skyMat.uniforms.uSunDir.value.copy(SUN_DIR);
+      skyMat.uniforms.uSunCol.value.set(map.sun.color);
+      skyMat.uniforms.uCloud.value = map.cloud === undefined ? 0.55 : map.cloud;
+      skyMat.uniforms.uCloudCol.value.set(map.cloudCol || '#ffffff');
+      skyMat.uniforms.uStars.value = map.stars || 0;
+      scene.fog.color.set(map.fog.color);
+      scene.fog.near = map.fog.near;
+      scene.fog.far = map.fog.far;
+      sun.color.set(map.sun.color);
+      sun.intensity = map.sun.intensity;
+      hemiLight.intensity = map.hemi || 1.35;
+      hemiLight.color.set(map.night ? '#7f93c8' : '#bdd9ff');
+      renderer.toneMappingExposure = map.exposure || 1.05;
+      waterUniforms.uShore.value = map.groundRadius || 620;
+      waterUniforms.uFogColor.value.set(map.fog.color);
+      waterUniforms.uFogNear.value = map.fog.near;
+      waterUniforms.uFogFar.value = map.fog.far;
+      waterUniforms.uSky.value.set(map.sky[1]);
+      waterUniforms.uSunCol.value.set(map.sun.color);
+      resetGlow();
+
+      /* ---------- 地面 ---------- */
+      const ground = new THREE.Mesh(
+        new THREE.CircleGeometry(map.groundRadius || 620, 72),
+        groundMats[map.id] || groundMats.wild
+      );
+      ground.rotation.x = -Math.PI / 2;
+      ground.receiveShadow = true;
+      worldRoot.add(ground);
+
+      // 海岸：島外圍是海
+      if (map.water) {
+        const water = new THREE.Mesh(new THREE.RingGeometry((map.groundRadius || 620) - 6, 1400, 72, 1), waterMat);
+        water.rotation.x = -Math.PI / 2;
+        water.position.y = -0.6;
+        worldRoot.add(water);
+      }
+
+      /* ---------- 路面（依分區材質） ---------- */
+      for (let i = 0; i < ZONES.length; i++) {
+        const z = ZONES[i];
+      const i0 = Math.round(z.from * N);
+      const i1 = Math.round(z.to * N);
+      const mat = roadMats[z.surface] || roadMats.asphalt;
+
+        const road = new THREE.Mesh(buildBand(i0, i1, -CONFIG.halfWidth, CONFIG.halfWidth, ROAD_Y, 18), mat);
+        road.receiveShadow = true;
+        worldRoot.add(road);
+
+        // 內側路緣一定有，外側在斷崖區沒有
+        const curbInner = new THREE.Mesh(buildBand(i0, i1, -(CONFIG.halfWidth + 1.4), -CONFIG.halfWidth, ROAD_Y + 0.012, 4), curbMat);
+        curbInner.receiveShadow = true;
+        worldRoot.add(curbInner);
+
+        if (!z.cliff) {
+          const curbOuter = new THREE.Mesh(buildBand(i0, i1, CONFIG.halfWidth, CONFIG.halfWidth + 1.4, ROAD_Y + 0.012, 4), curbMat);
+          curbOuter.receiveShadow = true;
+          worldRoot.add(curbOuter);
+        } else {
+          // 斷崖：外側直接是深谷
+          const wall = new THREE.Mesh(buildWall(i0, i1, CONFIG.halfWidth, ROAD_Y, CLIFF_DEPTH), chasmMat);
+          worldRoot.add(wall);
+          const floor = new THREE.Mesh(buildBand(i0, i1, CONFIG.halfWidth, CONFIG.halfWidth + 9, CLIFF_DEPTH, 20), chasmMat);
+          worldRoot.add(floor);
+
+          const postGeo = new THREE.CylinderGeometry(0.16, 0.16, 1.5, 6);
+          const postMat = new THREE.MeshStandardMaterial({ color: 0xff6a2c, roughness: 0.6 });
+          for (let k = i0; k <= i1; k += 6) {
+            const idx = ((k % N) + N) % N;
+            const c = CENTER[idx];
+            const n = NORMALS[idx];
+            const post = new THREE.Mesh(postGeo, postMat);
+            post.position.set(c.x + n.x * (CONFIG.halfWidth + 0.7), 0.75, c.z + n.z * (CONFIG.halfWidth + 0.7));
+            post.castShadow = true;
+            worldRoot.add(post);
+          }
+        }
+      }
+
+    /* ---------- 起跑線與拱門 ---------- */
+    const startLineGeo = new THREE.PlaneGeometry(CONFIG.halfWidth * 2, 4);
+    startLineGeo.rotateX(-Math.PI / 2);
+    const startLine = new THREE.Mesh(
+      startLineGeo,
+      new THREE.MeshStandardMaterial({ map: makeCheckerTexture(), roughness: 0.8 })
+    );
+    startLine.position.set(CENTER[0].x, ROAD_Y + 0.03, CENTER[0].z);
+    startLine.rotation.y = Math.atan2(TANGENTS[0].x, TANGENTS[0].z);
+    worldRoot.add(startLine);
+
+    const gate = new THREE.Group();
+    const gateMat = new THREE.MeshStandardMaterial({ color: 0x1c2b42, roughness: 0.6, metalness: 0.4 });
+    const pillarGeo = new THREE.BoxGeometry(0.9, 6.6, 0.9);
+    const pillarL = new THREE.Mesh(pillarGeo, gateMat);
+    pillarL.position.set(-(CONFIG.halfWidth + 1.5), 3.3, 0);
+    const pillarR = new THREE.Mesh(pillarGeo, gateMat);
+    pillarR.position.set(CONFIG.halfWidth + 1.5, 3.3, 0);
+    const banner = new THREE.Mesh(
+      new THREE.BoxGeometry((CONFIG.halfWidth + 2) * 2, 1.6, 0.7),
+      new THREE.MeshStandardMaterial({ color: 0xe23b22, roughness: 0.55, metalness: 0.15 })
+    );
+    banner.position.set(0, 6.5, 0);
+    gate.add(pillarL, pillarR, banner);
+    gate.position.set(CENTER[0].x, 0, CENTER[0].z);
+    gate.rotation.y = Math.atan2(TANGENTS[0].x, TANGENTS[0].z);
+    gate.traverse((o) => { if (o.isMesh) o.castShadow = true; });
+    worldRoot.add(gate);
+
+    /* ---------- 場景擺設（依地圖類型） ---------- */
+    buildProps(map.props);
+    }
+
+    function scatter(count, minR, maxR, minClear, cb) {
+      let placed = 0;
+      let tries = 0;
+      while (placed < count && tries < count * 60) {
+        tries++;
+        const a = Math.random() * TAU;
+        const r = minR + Math.sqrt(Math.random()) * (maxR - minR);
+        const x = Math.cos(a) * r;
+        const z = Math.sin(a) * r;
+        const near = coarseDistanceToTrack(x, z);
+        if (near.dist < minClear) continue;
+        if (zoneAt(near.index).cliff) continue;
+        cb(x, z, placed);
+        placed++;
+      }
+      return placed;
+    }
+
+    /* ---------- 場景物件小工具 ---------- */
+    function weightedPick(items) {
+      let total = 0;
+      for (let i = 0; i < items.length; i++) total += items[i][1];
+      let r = Math.random() * total;
+      for (let i = 0; i < items.length; i++) {
+        r -= items[i][1];
+        if (r <= 0) return items[i][0];
+      }
+      return items[items.length - 1][0];
+    }
+
+    const ROOF_PALETTE = [0x6b7078, 0x5d6269, 0x7a7e85, 0x4f555d, 0x8a8d92];
+    const matteVertexMat = new THREE.MeshStandardMaterial({ roughness: 1, vertexColors: true });
+
+    // 一棟樓：外牆（4m 一個窗格）+ 女兒牆 + 屋頂板 + 屋頂設備 + 天線
+    function addTower(wall, roofs, w, h, d, x, z, rotY, wallHex) {
+      pushBox(wall, w, h, d, x, h / 2, z, rotY, wallHex, 4);
+      const roofHex = ROOF_PALETTE[(Math.random() * ROOF_PALETTE.length) | 0];
+      pushBox(roofs, w + 0.6, 0.5, d + 0.6, x, h + 0.16, z, rotY, roofHex, 3);
+      pushBox(roofs, w - 0.2, 0.18, d - 0.2, x, h + 0.5, z, rotY, 0x50555d, 3);
+
+      const cs = Math.cos(rotY), sn = Math.sin(rotY);
+      const nd = (w > 7 && d > 7) ? 1 + ((Math.random() * 2) | 0) : 0;
+      for (let k = 0; k < nd; k++) {
+        const bw = Math.min(w * 0.3, 1.8 + Math.random() * 2.6);
+        const bd = Math.min(d * 0.3, 1.8 + Math.random() * 2.6);
+        const bh = 0.7 + Math.random() * 1.4;
+        const ox = (Math.random() - 0.5) * Math.max(0.2, w - bw - 1.2);
+        const oz = (Math.random() - 0.5) * Math.max(0.2, d - bd - 1.2);
+        const rx = x + ox * cs + oz * sn;
+        const rz = z - ox * sn + oz * cs;
+        pushBox(roofs, bw, bh, bd, rx, h + 0.6 + bh / 2, rz, rotY, roofHex, 3);
+      }
+      if (h > 22) {
+        const ah = 3 + Math.random() * 5;
+        pushBox(roofs, 0.16, ah, 0.16, x, h + 0.6 + ah / 2, z, rotY, 0x4c5158, 3);
+      }
+    }
+
+    // 棕櫚樹冠：兩層下垂葉片
+    const palmCrownGeo = (function () {
+      const m = newMerge();
+      const leaf = new THREE.ConeGeometry(0.34, 2.9, 5);
+      leaf.translate(0, 1.45, 0);
+      for (let ring = 0; ring < 2; ring++) {
+        const count = ring === 0 ? 7 : 5;
+        const tilt = ring === 0 ? 1.95 : 1.4;
+        const sc = ring === 0 ? 1 : 0.78;
+        for (let i = 0; i < count; i++) {
+          const ang = (i / count) * TAU + ring * 0.45;
+          const mtx = new THREE.Matrix4()
+            .makeTranslation(0, 5.85, 0)
+            .multiply(new THREE.Matrix4().makeRotationY(ang))
+            .multiply(new THREE.Matrix4().makeRotationX(tilt))
+            .multiply(new THREE.Matrix4().makeScale(sc, sc, sc));
+          mergeGeometry(m, leaf, mtx, null);
+        }
+      }
+      return mergeToGeometry(m);
+    })();
+
+    // 仙人掌（含側枝）
+    const cactusGeo = (function () {
+      const m = newMerge();
+      mergeGeometry(m, new THREE.CylinderGeometry(0.42, 0.5, 4.4, 8), new THREE.Matrix4().makeTranslation(0, 2.2, 0), null);
+      mergeGeometry(m, new THREE.SphereGeometry(0.42, 8, 6), new THREE.Matrix4().makeTranslation(0, 4.4, 0), null);
+      const armGeo = new THREE.CylinderGeometry(0.18, 0.2, 0.9, 6);
+      const upGeo = new THREE.CylinderGeometry(0.18, 0.2, 1.4, 6);
+      mergeGeometry(m, armGeo, new THREE.Matrix4().makeRotationZ(Math.PI / 2).setPosition(0.55, 1.9, 0), null);
+      mergeGeometry(m, upGeo, new THREE.Matrix4().makeTranslation(0.95, 2.8, 0), null);
+      mergeGeometry(m, armGeo, new THREE.Matrix4().makeRotationZ(Math.PI / 2).setPosition(-0.45, 2.5, 0), null);
+      mergeGeometry(m, upGeo, new THREE.Matrix4().makeTranslation(-0.85, 3.4, 0), null);
+      return mergeToGeometry(m);
+    })();
+
+    // 松樹（針葉樹冠 + 雪頂）
+    const pineGeos = (function () {
+      const a = newMerge();
+      mergeGeometry(a, new THREE.ConeGeometry(2.5, 4.4, 8), new THREE.Matrix4().makeTranslation(0, 3.6, 0), null);
+      mergeGeometry(a, new THREE.ConeGeometry(1.9, 3.8, 8), new THREE.Matrix4().makeTranslation(0, 6.0, 0), null);
+      const b = newMerge();
+      mergeGeometry(b, new THREE.ConeGeometry(1.3, 3.0, 8), new THREE.Matrix4().makeTranslation(0, 8.3, 0), null);
+      return { foliage: mergeToGeometry(a), snow: mergeToGeometry(b) };
+    })();
+
+    function buildProps(kind) {
+      const dummy = new THREE.Object3D();
+
+      if (kind === 'city') {
+        // 街區：有窗格貼圖的樓房 + 屋頂設備 + 路燈 + 行道樹 + 遠景天際線
+        const builds = { stone: newMerge(), brick: newMerge(), modern: newMerge(), glass: newMerge() };
+        const roofs = newMerge();
+        const PALETTE = [
+          [0xdccbaa, 30], [0xcdb28b, 20], [0xc98c63, 15],
+          [0xe9e5db, 15], [0x9da6b2, 12], [0x828d9b, 8],
+        ];
+        scatter(250, 64, 330, CONFIG.halfWidth + 22, (x, z) => {
+          const w = 8 + Math.random() * 12;
+          const d = 8 + Math.random() * 12;
+          const h = 8 + Math.random() * 34;
+          const wallHex = weightedPick(PALETTE);
+          const fk = h > 26
+            ? weightedPick([['glass', 46], ['modern', 34], ['stone', 20]])
+            : weightedPick([['stone', 40], ['brick', 22], ['modern', 28], ['glass', 10]]);
+          addTower(builds[fk], roofs, w, h, d, x, z, Math.random() * TAU, wallHex);
+        });
+
+        // 遠景天際線（被霧氣淡化）
+        const far = { glass: newMerge(), modern: newMerge() };
+        scatter(64, 262, 430, 40, (x, z) => {
+          const w = 14 + Math.random() * 16;
+          const d = 14 + Math.random() * 16;
+          const h = 30 + Math.random() * 96;
+          const fk = weightedPick([['glass', 55], ['modern', 45]]);
+          const wallHex = weightedPick([[0x8ea4c2, 40], [0x9fb3cd, 30], [0x7e93b2, 30]]);
+          addTower(far[fk], roofs, w, h, d, x, z, Math.random() * TAU, wallHex);
+        });
+
+        for (const k in builds) {
+          if (builds[k].pos.length) worldRoot.add(mergeToMesh(builds[k], facadeMats[k], true, true));
+        }
+        for (const k in far) {
+          if (far[k].pos.length) worldRoot.add(mergeToMesh(far[k], facadeMats[k], false, false));
+        }
+        if (roofs.pos.length) worldRoot.add(mergeToMesh(roofs, roofMat, true, true));
+
+        // 路燈（含光暈）
+        const metal = newMerge();
+        const lamps = newMerge();
+        addStreetLamps(metal, lamps, { step: 18, offset: 3.0, glow: 0xffe2a8, size: 3.2 });
+        if (metal.pos.length) worldRoot.add(mergeToMesh(metal, metalMat, true, false));
+        if (lamps.pos.length) worldRoot.add(mergeToMesh(lamps, lampMat, false, false));
+
+        // 行道樹：沿賽道外側排列成林蔭道
+        const treeMax = 160;
+        const trunkGeo = new THREE.CylinderGeometry(0.16, 0.24, 2.8, 6);
+        trunkGeo.translate(0, 1.4, 0);
+        const crownGeo = new THREE.IcosahedronGeometry(1.55, 1);
+        crownGeo.scale(1, 0.95, 1);
+        crownGeo.translate(0, 3.7, 0);
+        const trunks = new THREE.InstancedMesh(
+          trunkGeo,
+          new THREE.MeshStandardMaterial({ color: 0x4b3826, roughness: 1 }),
+          treeMax
+        );
+        const crowns = new THREE.InstancedMesh(
+          crownGeo,
+          new THREE.MeshStandardMaterial({ color: 0x3f7a3a, roughness: 0.92 }),
+          treeMax
+        );
+        trunks.castShadow = true;
+        crowns.castShadow = true;
+        const tcol = new THREE.Color();
+        let tn = 0;
+        for (let k = 0; k < N && tn < treeMax; k += 9) {
+          const c = CENTER[k];
+          const n = NORMALS[k];
+          // 路燈在內側，行道樹種在外側
+          const side = (n.x * -c.x + n.z * -c.z) >= 0 ? -1 : 1;
+          const off = CONFIG.halfWidth + 4.6 + Math.random() * 1.4;
+          const s = 0.7 + Math.random() * 0.6;
+          dummy.position.set(c.x + n.x * side * off, 0, c.z + n.z * side * off);
+          dummy.rotation.set(0, Math.random() * TAU, 0);
+          dummy.scale.setScalar(s);
+          dummy.updateMatrix();
+          trunks.setMatrixAt(tn, dummy.matrix);
+          crowns.setMatrixAt(tn, dummy.matrix);
+          tcol.setHSL(0.28 + Math.random() * 0.07, 0.42 + Math.random() * 0.2, 0.26 + Math.random() * 0.13);
+          crowns.setColorAt(tn, tcol);
+          tn++;
+        }
+        trunks.count = tn;
+        crowns.count = tn;
+        trunks.instanceMatrix.needsUpdate = true;
+        crowns.instanceMatrix.needsUpdate = true;
+        if (crowns.instanceColor) crowns.instanceColor.needsUpdate = true;
+        worldRoot.add(trunks, crowns);
+        return;
+      }
+
+      if (kind === 'wild') {
+        // 荒野：岩石 + 仙人掌 + 遠方岩柱
+        const rockMax = 150;
+        const rockGeo = new THREE.IcosahedronGeometry(1, 0);
+        const rockMat = new THREE.MeshStandardMaterial({ color: 0xa5875f, roughness: 1 });
+        const rocks = new THREE.InstancedMesh(rockGeo, rockMat, rockMax);
+        rocks.castShadow = true;
+        const rn = scatter(rockMax, 40, 350, CONFIG.halfWidth + 11, (x, z, i) => {
+          const s = 1.2 + Math.random() * 4.2;
+          dummy.position.set(x, s * 0.35, z);
+          dummy.rotation.set(Math.random(), Math.random() * TAU, Math.random() * 0.4);
+          dummy.scale.set(s, s * (0.6 + Math.random() * 0.7), s);
+          dummy.updateMatrix();
+          rocks.setMatrixAt(i, dummy.matrix);
+        });
+        rocks.count = rn;
+        rocks.instanceMatrix.needsUpdate = true;
+        worldRoot.add(rocks);
+
+        const cacMax = 110;
+        const cacti = new THREE.InstancedMesh(
+          cactusGeo,
+          new THREE.MeshStandardMaterial({ color: 0x4f7a3f, roughness: 0.9 }),
+          cacMax
+        );
+        cacti.castShadow = true;
+        const cn = scatter(cacMax, 46, 330, CONFIG.halfWidth + 10, (x, z, i) => {
+          const s = 0.8 + Math.random() * 0.8;
+          dummy.position.set(x, 0, z);
+          dummy.rotation.set(0, Math.random() * TAU, 0);
+          dummy.scale.setScalar(s);
+          dummy.updateMatrix();
+          cacti.setMatrixAt(i, dummy.matrix);
+        });
+        cacti.count = cn;
+        cacti.instanceMatrix.needsUpdate = true;
+        worldRoot.add(cacti);
+
+        // 遠方台地 / 岩柱
+        const mesa = newMerge();
+        const mesaGeo = new THREE.CylinderGeometry(0.42, 0.62, 1, 7);
+        _boxColor.set(0xb98d63);
+        scatter(26, 230, 420, 40, (x, z) => {
+          const r = 14 + Math.random() * 26;
+          const h = 26 + Math.random() * 44;
+          const mtx = new THREE.Matrix4()
+            .makeTranslation(x, h / 2 - 2, z)
+            .multiply(new THREE.Matrix4().makeScale(r, h, r));
+          mergeGeometry(mesa, mesaGeo, mtx, _boxColor);
+        });
+        if (mesa.pos.length) worldRoot.add(mergeToMesh(mesa, matteVertexMat, false, false));
+        return;
+      }
+
+      if (kind === 'coast') {
+        // 海岸：礁石 + 棕櫚樹
+        const rockMax = 130;
+        const rockGeo = new THREE.IcosahedronGeometry(1, 0);
+        const rockMat = new THREE.MeshStandardMaterial({ color: 0x8d8577, roughness: 1 });
+        const rocks = new THREE.InstancedMesh(rockGeo, rockMat, rockMax);
+        rocks.castShadow = true;
+        const rn = scatter(rockMax, 40, 194, CONFIG.halfWidth + 10, (x, z, i) => {
+          const s = 1.1 + Math.random() * 3.2;
+          dummy.position.set(x, s * 0.3, z);
+          dummy.rotation.set(Math.random(), Math.random() * TAU, Math.random() * 0.4);
+          dummy.scale.set(s, s * (0.6 + Math.random() * 0.6), s);
+          dummy.updateMatrix();
+          rocks.setMatrixAt(i, dummy.matrix);
+        });
+        rocks.count = rn;
+        rocks.instanceMatrix.needsUpdate = true;
+        worldRoot.add(rocks);
+
+        const palmMax = 90;
+        const trunkGeo = new THREE.CylinderGeometry(0.22, 0.36, 6.0, 6);
+        trunkGeo.translate(0, 3.0, 0);
+        const trunks = new THREE.InstancedMesh(
+          trunkGeo,
+          new THREE.MeshStandardMaterial({ color: 0x6d5236, roughness: 1 }),
+          palmMax
+        );
+        const leaves = new THREE.InstancedMesh(
+          palmCrownGeo,
+          new THREE.MeshStandardMaterial({ color: 0x2f7a4a, roughness: 0.9 }),
+          palmMax
+        );
+        trunks.castShadow = true;
+        leaves.castShadow = true;
+        const pn = scatter(palmMax, 44, 190, CONFIG.halfWidth + 9, (x, z, i) => {
+          const s = 0.75 + Math.random() * 0.6;
+          dummy.position.set(x, 0, z);
+          dummy.rotation.set(0, Math.random() * TAU, 0);
+          dummy.scale.setScalar(s);
+          dummy.updateMatrix();
+          trunks.setMatrixAt(i, dummy.matrix);
+          leaves.setMatrixAt(i, dummy.matrix);
+        });
+        trunks.count = pn;
+        leaves.count = pn;
+        trunks.instanceMatrix.needsUpdate = true;
+        leaves.instanceMatrix.needsUpdate = true;
+        worldRoot.add(trunks, leaves);
+        return;
+      }
+
+      if (kind === 'highway') {
+        // 高速公路：路燈 + 廣告看板 + 路旁碎石
+        const metal = newMerge();
+        const lamps = newMerge();
+        addStreetLamps(metal, lamps, { step: 14, offset: 3.3, glow: 0xffe9b8, size: 3.4, pole: 0x9aa4b2 });
+        if (metal.pos.length) worldRoot.add(mergeToMesh(metal, metalMat, true, false));
+        if (lamps.pos.length) worldRoot.add(mergeToMesh(lamps, lampMat, false, false));
+
+        // 遠景城市天際線（霧中輪廓）
+        const farB = { glass: newMerge(), modern: newMerge() };
+        const roofsB = newMerge();
+        scatter(52, 300, 470, 40, (x, z) => {
+          const w = 14 + Math.random() * 16;
+          const d = 14 + Math.random() * 16;
+          const h = 26 + Math.random() * 80;
+          const fk = weightedPick([['glass', 50], ['modern', 50]]);
+          const wallHex = weightedPick([[0x93a7c4, 40], [0xa2b5cd, 30], [0x8699b8, 30]]);
+          addTower(farB[fk], roofsB, w, h, d, x, z, Math.random() * TAU, wallHex);
+        });
+        for (const k in farB) {
+          if (farB[k].pos.length) worldRoot.add(mergeToMesh(farB[k], facadeMats[k], false, false));
+        }
+        if (roofsB.pos.length) worldRoot.add(mergeToMesh(roofsB, roofMat, false, false));
+
+        const boardMax = 46;
+        const boardGeo = new THREE.BoxGeometry(9, 4.2, 0.4);
+        const boardMat = new THREE.MeshStandardMaterial({
+          color: 0x2a3550, roughness: 0.7, emissive: 0x101a30, emissiveIntensity: 0.6,
+        });
+        const boards = new THREE.InstancedMesh(boardGeo, boardMat, boardMax);
+        boards.castShadow = true;
+        const bcol = new THREE.Color();
+        const bn = scatter(boardMax, 60, 340, CONFIG.halfWidth + 18, (x, z, i) => {
+          dummy.position.set(x, 5.4, z);
+          dummy.rotation.set(0, Math.random() * TAU, 0);
+          dummy.scale.setScalar(0.8 + Math.random() * 0.7);
+          dummy.updateMatrix();
+          boards.setMatrixAt(i, dummy.matrix);
+          bcol.setHSL(Math.random(), 0.55, 0.45);
+          boards.setColorAt(i, bcol);
+        });
+        boards.count = bn;
+        boards.instanceMatrix.needsUpdate = true;
+        if (boards.instanceColor) boards.instanceColor.needsUpdate = true;
+        worldRoot.add(boards);
+
+        const hrockMax = 90;
+        const hrockGeo = new THREE.IcosahedronGeometry(1, 0);
+        const hrocks = new THREE.InstancedMesh(
+          hrockGeo,
+          new THREE.MeshStandardMaterial({ color: 0x7a7466, roughness: 1 }),
+          hrockMax
+        );
+        const hrn = scatter(hrockMax, 50, 330, CONFIG.halfWidth + 14, (x, z, i) => {
+          const s = 1.4 + Math.random() * 3.6;
+          dummy.position.set(x, s * 0.3, z);
+          dummy.rotation.set(Math.random(), Math.random() * TAU, 0);
+          dummy.scale.set(s, s * 0.8, s);
+          dummy.updateMatrix();
+          hrocks.setMatrixAt(i, dummy.matrix);
+        });
+        hrocks.count = hrn;
+        hrocks.instanceMatrix.needsUpdate = true;
+        worldRoot.add(hrocks);
+        return;
+      }
+
+      if (kind === 'night') {
+        // 夜城：暗色高樓 + 亮窗 + 霓虹招牌 + 路燈
+        const builds = { nightStone: newMerge(), nightBrick: newMerge(), nightGlass: newMerge() };
+        const roofs = newMerge();
+        const PALETTE = [
+          [0x39445c, 28], [0x2f394e, 24], [0x454f68, 22], [0x323b50, 16], [0x51455e, 10],
+        ];
+        scatter(230, 52, 320, CONFIG.halfWidth + 20, (x, z) => {
+          const w = 7 + Math.random() * 13;
+          const d = 7 + Math.random() * 13;
+          const h = 12 + Math.random() * 46;
+          const fk = h > 30
+            ? weightedPick([['nightGlass', 60], ['nightStone', 25], ['nightBrick', 15]])
+            : weightedPick([['nightStone', 42], ['nightBrick', 28], ['nightGlass', 30]]);
+          addTower(builds[fk], roofs, w, h, d, x, z, Math.random() * TAU, weightedPick(PALETTE));
+        });
+        for (const k in builds) {
+          if (builds[k].pos.length) worldRoot.add(mergeToMesh(builds[k], facadeMats[k], true, true));
+        }
+        if (roofs.pos.length) worldRoot.add(mergeToMesh(roofs, roofMat, true, true));
+
+        const neonMax = 150;
+        const neonGeo = new THREE.BoxGeometry(0.34, 2.2, 0.34);
+        const neonMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+        const neons = new THREE.InstancedMesh(neonGeo, neonMat, neonMax);
+        const ncol = new THREE.Color();
+        const nn = scatter(neonMax, 40, 250, CONFIG.halfWidth + 8, (x, z, i) => {
+          dummy.position.set(x, 2 + Math.random() * 5, z);
+          dummy.rotation.set(0, Math.random() * TAU, 0);
+          dummy.scale.set(1, 0.8 + Math.random() * 1.8, 1);
+          dummy.updateMatrix();
+          neons.setMatrixAt(i, dummy.matrix);
+          ncol.setHSL(Math.random(), 0.85, 0.6);
+          neons.setColorAt(i, ncol);
+          addGlow(x, dummy.position.y + 1.1, z, 2.6, ncol.getHex(), 0.8);
+        });
+        neons.count = nn;
+        neons.instanceMatrix.needsUpdate = true;
+        if (neons.instanceColor) neons.instanceColor.needsUpdate = true;
+        worldRoot.add(neons);
+
+        const metal = newMerge();
+        const lamps = newMerge();
+        addStreetLamps(metal, lamps, { step: 16, offset: 3.0, glow: 0xbfe4ff, size: 3.4, pole: 0x4b5566 });
+        if (metal.pos.length) worldRoot.add(mergeToMesh(metal, metalMat, true, false));
+        if (lamps.pos.length) worldRoot.add(mergeToMesh(lamps, lampMat, false, false));
+        return;
+      }
+
+      // 山地：針葉林（帶雪頂）+ 岩石
+      const treeMax = 240;
+      const trunkGeo = new THREE.CylinderGeometry(0.3, 0.44, 2.2, 6);
+      trunkGeo.translate(0, 1.1, 0);
+      const trunks = new THREE.InstancedMesh(
+        trunkGeo,
+        new THREE.MeshStandardMaterial({ color: 0x4d3320, roughness: 1 }),
+        treeMax
+      );
+      const foliage = new THREE.InstancedMesh(
+        pineGeos.foliage,
+        new THREE.MeshStandardMaterial({ color: 0x2c5a3f, roughness: 0.95 }),
+        treeMax
+      );
+      const snow = new THREE.InstancedMesh(
+        pineGeos.snow,
+        new THREE.MeshStandardMaterial({ color: 0xeef3fa, roughness: 0.9 }),
+        treeMax
+      );
+      foliage.castShadow = true;
+      snow.castShadow = true;
+      const tn = scatter(treeMax, 40, 340, CONFIG.halfWidth + 11, (x, z, i) => {
+        const s = 0.7 + Math.random() * 1.0;
+        dummy.position.set(x, 0, z);
+        dummy.rotation.set(0, Math.random() * TAU, 0);
+        dummy.scale.setScalar(s);
+        dummy.updateMatrix();
+        trunks.setMatrixAt(i, dummy.matrix);
+        foliage.setMatrixAt(i, dummy.matrix);
+        snow.setMatrixAt(i, dummy.matrix);
+      });
+      trunks.count = tn;
+      foliage.count = tn;
+      snow.count = tn;
+      trunks.instanceMatrix.needsUpdate = true;
+      foliage.instanceMatrix.needsUpdate = true;
+      snow.instanceMatrix.needsUpdate = true;
+      worldRoot.add(trunks, foliage, snow);
+
+      const rockMax = 90;
+      const rockGeo = new THREE.IcosahedronGeometry(1, 0);
+      const rockMat = new THREE.MeshStandardMaterial({ color: 0x8b9188, roughness: 1 });
+      const rocks = new THREE.InstancedMesh(rockGeo, rockMat, rockMax);
+      rocks.castShadow = true;
+      const rn2 = scatter(rockMax, 38, 330, CONFIG.halfWidth + 9, (x, z, i) => {
+        const s = 1.4 + Math.random() * 3.4;
+        dummy.position.set(x, s * 0.3, z);
+        dummy.rotation.set(Math.random(), Math.random() * TAU, Math.random() * 0.4);
+        dummy.scale.set(s, s * (0.7 + Math.random() * 0.6), s);
+        dummy.updateMatrix();
+        rocks.setMatrixAt(i, dummy.matrix);
+      });
+      rocks.count = rn2;
+      rocks.instanceMatrix.needsUpdate = true;
+      worldRoot.add(rocks);
+
+      // 遠山稜線（帶雪頂）
+      const ridge = newMerge();
+      const ridgeGeo = new THREE.ConeGeometry(1, 1, 7);
+      scatter(22, 290, 470, 40, (x, z) => {
+        const r = 60 + Math.random() * 80;
+        const h = 70 + Math.random() * 110;
+        const base = new THREE.Matrix4()
+          .makeTranslation(x, h / 2 - 3, z)
+          .multiply(new THREE.Matrix4().makeScale(r, h, r));
+        _boxColor.set(0x5b6c7e);
+        mergeGeometry(ridge, ridgeGeo, base, _boxColor);
+        // 雪帽
+        const snowH = h * 0.3;
+        const snowMtx = new THREE.Matrix4()
+          .makeTranslation(x, h * 0.72 + snowH / 2 - 3, z)
+          .multiply(new THREE.Matrix4().makeScale(r * 0.32, snowH, r * 0.32));
+        _boxColor.set(0xe8eef6);
+        mergeGeometry(ridge, ridgeGeo, snowMtx, _boxColor);
+      });
+      if (ridge.pos.length) worldRoot.add(mergeToMesh(ridge, matteVertexMat, false, false));
+    }
+
+    buildWorld(MAPS[0]);
+
+    /* =========================================================
+       車子
+    ========================================================= */
+    const carGroup = new THREE.Group();
+    const carBody = new THREE.Group();
+    carGroup.add(carBody);
+    scene.add(carGroup);
+
+    const paintMat = new THREE.MeshStandardMaterial({ color: 0xf0321a, roughness: 0.24, metalness: 0.55 });
+    const trimMat = new THREE.MeshStandardMaterial({ color: 0x10141c, roughness: 0.65, metalness: 0.3 });
+    const glassMat = new THREE.MeshStandardMaterial({ color: 0x0c1a2a, roughness: 0.08, metalness: 0.85 });
+    const headMat = new THREE.MeshStandardMaterial({ color: 0xfff4c6, emissive: 0xfff0b4, emissiveIntensity: 2.0, roughness: 0.35 });
+    const tailMat = new THREE.MeshStandardMaterial({ color: 0x8a1109, emissive: 0xff2a10, emissiveIntensity: 1.5, roughness: 0.45 });
+    const exhaustMat = new THREE.MeshStandardMaterial({ color: 0x6c7480, roughness: 0.4, metalness: 0.6 });
+
+    const wheelGeo = new THREE.CylinderGeometry(0.44, 0.44, 0.34, 18);
+    wheelGeo.rotateZ(Math.PI / 2);
+    const wheelMat = new THREE.MeshStandardMaterial({ color: 0x15181f, roughness: 0.85, metalness: 0.05 });
+    // 輪圈圓盤（貼在輪胎兩側，隨輪子轉動）
+    const wheelDiscGeo = new THREE.CircleGeometry(0.425, 18);
+    const wheelDiscMat = new THREE.MeshStandardMaterial({ map: makeWheelFaceTexture(), roughness: 0.45, metalness: 0.3 });
+
+    // 車燈柔光（加法混合）
+    const glowSpriteTex = makeGlowSpriteTexture();
+    const headGlowMat = new THREE.SpriteMaterial({
+      map: glowSpriteTex, color: 0xfff0c0, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, opacity: 0.7,
+    });
+    const tailGlowMat = new THREE.SpriteMaterial({
+      map: glowSpriteTex, color: 0xff3a18, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, opacity: 0.45,
+    });
+
+    let wheelParts = [];
+    let flames = [];
+
+    function makeWheel(x, z, steerable) {
+      const pivot = new THREE.Group();
+      pivot.position.set(x, 0.44, z);
+      const tire = new THREE.Mesh(wheelGeo, wheelMat);
+      const disc = new THREE.Mesh(wheelDiscGeo, wheelDiscMat);
+      disc.position.x = x > 0 ? 0.172 : -0.172;
+      disc.rotation.y = x > 0 ? Math.PI / 2 : -Math.PI / 2;
+      tire.add(disc);
+      pivot.add(tire);
+      carBody.add(pivot);
+      wheelParts.push({ pivot, tire, steerable });
+    }
+
+    /* ---------- 車身断面放樣：由多段圓角矩形斷面接成流線車殼 ---------- */
+    function makeLoftGeometry(sections) {
+      const RING = 8;
+      const pos = [];
+      const idx = [];
+      const bases = [];
+      for (let i = 0; i < sections.length; i++) {
+        const s = sections[i];
+        const hw = s.w * 0.5;
+        const cx = hw * 0.22;
+        const cy = Math.min((s.y1 - s.y0) * 0.36, 0.16);
+        const pts = [
+          [-hw + cx, s.y0], [hw - cx, s.y0],
+          [hw, s.y0 + cy], [hw, s.y1 - cy],
+          [hw - cx, s.y1], [-hw + cx, s.y1],
+          [-hw, s.y1 - cy], [-hw, s.y0 + cy],
+        ];
+        bases.push(pos.length / 3);
+        for (let k = 0; k < RING; k++) pos.push(pts[k][0], pts[k][1], s.z);
+      }
+      for (let i = 0; i < sections.length - 1; i++) {
+        const a = bases[i];
+        const b = bases[i + 1];
+        for (let k = 0; k < RING; k++) {
+          const k2 = (k + 1) % RING;
+          idx.push(a + k, a + k2, b + k, a + k2, b + k2, b + k);
+        }
+      }
+      // 前後端封口
+      for (let e = 0; e < 2; e++) {
+        const s = e === 0 ? sections[0] : sections[sections.length - 1];
+        const base = bases[e === 0 ? 0 : sections.length - 1];
+        const c = pos.length / 3;
+        pos.push(0, (s.y0 + s.y1) / 2, s.z);
+        for (let k = 0; k < RING; k++) {
+          const k2 = (k + 1) % RING;
+          if (e === 0) idx.push(base + k, c, base + k2);
+          else idx.push(base + k, base + k2, c);
+        }
+      }
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+      geo.setIndex(idx);
+      geo.computeVertexNormals();
+      return geo;
+    }
+
+    // 共用的車殼：主車身 + 玻璃座艙 + 車頂 + 空力件 + 後視鏡 + 尾翼 + 車燈
+    function addCarShell(group, def, paint, glass, trim) {
+      const w = def.width;
+      const len = def.length;
+      const h = def.height;
+      const cabinH = def.cabinH;
+      const top = 0.36 + h;
+      const L2 = len / 2;
+
+      const bodySections = [
+        { z: -L2, w: w * 0.80, y0: 0.46, y1: top - 0.14 },
+        { z: -L2 * 0.90, w: w * 0.97, y0: 0.34, y1: top - 0.03 },
+        { z: -L2 * 0.30, w: w, y0: 0.30, y1: top },
+        { z: L2 * 0.28, w: w * 0.98, y0: 0.30, y1: top - 0.05 },
+        { z: L2 * 0.74, w: w * 0.88, y0: 0.33, y1: top - 0.16 },
+        { z: L2 * 0.97, w: w * 0.68, y0: 0.40, y1: top - 0.30 },
+        { z: L2, w: w * 0.58, y0: 0.44, y1: top - 0.36 },
+      ];
+      group.add(new THREE.Mesh(makeLoftGeometry(bodySections), paint));
+
+      const roofY = top + cabinH;
+      const cabinSections = [
+        { z: -L2 * 0.62, w: w * 0.80, y0: top - 0.14, y1: top - 0.04 },
+        { z: -L2 * 0.32, w: w * 0.72, y0: top - 0.02, y1: roofY },
+        { z: L2 * 0.10, w: w * 0.70, y0: top - 0.01, y1: roofY },
+        { z: L2 * 0.46, w: w * 0.80, y0: top - 0.12, y1: top - 0.02 },
+      ];
+      group.add(new THREE.Mesh(makeLoftGeometry(cabinSections), glass));
+
+      const roof = new THREE.Mesh(new THREE.BoxGeometry(w * 0.56, 0.07, len * 0.25), paint);
+      roof.position.set(0, roofY + 0.01, -L2 * 0.11);
+      group.add(roof);
+
+      // 前後保桿 / 側裙
+      const splitter = new THREE.Mesh(new THREE.BoxGeometry(w * 0.74, 0.1, len * 0.1), trim);
+      splitter.position.set(0, 0.36, L2 * 0.95);
+      const diffuser = new THREE.Mesh(new THREE.BoxGeometry(w * 0.76, 0.12, len * 0.1), trim);
+      diffuser.position.set(0, 0.4, -L2 * 0.96);
+      const skirtGeo = new THREE.BoxGeometry(0.08, 0.16, len * 0.46);
+      const skirtL = new THREE.Mesh(skirtGeo, trim);
+      skirtL.position.set(-w / 2, 0.38, 0);
+      const skirtR = new THREE.Mesh(skirtGeo, trim);
+      skirtR.position.set(w / 2, 0.38, 0);
+      group.add(splitter, diffuser, skirtL, skirtR);
+
+      // 後視鏡
+      const mirrorGeo = new THREE.BoxGeometry(0.16, 0.08, 0.1);
+      const mirrorL = new THREE.Mesh(mirrorGeo, trim);
+      mirrorL.position.set(-w * 0.52, top + 0.08, L2 * 0.34);
+      const mirrorR = new THREE.Mesh(mirrorGeo, trim);
+      mirrorR.position.set(w * 0.52, top + 0.08, L2 * 0.34);
+      group.add(mirrorL, mirrorR);
+
+      // 尾翼
+      if (def.wing) {
+        const wingY = top + cabinH * 0.55;
+        const wing = new THREE.Mesh(new THREE.BoxGeometry(w * 1.0, 0.09, len * 0.14), trim);
+        wing.position.set(0, wingY, -L2 * 0.88);
+        const postGeo = new THREE.BoxGeometry(0.1, 0.34, 0.16);
+        const pL = new THREE.Mesh(postGeo, trim);
+        pL.position.set(-w * 0.3, wingY - 0.2, -L2 * 0.88);
+        const pR = new THREE.Mesh(postGeo, trim);
+        pR.position.set(w * 0.3, wingY - 0.2, -L2 * 0.88);
+        group.add(wing, pL, pR);
+      }
+
+      // 頭燈 / 尾燈
+      const hx = w * 0.24;
+      const headY = top - 0.46;
+      const headGeo = new THREE.BoxGeometry(w * 0.2, 0.1, 0.12);
+      const headL = new THREE.Mesh(headGeo, headMat);
+      headL.position.set(-hx, headY, L2 - 0.03);
+      const headR = new THREE.Mesh(headGeo, headMat);
+      headR.position.set(hx, headY, L2 - 0.03);
+      const tailY = top - 0.26;
+      const tailGeo = new THREE.BoxGeometry(w * 0.22, 0.1, 0.1);
+      const tailL = new THREE.Mesh(tailGeo, tailMat);
+      tailL.position.set(-hx, tailY, -L2 - 0.005);
+      const tailR = new THREE.Mesh(tailGeo, tailMat);
+      tailR.position.set(hx, tailY, -L2 - 0.005);
+      group.add(headL, headR, tailL, tailR);
+
+      return { top: top, L2: L2, headY: headY, tailY: tailY, hx: hx };
+    }
+
+    function buildCarBody(def) {
+      while (carBody.children.length > 0) carBody.remove(carBody.children[0]);
+      wheelParts = [];
+      flames = [];
+      paintMat.color.set(def.color);
+
+      const w = def.width;
+      const len = def.length;
+      const info = addCarShell(carBody, def, paintMat, glassMat, trimMat);
+
+      // 車燈柔光
+      const headGlowL = new THREE.Sprite(headGlowMat);
+      headGlowL.position.set(-info.hx, info.headY, info.L2 + 0.12);
+      headGlowL.scale.set(1.5, 1.5, 1);
+      const headGlowR = new THREE.Sprite(headGlowMat);
+      headGlowR.position.set(info.hx, info.headY, info.L2 + 0.12);
+      headGlowR.scale.set(1.5, 1.5, 1);
+      const tailGlowL = new THREE.Sprite(tailGlowMat);
+      tailGlowL.position.set(-info.hx, info.tailY, -info.L2 - 0.12);
+      tailGlowL.scale.set(1.1, 1.1, 1);
+      const tailGlowR = new THREE.Sprite(tailGlowMat);
+      tailGlowR.position.set(info.hx, info.tailY, -info.L2 - 0.12);
+      tailGlowR.scale.set(1.1, 1.1, 1);
+      carBody.add(headGlowL, headGlowR, tailGlowL, tailGlowR);
+
+      // 排氣管
+      const pipeGeo = new THREE.CylinderGeometry(0.06, 0.07, 0.22, 8);
+      pipeGeo.rotateX(Math.PI / 2);
+      for (let s = -1; s <= 1; s += 2) {
+        const pipe = new THREE.Mesh(pipeGeo, exhaustMat);
+        pipe.position.set(s * w * 0.18, 0.42, -info.L2 - 0.04);
+        carBody.add(pipe);
+      }
+
+      // 氮氣火焰（車尾）
+      const flameGeo = new THREE.ConeGeometry(0.15, 0.95, 8);
+      flameGeo.rotateX(-Math.PI / 2);
+      const flameMat = new THREE.MeshBasicMaterial({ color: 0x9fe9ff, transparent: true, opacity: 0.85 });
+      const flameY = 0.36 + def.height * 0.35;
+      for (let s = -1; s <= 1; s += 2) {
+        const f = new THREE.Mesh(flameGeo, flameMat);
+        f.position.set(s * w * 0.22, flameY, -len / 2 - 0.5);
+        f.visible = false;
+        carBody.add(f);
+        flames.push(f);
+      }
+
+      const wx = w / 2 - 0.01;
+      const frontZ = len * 0.30;
+      const rearZ = -len * 0.31;
+      makeWheel(-wx, frontZ, true);
+      makeWheel(wx, frontZ, true);
+      makeWheel(-wx, rearZ, false);
+      makeWheel(wx, rearZ, false);
+
+      carBody.traverse((o) => { if (o.isMesh) o.castShadow = true; });
+      for (let i = 0; i < flames.length; i++) flames[i].castShadow = false;
+    }
+
+    function applyCar(def) {
+      applyCarStats(def);
+      buildCarBody(def);
+    }
+
+    applyCar(CARS[0]);
+
+    /* =========================================================
+       對手車（AI）：沿賽道跑線、依曲率決定過彎速度
+    ========================================================= */
+    const RIVAL_DEFS = [
+      { name: '紫電', color: 0x8b5cf6, skill: 1.0 },
+      { name: '青鋒', color: 0x22d3c5, skill: 0.94 },
+    ];
+
+    function makeRivalMesh(color) {
+      const g = new THREE.Group();
+      const paint = new THREE.MeshStandardMaterial({ color, roughness: 0.24, metalness: 0.55 });
+      const rivalDef = { width: 1.94, length: 4.25, height: 0.6, cabinH: 0.48, wing: true };
+      addCarShell(g, rivalDef, paint, glassMat, trimMat);
+
+      const wp = [[-0.92, 1.28], [0.92, 1.28], [-0.92, -1.32], [0.92, -1.32]];
+      for (let i = 0; i < wp.length; i++) {
+        const w = new THREE.Mesh(wheelGeo, wheelMat);
+        w.position.set(wp[i][0], 0.44, wp[i][1]);
+        const disc = new THREE.Mesh(wheelDiscGeo, wheelDiscMat);
+        disc.position.x = wp[i][0] > 0 ? 0.172 : -0.172;
+        disc.rotation.y = wp[i][0] > 0 ? Math.PI / 2 : -Math.PI / 2;
+        w.add(disc);
+        g.add(w);
+      }
+      g.traverse((o) => { if (o.isMesh) o.castShadow = true; });
+      return g;
+    }
+
+    const aiCars = RIVAL_DEFS.map((def) => {
+      const group = makeRivalMesh(def.color);
+      scene.add(group);
+      return {
+        def, group, s: 0, lat: 0, speed: 0, index: 0, lap: 0, progress: 0,
+        wobble: Math.random() * TAU,
+      };
+    });
+
+    const aiPoint = { x: 0, z: 0, index: 0 };
+
+    function trackPointAt(s, out) {
+      let d = s % TRACK_LEN;
+      if (d < 0) d += TRACK_LEN;
+      let lo = 0;
+      let hi = N - 1;
+      while (lo < hi) {
+        const mid = (lo + hi + 1) >> 1;
+        if (CUM[mid] <= d) lo = mid;
+        else hi = mid - 1;
+      }
+      const i = lo;
+      const t = SEG[i] > 0.0001 ? clamp((d - CUM[i]) / SEG[i], 0, 1) : 0;
+      const a = CENTER[i];
+      const b = CENTER[(i + 1) % N];
+      out.x = a.x + (b.x - a.x) * t;
+      out.z = a.z + (b.z - a.z) * t;
+      out.index = i;
+      return out;
+    }
+
+    function placeRival(ai) {
+      const p = trackPointAt(ai.s, aiPoint);
+      const i = p.index;
+      const nrm = NORMALS[i];
+      const limit = Math.max(CONFIG.halfWidth - 2.4, 1.5);
+      const lat = clamp(ai.lat, -limit, limit);
+      ai.group.position.set(p.x + nrm.x * lat, 0, p.z + nrm.z * lat);
+      const t = TANGENTS[i];
+      ai.group.rotation.y = Math.atan2(t.x, t.z);
+      ai.index = i;
+      const along = ((((ai.s - 3) % TRACK_LEN) + TRACK_LEN) % TRACK_LEN) * N / TRACK_LEN;
+      ai.progress = ai.lap * N + along;
+    }
+
+    function resetRivals() {
+      for (let i = 0; i < aiCars.length; i++) {
+        const ai = aiCars[i];
+        ai.s = 12 + i * 8;
+        ai.lat = (i % 2 === 0 ? -1 : 1) * 2.4;
+        ai.speed = 0;
+        ai.lap = 0;
+        ai.wobble = Math.random() * TAU;
+        placeRival(ai);
+      }
+    }
+
+    function updateRivals(dt) {
+      if (state.phase === 'menu') return;
+      const playerProgress = state.lap * N + state.total;
+      for (let i = 0; i < aiCars.length; i++) {
+        const ai = aiCars[i];
+        if (state.phase !== 'racing') {
+          ai.speed = damp(ai.speed, 0, 5, dt);
+          placeRival(ai);
+          continue;
+        }
+        const idx = ai.index;
+        let kappa = 0;
+        for (let k = 2; k <= 12; k += 2) {
+          const c = CURV[(idx + k) % N];
+          if (c > kappa) kappa = c;
+        }
+        const grip = 12.5 * ai.def.skill;
+        let vmax = Math.sqrt(grip / Math.max(kappa, 0.0008));
+        vmax = clamp(vmax, 14, CAR.topSpeed * 0.98);
+
+        // 橡皮筋：落後太多會加速、領先太多會放慢，讓比賽一直有張力
+        const gap = playerProgress - ai.progress;
+        if (gap > 40) vmax *= 1.1;
+        else if (gap < -40) vmax *= 0.9;
+
+        const accel = ai.speed < vmax ? 14 : -26;
+        ai.speed = clamp(ai.speed + accel * dt, 0, vmax * 1.05);
+
+        ai.wobble += dt * (0.5 + ai.def.skill * 0.4);
+        ai.lat = damp(ai.lat, Math.sin(ai.wobble) * 2.2, 1.3, dt);
+
+        ai.s += ai.speed * dt;
+        if (ai.s >= TRACK_LEN) {
+          ai.s -= TRACK_LEN;
+          ai.lap += 1;
+        }
+        placeRival(ai);
+      }
+    }
+
+    function playerRank() {
+      const p = state.lap * N + state.total;
+      let ahead = 0;
+      for (let i = 0; i < aiCars.length; i++) {
+        if (aiCars[i].progress > p + 1) ahead++;
+      }
+      return ahead + 1;
+    }
+
+    function collideRivals() {
+      if (carState.status !== 'drive') return;
+      for (let i = 0; i < aiCars.length; i++) {
+        const ai = aiCars[i];
+        const dx = carState.pos.x - ai.group.position.x;
+        const dz = carState.pos.z - ai.group.position.z;
+        const d = Math.hypot(dx, dz);
+        if (d > 0.001 && d < 2.8) {
+          const nx = dx / d;
+          const nz = dz / d;
+          const push = 2.8 - d;
+          carState.pos.x += nx * push * 0.7;
+          carState.pos.z += nz * push * 0.7;
+          const vn = carState.vel.x * nx + carState.vel.z * nz;
+          if (vn < 0) {
+            carState.vel.x -= nx * vn * 1.3;
+            carState.vel.z -= nz * vn * 1.3;
+          }
+          camShake = Math.max(camShake, 0.24);
+          ai.speed *= 0.94;
+        }
+      }
+    }
+
+    /* ---------- 車內儀表（駕駛視角用） ---------- */
+    const cockpit = new THREE.Group();
+    cockpit.visible = false;
+    camera.add(cockpit);
+
+    const cockpitDark = new THREE.MeshBasicMaterial({ color: 0x141a24 });
+    const cockpitTrim = new THREE.MeshBasicMaterial({ color: 0x232c3a });
+    const cockpitGlass = new THREE.MeshBasicMaterial({ color: 0x0a1018 });
+
+    // 儀表台（往前放，避免被近裁切面切掉）
+    const dashBoard = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.34, 0.24), cockpitDark);
+    dashBoard.position.set(0, -0.3, -0.82);
+    dashBoard.rotation.x = -0.12;
+    cockpit.add(dashBoard);
+
+    // 儀表板微光
+    const dashGlow = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.03, 0.02), new THREE.MeshBasicMaterial({ color: 0x2f7f9e }));
+    dashGlow.position.set(0, -0.18, -0.95);
+    cockpit.add(dashGlow);
+
+    // 引擎蓋（車頭方向參考）
+    const hood = new THREE.Mesh(new THREE.BoxGeometry(1.62, 0.07, 1.2), cockpitDark);
+    hood.position.set(0, -0.42, -1.72);
+    hood.rotation.x = 0.05;
+    cockpit.add(hood);
+
+    // 前擋上緣 + 後視鏡
+    const roofBar = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.07, 0.08), cockpitDark);
+    roofBar.position.set(0, 0.22, -0.72);
+    cockpit.add(roofBar);
+
+    const mirror = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.09, 0.06), cockpitTrim);
+    mirror.position.set(0.02, 0.12, -0.66);
+    cockpit.add(mirror);
+
+    // 方向盤
+    const wheelRimGeo = new THREE.TorusGeometry(0.17, 0.022, 8, 22);
+    const steerWheel = new THREE.Group();
+    const rimTor = new THREE.Mesh(wheelRimGeo, cockpitTrim);
+    steerWheel.add(rimTor);
+    const spokeGeo = new THREE.BoxGeometry(0.02, 0.26, 0.02);
+    const spoke1 = new THREE.Mesh(spokeGeo, cockpitTrim);
+    spoke1.rotation.z = Math.PI / 2;
+    const spoke2 = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.15, 0.02), cockpitTrim);
+    spoke2.position.y = -0.07;
+    steerWheel.add(spoke1, spoke2);
+    steerWheel.position.set(0, -0.16, -0.6);
+    steerWheel.rotation.x = -0.35;
+    cockpit.add(steerWheel);
+
+    const aPillarGeo = new THREE.BoxGeometry(0.1, 0.95, 0.1);
+    const pillarA1 = new THREE.Mesh(aPillarGeo, cockpitDark);
+    pillarA1.position.set(-0.7, -0.02, -0.72);
+    pillarA1.rotation.z = 0.3;
+    const pillarA2 = new THREE.Mesh(aPillarGeo, cockpitDark);
+    pillarA2.position.set(0.7, -0.02, -0.72);
+    pillarA2.rotation.z = -0.3;
+    cockpit.add(pillarA1, pillarA2);
+
+    /* =========================================================
+       煙霧 / 塵土粒子
+    ========================================================= */
+    const SMOKE_MAX = 240;
+    const smokeGeo = new THREE.BufferGeometry();
+    const smokePositions = new Float32Array(SMOKE_MAX * 3);
+    const smokeColors = new Float32Array(SMOKE_MAX * 3);
+    const smokeSizes = new Float32Array(SMOKE_MAX);
+    const smokeAlphas = new Float32Array(SMOKE_MAX);
+    smokeGeo.setAttribute('position', new THREE.BufferAttribute(smokePositions, 3));
+    smokeGeo.setAttribute('aColor', new THREE.BufferAttribute(smokeColors, 3));
+    smokeGeo.setAttribute('aSize', new THREE.BufferAttribute(smokeSizes, 1));
+    smokeGeo.setAttribute('aAlpha', new THREE.BufferAttribute(smokeAlphas, 1));
+    smokeGeo.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 2000);
+
+    const smokeMat = new THREE.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      vertexShader: `
+        attribute float aSize;
+        attribute float aAlpha;
+        attribute vec3 aColor;
+        varying float vAlpha;
+        varying vec3 vColor;
+        void main() {
+          vAlpha = aAlpha;
+          vColor = aColor;
+          vec4 mv = modelViewMatrix * vec4(position, 1.0);
+          gl_PointSize = aSize * (240.0 / max(-mv.z, 1.0));
+          gl_Position = projectionMatrix * mv;
+        }
+      `,
+      fragmentShader: `
+        varying float vAlpha;
+        varying vec3 vColor;
+        void main() {
+          vec2 d = gl_PointCoord - 0.5;
+          float r = length(d);
+          if (r > 0.5) discard;
+          float a = smoothstep(0.5, 0.08, r) * vAlpha;
+          gl_FragColor = vec4(vColor, a);
+        }
+      `,
+    });
+
+    const smokePoints = new THREE.Points(smokeGeo, smokeMat);
+    smokePoints.frustumCulled = false;
+    scene.add(smokePoints);
+
+    const smoke = [];
+    for (let i = 0; i < SMOKE_MAX; i++) smoke.push({ life: 0, max: 1, vx: 0, vy: 0, vz: 0, size: 1, r: 1, g: 1, b: 1 });
+
+    let smokeCursor = 0;
+    function spawnSmoke(x, y, z, color, size) {
+      const p = smoke[smokeCursor];
+      smokeCursor = (smokeCursor + 1) % SMOKE_MAX;
+      p.life = 0.75 + Math.random() * 0.5;
+      p.max = p.life;
+      p.vx = (Math.random() - 0.5) * 2.4;
+      p.vy = 0.8 + Math.random() * 1.6;
+      p.vz = (Math.random() - 0.5) * 2.4;
+      p.size = size;
+      p.r = color[0];
+      p.g = color[1];
+      p.b = color[2];
+      p.x = x;
+      p.y = y;
+      p.z = z;
+    }
+
+    function updateSmoke(dt) {
+      for (let i = 0; i < SMOKE_MAX; i++) {
+        const p = smoke[i];
+        const i3 = i * 3;
+        if (p.life > 0) {
+          p.life -= dt;
+          p.x += p.vx * dt;
+          p.y += p.vy * dt;
+          p.z += p.vz * dt;
+          p.vx *= 0.96;
+          p.vz *= 0.96;
+          const t = Math.max(p.life, 0) / p.max;
+          smokePositions[i3] = p.x;
+          smokePositions[i3 + 1] = p.y;
+          smokePositions[i3 + 2] = p.z;
+          smokeColors[i3] = p.r;
+          smokeColors[i3 + 1] = p.g;
+          smokeColors[i3 + 2] = p.b;
+          smokeSizes[i] = p.size * (1.6 - t * 0.6) * 0.35;
+          smokeAlphas[i] = t * 0.55;
+        } else {
+          smokeAlphas[i] = 0;
+          smokeSizes[i] = 0;
+        }
+      }
+      smokeGeo.attributes.position.needsUpdate = true;
+      smokeGeo.attributes.aColor.needsUpdate = true;
+      smokeGeo.attributes.aSize.needsUpdate = true;
+      smokeGeo.attributes.aAlpha.needsUpdate = true;
+    }
+
+    /* =========================================================
+       輪胎痕
+    ========================================================= */
+    const SKID_MAX = 320;
+    const skidGeo = new THREE.PlaneGeometry(0.3, 0.86);
+    skidGeo.rotateX(-Math.PI / 2);
+    const skidMat = new THREE.MeshBasicMaterial({
+      color: 0x0b0e14, transparent: true, opacity: 0.42, depthWrite: false,
+    });
+    const skidMesh = new THREE.InstancedMesh(skidGeo, skidMat, SKID_MAX);
+    skidMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    skidMesh.frustumCulled = false;
+    scene.add(skidMesh);
+
+    const skidDummy = new THREE.Object3D();
+    let skidCursor = 0;
+    let skidLastX = 0;
+    let skidLastZ = 0;
+
+    function clearSkids() {
+      skidDummy.position.set(0, -60, 0);
+      skidDummy.rotation.set(0, 0, 0);
+      skidDummy.scale.setScalar(0.001);
+      skidDummy.updateMatrix();
+      for (let i = 0; i < SKID_MAX; i++) skidMesh.setMatrixAt(i, skidDummy.matrix);
+      skidMesh.instanceMatrix.needsUpdate = true;
+      skidCursor = 0;
+      skidLastX = 0;
+      skidLastZ = 0;
+    }
+
+    function addSkid(x, z, heading) {
+      skidDummy.position.set(x, ROAD_Y + 0.016, z);
+      skidDummy.rotation.set(0, heading, 0);
+      skidDummy.scale.setScalar(1);
+      skidDummy.updateMatrix();
+      skidMesh.setMatrixAt(skidCursor, skidDummy.matrix);
+      skidCursor = (skidCursor + 1) % SKID_MAX;
+      skidMesh.instanceMatrix.needsUpdate = true;
+    }
+
+    clearSkids();
+
+    /* =========================================================
+       狀態
+    ========================================================= */
+    const carState = {
+      pos: new THREE.Vector3(),
+      heading: 0,
+      vel: new THREE.Vector3(0, 0, 0),
+      y: 0,
+      vy: 0,
+      yawRate: 0,
+      steerAngle: 0,
+      steerVisual: 0,
+      wheelSpin: 0,
+      roll: 0,
+      rollVel: 0,
+      pitch: 0,
+      gear: 1,
+      rpm: IDLE_RPM,
+      shiftTimer: 0,
+      vF: 0,
+      vL: 0,
+      ax: 0,
+      ay: 0,
+      slipF: 0,
+      slipR: 0,
+      slip: 0,
+      drifting: false,
+      driftScore: 0,
+      odometer: 0,
+      topSpeed: 0,
+      surface: 'asphalt',
+      status: 'drive',
+      flipTimer: 0,
+      flipDir: 1,
+      pedalThrottle: 0,
+      pedalBrake: 0,
+      nos: 1,
+      nosActive: false,
+      driftHold: 0,
+      comboMult: 1,
+      comboPoints: 0,
+      bestCombo: 1,
+    };
+
+    const state = {
+      phase: 'countdown',
+      countdown: 3,
+      laps: 3,
+      raceTime: 0,
+      lapStartTime: 0,
+      lap: 0,
+      bestLap: null,
+      lastLap: null,
+      total: 0,
+      lastIndex: 0,
+      muted: false,
+      camera: 'chase',
+    };
+
+    /* =========================================================
+       DOM
+    ========================================================= */
+    const msgEl = document.getElementById('message');
+    const warnEl = document.getElementById('warning');
+    const lapEl = document.getElementById('lapVal');
+    const timeEl = document.getElementById('timeVal');
+    const bestEl = document.getElementById('bestVal');
+    const odoEl = document.getElementById('odoVal');
+    const speedEl = document.getElementById('speedVal');
+    const carValEl = document.getElementById('carVal');
+    const gearEl = document.getElementById('gearVal');
+    const rpmEl = document.getElementById('rpmVal');
+    const driftEl = document.getElementById('driftVal');
+    const surfEl = document.getElementById('surfVal');
+    const thrBarEl = document.getElementById('thrBar');
+    const brkBarEl = document.getElementById('brkBar');
+    const camBtn = document.getElementById('camBtn');
+    const muteBtn = document.getElementById('muteBtn');
+    const modeBtn = document.getElementById('modeBtn');
+    const finishEl = document.getElementById('finish');
+    const fTotalEl = document.getElementById('fTotal');
+    const fBestEl = document.getElementById('fBest');
+    const fDriftEl = document.getElementById('fDrift');
+    const fTopEl = document.getElementById('fTop');
+    const againBtn = document.getElementById('againBtn');
+    const posValEl = document.getElementById('posVal');
+    const nosBarEl = document.getElementById('nosBar');
+    const nosWrapEl = document.getElementById('nosWrap');
+    const speedFxEl = document.getElementById('speedfx');
+    const comboEl = document.getElementById('combo');
+    const fPosEl = document.getElementById('fPos');
+    const fComboEl = document.getElementById('fCombo');
+    const mapEl = document.getElementById('minimap');
+    const mapCtx = mapEl.getContext('2d');
+    const gaugeEl = document.getElementById('gauge');
+    const gaugeCtx = gaugeEl.getContext('2d');
+    const bootEl = document.getElementById('boot');
+    const errEl = document.getElementById('errbar');
+    let bootHidden = false;
+
+    let msgTimer = null;
+    function showMessage(text, duration) {
+      msgEl.textContent = text;
+      msgEl.classList.add('show');
+      if (msgTimer) {
+        clearTimeout(msgTimer);
+        msgTimer = null;
+      }
+      if (duration > 0) {
+        msgTimer = setTimeout(() => {
+          msgEl.classList.remove('show');
+          msgTimer = null;
+        }, duration);
+      }
+    }
+
+    function hideMessage() {
+      msgEl.classList.remove('show');
+      if (msgTimer) {
+        clearTimeout(msgTimer);
+        msgTimer = null;
+      }
+    }
+
+    let comboTimer = null;
+    function showCombo(mult, points) {
+      if (!comboEl) return;
+      comboEl.querySelector('.c1').textContent = 'x' + mult.toFixed(1);
+      comboEl.querySelector('.c2').textContent = '+' + Math.round(points) + ' 漂移';
+      comboEl.classList.add('show');
+      if (comboTimer) clearTimeout(comboTimer);
+      comboTimer = setTimeout(() => {
+        comboEl.classList.remove('show');
+        comboTimer = null;
+      }, 1200);
+    }
+
+    let warnTimer = null;
+    function setWarning(text, duration) {
+      if (!text) {
+        warnEl.classList.remove('show');
+        return;
+      }
+      warnEl.textContent = text;
+      warnEl.classList.add('show');
+      if (warnTimer) clearTimeout(warnTimer);
+      warnTimer = setTimeout(() => warnEl.classList.remove('show'), duration || 1100);
+    }
+
+    function formatTime(seconds) {
+      if (seconds == null || !isFinite(seconds)) return '--:--';
+      const m = Math.floor(seconds / 60);
+      const s = seconds - m * 60;
+      return `${m}:${s.toFixed(2).padStart(5, '0')}`;
+    }
+
+    /* =========================================================
+       小地圖
+    ========================================================= */
+    let mapScale = 1;
+    let mapOffsetX = 0;
+    let mapOffsetY = 0;
+    let mapSize = { w: 106, h: 106 };
+    let mapPath = [];
+
+    function layoutMinimap() {
+      const rect = mapEl.getBoundingClientRect();
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const w = Math.max(1, Math.round(rect.width));
+      const h = Math.max(1, Math.round(rect.height));
+      mapEl.width = Math.round(w * dpr);
+      mapEl.height = Math.round(h * dpr);
+      mapCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      mapSize = { w, h };
+
+      let minX = Infinity;
+      let maxX = -Infinity;
+      let minZ = Infinity;
+      let maxZ = -Infinity;
+      for (const p of CENTER) {
+        if (p.x < minX) minX = p.x;
+        if (p.x > maxX) maxX = p.x;
+        if (p.z < minZ) minZ = p.z;
+        if (p.z > maxZ) maxZ = p.z;
+      }
+
+      const pad = 9;
+      const s = Math.min((w - pad * 2) / (maxX - minX), (h - pad * 2) / (maxZ - minZ));
+      const cx = (minX + maxX) / 2;
+      const cz = (minZ + maxZ) / 2;
+      mapScale = s;
+      // 小地圖方位：車頭方向（世界 +Z）朝上、畫面右 = 世界 -X，
+      // 這樣才會和追車鏡頭看到的左右一致
+      mapOffsetX = w / 2 + cx * s;
+      mapOffsetY = h / 2 + cz * s;
+      mapPath = CENTER.map((p) => ({ x: mapOffsetX - p.x * s, y: mapOffsetY - p.z * s }));
+    }
+
+    function drawMinimap() {
+      const w = mapSize.w;
+      const h = mapSize.h;
+      mapCtx.clearRect(0, 0, w, h);
+      if (mapPath.length === 0) return;
+
+      mapCtx.lineJoin = 'round';
+      mapCtx.lineCap = 'round';
+
+      // 依路面分區上色
+      const step = 4;
+      for (let i = 0; i < ZONES.length; i++) {
+        const z = ZONES[i];
+        const from = Math.round(z.from * N);
+        const to = Math.round(z.to * N);
+        const color = z.cliff ? '#ff6a4a' : (SURF[z.surface] ? SURF[z.surface].color : '#8f959f');
+        mapCtx.strokeStyle = color;
+        mapCtx.lineWidth = 4;
+        mapCtx.beginPath();
+        let started = false;
+        for (let k = from; k <= to; k += step) {
+          const p = mapPath[k % mapPath.length];
+          if (!started) {
+            mapCtx.moveTo(p.x, p.y);
+            started = true;
+          } else {
+            mapCtx.lineTo(p.x, p.y);
+          }
+        }
+        mapCtx.stroke();
+      }
+
+      // 起跑點
+      mapCtx.fillStyle = '#ffce4a';
+      mapCtx.beginPath();
+      mapCtx.arc(mapPath[0].x, mapPath[0].y, 2.4, 0, TAU);
+      mapCtx.fill();
+
+      // 車子
+      const px = mapOffsetX - carState.pos.x * mapScale;
+      const py = mapOffsetY - carState.pos.z * mapScale;
+      mapCtx.save();
+      mapCtx.translate(px, py);
+      mapCtx.rotate(Math.PI - carState.heading);
+      mapCtx.fillStyle = '#ff5a2c';
+      mapCtx.beginPath();
+      mapCtx.moveTo(0, 5.6);
+      mapCtx.lineTo(-4, -4.4);
+      mapCtx.lineTo(4, -4.4);
+      mapCtx.closePath();
+      mapCtx.fill();
+      mapCtx.restore();
+
+      // 對手
+      for (let i = 0; i < aiCars.length; i++) {
+        const ai = aiCars[i];
+        const ax = mapOffsetX - ai.group.position.x * mapScale;
+        const ay = mapOffsetY - ai.group.position.z * mapScale;
+        mapCtx.fillStyle = '#9fb0ff';
+        mapCtx.beginPath();
+        mapCtx.arc(ax, ay, 2.6, 0, TAU);
+        mapCtx.fill();
+      }
+    }
+
+    /* =========================================================
+       儀表（轉速弧 + 時速指針）
+    ========================================================= */
+    let gaugeSize = 78;
+    let gaugeDpr = 1;
+
+    function layoutGauge() {
+      const rect = gaugeEl.getBoundingClientRect();
+      gaugeDpr = Math.min(window.devicePixelRatio || 1, 2);
+      gaugeSize = Math.max(40, Math.round(rect.width) || 78);
+      gaugeEl.width = Math.round(gaugeSize * gaugeDpr);
+      gaugeEl.height = Math.round(gaugeSize * gaugeDpr);
+    }
+
+    function drawGauge() {
+      const g = gaugeCtx;
+      const s = gaugeSize;
+      g.setTransform(gaugeDpr, 0, 0, gaugeDpr, 0, 0);
+      g.clearRect(0, 0, s, s);
+
+      const cx = s / 2;
+      const cy = s / 2;
+      const r = s / 2 - 4;
+      const a0 = Math.PI * 0.75;
+      const a1 = Math.PI * 2.25;
+
+      g.lineCap = 'round';
+      g.lineWidth = 6;
+      g.strokeStyle = 'rgba(255,255,255,0.12)';
+      g.beginPath();
+      g.arc(cx, cy, r - 3, a0, a1);
+      g.stroke();
+
+      const rpmFrac = clamp(carState.rpm / LIMIT_RPM, 0, 1);
+      g.strokeStyle = rpmFrac > 0.85 ? '#ff3b1f' : rpmFrac > 0.68 ? '#ffb02c' : '#46d6ff';
+      g.beginPath();
+      g.arc(cx, cy, r - 3, a0, a0 + (a1 - a0) * rpmFrac);
+      g.stroke();
+
+      // 刻度
+      g.lineWidth = 1.2;
+      g.strokeStyle = 'rgba(255,255,255,0.28)';
+      for (let i = 0; i <= 8; i++) {
+        const ang = a0 + (a1 - a0) * (i / 8);
+        const c1 = Math.cos(ang);
+        const s1 = Math.sin(ang);
+        g.beginPath();
+        g.moveTo(cx + c1 * (r - 9), cy + s1 * (r - 9));
+        g.lineTo(cx + c1 * (r - 13), cy + s1 * (r - 13));
+        g.stroke();
+      }
+
+      // 時速指針
+      const kmh = Math.abs(carState.vF) * 3.6;
+      const spdFrac = clamp(kmh / 360, 0, 1);
+      const ang = a0 + (a1 - a0) * spdFrac;
+      g.strokeStyle = '#ff5a2c';
+      g.lineWidth = 2.6;
+      g.beginPath();
+      g.moveTo(cx - Math.cos(ang) * 5, cy - Math.sin(ang) * 5);
+      g.lineTo(cx + Math.cos(ang) * (r - 12), cy + Math.sin(ang) * (r - 12));
+      g.stroke();
+
+      g.fillStyle = '#ff5a2c';
+      g.beginPath();
+      g.arc(cx, cy, 2.6, 0, TAU);
+      g.fill();
+
+      g.fillStyle = 'rgba(255,255,255,0.9)';
+      g.font = '700 ' + Math.round(s * 0.17) + 'px ui-sans-serif, system-ui';
+      g.textAlign = 'center';
+      g.fillText(String(carState.gear), cx, cy + r * 0.62);
+    }
+
+    /* =========================================================
+       音效
+    ========================================================= */
+    let audio = null;
+
+    function initAudio() {
+      if (audio) {
+        if (audio.ctx.state === 'suspended') audio.ctx.resume();
+        return;
+      }
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      if (!Ctx) return;
+      try {
+        const ctx = new Ctx();
+
+        const osc = ctx.createOscillator();
+        osc.type = 'sawtooth';
+        const sub = ctx.createOscillator();
+        sub.type = 'square';
+        const filter = ctx.createBiquadFilter();
+        filter.type = 'lowpass';
+        filter.frequency.value = 700;
+        filter.Q.value = 4;
+        const gain = ctx.createGain();
+        gain.gain.value = 0;
+        osc.connect(filter);
+        sub.connect(filter);
+        filter.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start();
+        sub.start();
+
+        // 輪胎尖叫（白噪音 + 帶通）
+        const len = Math.floor(ctx.sampleRate * 1.5);
+        const buffer = ctx.createBuffer(1, len, ctx.sampleRate);
+        const data = buffer.getChannelData(0);
+        for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
+        const noise = ctx.createBufferSource();
+        noise.buffer = buffer;
+        noise.loop = true;
+        const bp = ctx.createBiquadFilter();
+        bp.type = 'bandpass';
+        bp.frequency.value = 1700;
+        bp.Q.value = 2.2;
+        const squealGain = ctx.createGain();
+        squealGain.gain.value = 0;
+        noise.connect(bp);
+        bp.connect(squealGain);
+        squealGain.connect(ctx.destination);
+        noise.start();
+
+        if (ctx.state === 'suspended') ctx.resume();
+        audio = { ctx, osc, sub, filter, gain, squealGain };
+      } catch (err) {
+        audio = null;
+      }
+    }
+
+    function updateAudio() {
+      if (!audio) return;
+      const t = audio.ctx.currentTime;
+      const rpmRatio = clamp(carState.rpm / LIMIT_RPM, 0, 1);
+      const base = 44 + rpmRatio * 190;
+      audio.osc.frequency.setTargetAtTime(base, t, 0.06);
+      audio.sub.frequency.setTargetAtTime(base * 0.5, t, 0.06);
+      audio.filter.frequency.setTargetAtTime(420 + rpmRatio * 2600, t, 0.08);
+
+      const speedRatio = clamp(Math.abs(carState.vF) / CAR.topSpeed, 0, 1);
+      const engineVol = state.muted ? 0 : state.phase === 'racing' ? 0.035 + rpmRatio * 0.07 : 0.015;
+      audio.gain.gain.setTargetAtTime(engineVol, t, 0.1);
+
+      const slipAmount = clamp((Math.abs(carState.slip) - 0.16) * 3.2, 0, 1) * clamp(speedRatio * 2.2, 0, 1);
+      const squealVol = state.muted ? 0 : slipAmount * 0.09;
+      audio.squealGain.gain.setTargetAtTime(squealVol, t, 0.05);
+    }
+
+    function setMuted(muted) {
+      state.muted = muted;
+      muteBtn.textContent = muted ? '音效 OFF' : '音效 ON';
+      if (!muted) initAudio();
+    }
+
+    /* =========================================================
+       輸入
+    ========================================================= */
+    const keys = new Set();
+    const touch = { left: false, right: false, gas: false, brake: false, hand: false, nos: false };
+
+    window.addEventListener('keydown', (e) => {
+      const k = e.key.toLowerCase();
+      if (k === 'arrowup' || k === 'arrowdown' || k === 'arrowleft' || k === 'arrowright' || k === ' ') {
+        e.preventDefault();
+      }
+      if (keys.has(k)) return;
+      keys.add(k);
+      initAudio();
+      if (k === 'r') resetRace();
+      if (k === 'm') setMuted(!state.muted);
+      if (k === 'c') cycleCamera();
+    });
+
+    window.addEventListener('keyup', (e) => {
+      keys.delete(e.key.toLowerCase());
+    });
+
+    window.addEventListener('blur', () => keys.clear());
+
+    function bindHold(el, prop) {
+      if (!el) return;
+      const press = (e) => {
+        e.preventDefault();
+        touch[prop] = true;
+        el.classList.add('active');
+        initAudio();
+      };
+      const release = () => {
+        touch[prop] = false;
+        el.classList.remove('active');
+      };
+      el.addEventListener('pointerdown', press);
+      el.addEventListener('pointerup', release);
+      el.addEventListener('pointercancel', release);
+      el.addEventListener('pointerleave', release);
+    }
+
+    bindHold(document.getElementById('btnLeft'), 'left');
+    bindHold(document.getElementById('btnRight'), 'right');
+    bindHold(document.getElementById('btnGas'), 'gas');
+    bindHold(document.getElementById('btnBrake'), 'brake');
+    bindHold(document.getElementById('btnHand'), 'hand');
+    bindHold(document.getElementById('btnNos'), 'nos');
+
+    /* ---------- 操控模式：搖桿 / 按鈕 ---------- */
+    const joy = { x: 0, y: 0, active: false };
+    let controlMode = 'joystick';
+    let driveStyle = 'arcade';
+
+    function applyControlMode() {
+      document.body.classList.toggle('ctl-joy', controlMode === 'joystick');
+      document.body.classList.toggle('ctl-btn', controlMode === 'buttons');
+      if (modeBtn) modeBtn.textContent = '操控：' + (controlMode === 'joystick' ? '搖桿' : '按鈕');
+    }
+
+    if (modeBtn) {
+      modeBtn.addEventListener('click', () => {
+        controlMode = controlMode === 'joystick' ? 'buttons' : 'joystick';
+        applyControlMode();
+        initAudio();
+      });
+    }
+    applyControlMode();
+
+    /* ---------- 玩法：街機（預設）/ 擬真 ---------- */
+    const styleBtn = document.getElementById('styleBtn');
+
+    function applyDriveStyle() {
+      if (styleBtn) styleBtn.textContent = '玩法：' + (driveStyle === 'arcade' ? '街機' : '擬真');
+    }
+
+    if (styleBtn) {
+      styleBtn.addEventListener('click', () => {
+        driveStyle = driveStyle === 'arcade' ? 'sim' : 'arcade';
+        applyDriveStyle();
+        resetRace();
+        initAudio();
+      });
+    }
+    applyDriveStyle();
+
+    /* ---------- 圈數 ---------- */
+    const lapBtn = document.getElementById('lapBtn');
+    const LAP_OPTIONS = [2, 3, 5];
+
+    function applyLaps() {
+      if (lapBtn) lapBtn.textContent = '圈數：' + state.laps;
+    }
+
+    if (lapBtn) {
+      lapBtn.addEventListener('click', () => {
+        const i = LAP_OPTIONS.indexOf(state.laps);
+        state.laps = LAP_OPTIONS[(i + 1) % LAP_OPTIONS.length];
+        applyLaps();
+        resetRace();
+        initAudio();
+      });
+    }
+    applyLaps();
+
+    /* ---------- 地圖選擇（主畫面 / 遊戲中都可） ---------- */
+    const menuEl = document.getElementById('menu');
+    const menuListEl = document.getElementById('menuList');
+    const mapBtn = document.getElementById('mapBtn');
+    const menuList = [];
+    let selectedMapId = 'city';
+
+    function refreshMenuButtons() {
+      for (let i = 0; i < menuList.length; i++) {
+        const b = menuList[i];
+        if (b) b.classList.toggle('on', b.dataset.map === selectedMapId);
+      }
+    }
+
+    function loadMap(id) {
+      let map = MAPS[0];
+      for (let i = 0; i < MAPS.length; i++) {
+        if (MAPS[i].id === id) map = MAPS[i];
+      }
+      selectedMapId = map.id;
+      buildWorld(map);
+      layoutMinimap();
+      layoutGauge();
+      resetRace();
+      updateHUD();
+      refreshMenuButtons();
+    }
+
+    (function buildMenu() {
+      for (let i = 0; i < MAPS.length; i++) {
+        const m = MAPS[i];
+        const b = document.createElement('button');
+        b.className = 'map-btn';
+        b.dataset.map = m.id;
+        b.innerHTML = m.name + '<span>' + m.desc + '</span>';
+        b.addEventListener('click', () => {
+          initAudio();
+          loadMap(m.id);
+          closeMenu();
+        });
+        menuListEl.appendChild(b);
+        menuList.push(b);
+      }
+      refreshMenuButtons();
+    })();
+
+    function openMenu() {
+      state.phase = 'menu';
+      menuEl.classList.remove('hidden');
+      refreshMenuButtons();
+      refreshCarButtons();
+    }
+
+    function closeMenu() {
+      menuEl.classList.add('hidden');
+      resetRace();
+    }
+
+    document.getElementById('menuStart').addEventListener('click', () => {
+      initAudio();
+      closeMenu();
+    });
+
+    mapBtn.addEventListener('click', () => {
+      openMenu();
+    });
+
+    /* ---------- 車輛選擇 ---------- */
+    const carListEl = document.getElementById('carList');
+    const carBtn = document.getElementById('carBtn');
+    const carButtons = [];
+    let selectedCarId = 'street';
+
+    function refreshCarButtons() {
+      for (let i = 0; i < carButtons.length; i++) {
+        const b = carButtons[i];
+        if (b) b.classList.toggle('on', b.dataset.car === selectedCarId);
+      }
+    }
+
+    function selectCar(id) {
+      let def = CARS[0];
+      for (let i = 0; i < CARS.length; i++) if (CARS[i].id === id) def = CARS[i];
+      selectedCarId = def.id;
+      applyCar(def);
+      refreshCarButtons();
+    }
+
+    (function buildCarMenu() {
+      if (!carListEl) return;
+      for (let i = 0; i < CARS.length; i++) {
+        const c = CARS[i];
+        const b = document.createElement('button');
+        b.className = 'map-btn';
+        b.dataset.car = c.id;
+        b.innerHTML = c.name + '<span>' + c.desc + '　極速 ' +
+          Math.round(c.stats.topSpeed * 3.6) + ' km/h</span>';
+        b.addEventListener('click', () => {
+          initAudio();
+          selectCar(c.id);
+          closeMenu();
+        });
+        carListEl.appendChild(b);
+        carButtons.push(b);
+      }
+      refreshCarButtons();
+    })();
+
+    carBtn.addEventListener('click', () => {
+      openMenu();
+    });
+
+    /* ---------- 虛擬搖桿 ---------- */
+    (function bindJoystick() {
+      const wrap = document.getElementById('joyWrap');
+      const base = document.getElementById('joyBase');
+      const knob = document.getElementById('joyKnob');
+      if (!wrap || !base || !knob) return;
+
+      let pid = null;
+
+      function setFromEvent(e) {
+        const r = base.getBoundingClientRect();
+        const cx = r.left + r.width / 2;
+        const cy = r.top + r.height / 2;
+        let dx = e.clientX - cx;
+        let dy = e.clientY - cy;
+        const d = Math.hypot(dx, dy);
+        const max = Math.max(r.width / 2 - 18, 10);
+        if (d > max) {
+          dx = (dx / d) * max;
+          dy = (dy / d) * max;
+        }
+        knob.style.transform = 'translate(' + dx + 'px,' + dy + 'px)';
+        joy.x = dx / max;
+        joy.y = dy / max;
+      }
+
+      wrap.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        pid = e.pointerId;
+        try { wrap.setPointerCapture(pid); } catch (err) {}
+        joy.active = true;
+        initAudio();
+        setFromEvent(e);
+      });
+      wrap.addEventListener('pointermove', (e) => {
+        if (!joy.active || e.pointerId !== pid) return;
+        setFromEvent(e);
+      });
+      const end = (e) => {
+        if (e.pointerId !== pid) return;
+        pid = null;
+        joy.active = false;
+        joy.x = 0;
+        joy.y = 0;
+        knob.style.transform = 'translate(0px,0px)';
+      };
+      wrap.addEventListener('pointerup', end);
+      wrap.addEventListener('pointercancel', end);
+    })();
+
+    muteBtn.addEventListener('click', () => setMuted(!state.muted));
+    againBtn.addEventListener('click', () => resetRace());
+    camBtn.addEventListener('click', () => cycleCamera());
+    document.getElementById('resetBtn').addEventListener('click', () => resetRace());
+
+    let frameInput = { steer: 0, throttle: 0, brake: 0, handbrake: false };
+
+    function readInput() {
+      const left = keys.has('arrowleft') || keys.has('a') || touch.left;
+      const right = keys.has('arrowright') || keys.has('d') || touch.right;
+      const nosKey = keys.has('shift') || keys.has('n') || touch.nos;
+      const kb = {
+        steer: (left ? 1 : 0) - (right ? 1 : 0),
+        throttle: keys.has('arrowup') || keys.has('w') || touch.gas ? 1 : 0,
+        brake: keys.has('arrowdown') || keys.has('s') || touch.brake ? 1 : 0,
+        handbrake: keys.has(' ') || touch.hand,
+        nos: nosKey,
+      };
+      if (controlMode !== 'joystick') return kb;
+
+      // 搖桿模式：x 軸轉向、上推油門、下拉煞車（鍵盤仍同時可用）
+      const thr = Math.max(0, -joy.y - 0.12) / 0.88;
+      const brk = Math.max(0, joy.y - 0.12) / 0.88;
+      return {
+        steer: (Math.abs(joy.x) > 0.08 ? -joy.x : 0) || kb.steer,
+        throttle: Math.max(kb.throttle, Math.min(1, thr)),
+        brake: Math.max(kb.brake, Math.min(1, brk)),
+        handbrake: kb.handbrake,
+        nos: kb.nos,
+      };
+    }
+
+    /* =========================================================
+       比賽流程
+    ========================================================= */
+    function resetRace() {
+      const t = TANGENTS[0];
+      carState.pos.set(CENTER[0].x + t.x * 3, 0, CENTER[0].z + t.z * 3);
+      carState.heading = Math.atan2(t.x, t.z);
+      carState.vel.set(0, 0, 0);
+      carState.y = 0;
+      carState.vy = 0;
+      carState.yawRate = 0;
+      carState.steerAngle = 0;
+      carState.steerVisual = 0;
+      carState.wheelSpin = 0;
+      carState.roll = 0;
+      carState.rollVel = 0;
+      carState.pitch = 0;
+      carState.gear = 1;
+      carState.rpm = IDLE_RPM;
+      carState.shiftTimer = 0;
+      carState.vF = 0;
+      carState.vL = 0;
+      carState.ax = 0;
+      carState.ay = 0;
+      carState.slipF = 0;
+      carState.slipR = 0;
+      carState.slip = 0;
+      carState.drifting = false;
+      carState.driftScore = 0;
+      carState.odometer = 0;
+      carState.topSpeed = 0;
+      carState.surface = 'asphalt';
+      carState.status = 'drive';
+      carState.flipTimer = 0;
+      carState.pedalThrottle = 0;
+      carState.pedalBrake = 0;
+      carState.nos = 1;
+      carState.nosActive = false;
+      carState.driftHold = 0;
+      carState.comboMult = 1;
+      carState.comboPoints = 0;
+      carState.bestCombo = 1;
+
+      state.phase = 'countdown';
+      state.countdown = 3;
+      state.raceTime = 0;
+      state.lapStartTime = 0;
+      state.lap = 0;
+      state.bestLap = null;
+      state.lastLap = null;
+      state.total = 0;
+      state.lastIndex = nearestOnTrack(carState.pos.x, carState.pos.z).index;
+
+      finishEl.classList.add('hidden');
+      hideMessage();
+      setWarning(null);
+      camShake = 0;
+      resetRivals();
+      clearSkids();
+      updateHUD();
+
+      const h = carState.heading;
+      camera.position.set(
+        carState.pos.x - Math.sin(h) * 9.4 - 0,
+        4.2,
+        carState.pos.z - Math.cos(h) * 9.4
+      );
+      camera.lookAt(carState.pos.x + Math.sin(h) * 9, 1.3, carState.pos.z + Math.cos(h) * 9);
+    }
+
+    /* ---------- 最佳圈記錄（存在本機） ---------- */
+    const BEST_KEY = 'turboDriftBestLaps';
+    let savedBests = {};
+    try {
+      savedBests = JSON.parse(localStorage.getItem(BEST_KEY) || '{}') || {};
+    } catch (e) {
+      savedBests = {};
+    }
+
+    function finishRace() {
+      state.phase = 'finished';
+      hideMessage();
+      if (fPosEl) fPosEl.textContent = playerRank() + ' / ' + (aiCars.length + 1);
+      fTotalEl.textContent = formatTime(state.raceTime);
+      let bestText = formatTime(state.bestLap);
+      if (state.bestLap && currentMap) {
+        const prev = savedBests[currentMap.id];
+        if (!prev || state.bestLap < prev) {
+          savedBests[currentMap.id] = state.bestLap;
+          try {
+            localStorage.setItem(BEST_KEY, JSON.stringify(savedBests));
+          } catch (e) {}
+          bestText += ' ★';
+        }
+      }
+      fBestEl.textContent = bestText;
+      fDriftEl.textContent = String(Math.round(carState.driftScore));
+      if (fComboEl) fComboEl.textContent = 'x' + (carState.bestCombo || 1).toFixed(1);
+      fTopEl.textContent = Math.round(carState.topSpeed * 3.6) + ' km/h';
+      finishEl.classList.remove('hidden');
+    }
+
+    function updateRace(dt) {
+      if (state.phase === 'menu') return;
+      if (state.phase === 'countdown') {
+        state.countdown -= dt;
+        if (state.countdown > 0) {
+          msgEl.textContent = String(Math.max(1, Math.ceil(state.countdown)));
+          msgEl.classList.add('show');
+        } else {
+          state.phase = 'racing';
+          state.raceTime = 0;
+          state.lapStartTime = 0;
+          state.total = 0;
+          state.lastIndex = nearestOnTrack(carState.pos.x, carState.pos.z).index;
+          showMessage('GO!', 800);
+          initAudio();
+        }
+      } else if (state.phase === 'racing') {
+        state.raceTime += dt;
+
+        while (state.total >= N) {
+          state.total -= N;
+          state.lap += 1;
+          const lapTime = state.raceTime - state.lapStartTime;
+          state.lastLap = lapTime;
+          if (state.bestLap === null || lapTime < state.bestLap) state.bestLap = lapTime;
+          state.lapStartTime = state.raceTime;
+
+          if (state.lap >= state.laps) {
+            finishRace();
+            return;
+          }
+          showMessage(`LAP ${state.lap + 1}`, 900);
+        }
+      }
+    }
+
+    /* =========================================================
+       物理
+    ========================================================= */
+    function torqueAt(rpm) {
+      // 依車種最大扭力縮放
+      const x = clamp((rpm - 4200) / 3600, -1, 1);
+      const curve = 1 - 0.5 * x * x;
+      return CAR.torque * Math.max(curve, 0.35);
+    }
+
+    /* ---------- 氮氣 ---------- */
+    function updateNos(h, want) {
+      const car = carState;
+      const canUse = !!want && car.nos > 0.02 && Math.abs(car.vF) > 1.5 && car.status === 'drive';
+      car.nosActive = canUse;
+      if (canUse) car.nos = Math.max(0, car.nos - h * 0.34);
+      else car.nos = Math.min(1, car.nos + h * 0.05);
+    }
+
+    /* ---------- 甩尾連擊計分 ---------- */
+    function updateDriftScore(h, speed, driftAngle, drifting) {
+      const car = carState;
+      if (drifting && speed > 8 && driftAngle > 0.22) {
+        car.driftHold = Math.min(car.driftHold + h, 5);
+        car.comboMult = 1 + Math.min(car.driftHold * 0.85, 4);
+        const gain = driftAngle * speed * h * 2.4 * car.comboMult;
+        car.driftScore += gain;
+        car.comboPoints += gain;
+        car.nos = Math.min(1, car.nos + h * 0.3);
+        if (car.comboMult > car.bestCombo) car.bestCombo = car.comboMult;
+      } else {
+        if (car.comboPoints > 15) showCombo(car.comboMult, car.comboPoints);
+        car.driftHold = 0;
+        car.comboMult = 1;
+        car.comboPoints = 0;
+      }
+    }
+
+    function startFlip(dir) {
+      if (carState.status !== 'drive') return;
+      carState.status = 'flip';
+      carState.flipTimer = 2.2;
+      carState.flipDir = dir >= 0 ? 1 : -1;
+      carState.yawRate *= 0.4;
+      setWarning('翻車！', 1500);
+    }
+
+    function startFall() {
+      if (carState.status !== 'drive') return;
+      carState.status = 'fall';
+      carState.vy = -1;
+      setWarning('墜落！', 1500);
+    }
+
+    function recoverOnTrack(penalty) {
+      const near = nearestOnTrack(carState.pos.x, carState.pos.z);
+      const idx = near.index;
+      const t = TANGENTS[idx];
+      carState.pos.set(CENTER[idx].x, 0, CENTER[idx].z);
+      carState.heading = Math.atan2(t.x, t.z);
+      carState.vel.set(0, 0, 0);
+      carState.y = 0;
+      carState.vy = 0;
+      carState.yawRate = 0;
+      carState.roll = 0;
+      carState.rollVel = 0;
+      carState.pitch = 0;
+      carState.steerAngle = 0;
+      carState.gear = 1;
+      carState.rpm = IDLE_RPM;
+      carState.vF = 0;
+      carState.vL = 0;
+      carState.status = 'drive';
+      carState.flipTimer = 0;
+      state.lastIndex = idx;
+      if (penalty) {
+        state.raceTime += penalty;
+        state.lapStartTime += penalty;
+      }
+      showMessage('回到賽道', 800);
+    }
+
+    function updateDrivetrain(h, pedal, boost) {
+      const car = carState;
+      const ratio = GEARS[car.gear - 1] * CAR.finalDrive;
+      const wheelSpeed = Math.abs(car.vF) / CAR.wheelR;
+      const rpmGuess = Math.max(wheelSpeed * ratio * 60 / TAU, IDLE_RPM);
+      car.rpm = damp(car.rpm, clamp(rpmGuess, 800, LIMIT_RPM), 8, h);
+
+      if (car.shiftTimer > 0) car.shiftTimer -= h;
+      if (car.shiftTimer <= 0) {
+        if (car.rpm > 7050 && car.gear < GEARS.length && pedal > 0.3) {
+          car.gear += 1;
+          car.shiftTimer = 0.2;
+        } else if (car.rpm < 2700 && car.gear > 1) {
+          car.gear -= 1;
+          car.shiftTimer = 0.2;
+        }
+      }
+
+      const torque = torqueAt(car.rpm) * pedal * (car.shiftTimer > 0 ? 0.15 : 1);
+      let drive = (torque * ratio) / CAR.wheelR;
+      const cap = CAR.topSpeed * (boost ? 1.3 : 1);
+      if (car.vF > cap) drive = 0;
+      return drive;
+    }
+
+    /* ---------------------------------------------------------
+       街機操控：直接指定偏航率 + 高抓地 + 自動油門
+       （自動油門、煞車由玩家控制；開起來穩定，不會動不動就失控）
+    --------------------------------------------------------- */
+    function stepArcade(h, near) {
+      const car = carState;
+      const input = frameInput;
+      const racing = state.phase === 'racing';
+      const surf = SURF[car.surface] || SURF.asphalt;
+      const speed = Math.hypot(car.vel.x, car.vel.z);
+
+      // 油門自動（街機模式），煞車完全由玩家控制，不再自動收油／自動煞車
+      let pedalT = racing ? 1 : 0;
+      let pedalB = racing ? input.brake : state.phase === 'finished' ? 1 : 0;
+      if (pedalB > 0.02) pedalT = 0;
+      car.pedalThrottle = pedalT;
+      car.pedalBrake = pedalB;
+
+      // 轉向：直接指定偏航率（速度越快轉得越保守），不會甩出去
+      const grip = car.surface === 'ice' ? 0.62 : car.surface === 'gravel' ? 0.82 : car.surface === 'wet' ? 0.93 : 1;
+      const yawAuthority = clamp(speed / 1.6, 0, 1);
+      const handYaw = input.handbrake ? 1.4 : 1;
+      const maxYaw = lerp(2.3, 1.0, clamp(speed / 50, 0, 1)) * grip * CAR.handling * handYaw;
+      const yawTarget = input.steer * maxYaw * yawAuthority;
+      car.yawRate = damp(car.yawRate, yawTarget, 11, h);
+      car.heading += car.yawRate * h;
+
+      const fx = Math.sin(car.heading);
+      const fz = Math.cos(car.heading);
+      const lx = Math.cos(car.heading);
+      const lz = -Math.sin(car.heading);
+      const vF = car.vel.x * fx + car.vel.z * fz;
+      let vL = car.vel.x * lx + car.vel.z * lz;
+
+      // 縱向
+      const drive = updateDrivetrain(h, pedalT, car.nosActive);
+      const mass = CAR.mass;
+      const brakeF = pedalB * CAR.brakeForce;
+      let fLong = drive;
+      fLong -= Math.sign(vF) * (0.5 * 1.2 * CAR.cdA * vF * vF + surf.roll * mass * 9.81 * (1 + Math.abs(vF) / 12));
+      if (brakeF > 0) fLong -= Math.sign(vF) * brakeF;
+      if (input.handbrake && Math.abs(vF) > 0.3) fLong -= Math.sign(vF) * brakeF * 0.35;
+      // 氮氣推力
+      if (car.nosActive) fLong += mass * 8.5;
+
+      let newVF = vF + (fLong / mass) * h;
+      if (Math.abs(newVF) < 0.3 && pedalT < 0.05 && Math.abs(vF) < 0.3) newVF = 0;
+
+      // 側向：抓地快速吸收；只有手煞車才會留滑
+      const gripRate = (input.handbrake ? 1.7 : car.surface === 'ice' ? 2.6 : 8.5) * CAR.latGrip;
+      vL *= Math.exp(-gripRate * h);
+
+      car.vel.x = fx * newVF + lx * vL;
+      car.vel.z = fz * newVF + lz * vL;
+      car.pos.x += car.vel.x * h;
+      car.pos.z += car.vel.z * h;
+
+      // 軟牆：除了斷崖外側，不會衝出路面
+      const lat = near.lateral;
+      const zone = zoneAt(near.index);
+      const edge = CONFIG.halfWidth - 0.6;
+      const cliffSide = zone.cliff && lat > 0;
+      if (!cliffSide && Math.abs(lat) > edge) {
+        const n = NORMALS[near.index];
+        const push = (Math.abs(lat) - edge) * Math.sign(lat);
+        car.pos.x -= n.x * push;
+        car.pos.z -= n.z * push;
+        const latSpeed = car.vel.x * n.x + car.vel.z * n.z;
+        if (latSpeed * lat > 0) {
+          car.vel.x -= n.x * latSpeed * 0.85;
+          car.vel.z -= n.z * latSpeed * 0.85;
+        }
+      }
+
+      car.vF = newVF;
+      car.vL = vL;
+      car.ax = clamp((newVF - vF) / h, -40, 40);
+      car.ay = newVF * car.yawRate;
+
+      // 側傾（只做視覺，不會翻車）
+      const rollTarget = clamp(car.ay * 0.016, -0.26, 0.26);
+      car.rollVel += ((rollTarget - car.roll) * 90 - car.rollVel * 14) * h;
+      car.roll += car.rollVel * h;
+      car.pitch = damp(car.pitch, clamp(-car.ax * 0.006, -0.05, 0.05), 6, h);
+
+      car.odometer += speed * h;
+      car.topSpeed = Math.max(car.topSpeed, Math.abs(newVF));
+
+      const driftAngle = Math.abs(Math.atan2(vL, Math.abs(newVF) + 0.4));
+      car.slip = driftAngle;
+      car.drifting = speed > 7 && driftAngle > 0.24;
+      updateDriftScore(h, speed, driftAngle, car.drifting);
+
+      // 世界邊界
+      const fromOrigin = Math.hypot(car.pos.x, car.pos.z);
+      if (fromOrigin > 500) {
+        const k = 500 / fromOrigin;
+        car.pos.x *= k;
+        car.pos.z *= k;
+      }
+    }
+
+    function stepPhysics(h) {
+      const car = carState;
+      const input = frameInput;
+
+      // ---------- 墜落 ----------
+      if (car.status === 'fall') {
+        car.vy -= 20 * h;
+        car.y += car.vy * h;
+        car.pos.x += car.vel.x * h * 0.4;
+        car.pos.z += car.vel.z * h * 0.4;
+        car.roll = damp(car.roll, car.roll * 1.1, 2, h);
+        if (car.y < -30) recoverOnTrack(2);
+        return;
+      }
+
+      // ---------- 翻車 ----------
+      if (car.status === 'flip') {
+        car.flipTimer -= h;
+        car.roll = damp(car.roll, car.flipDir * 1.5, 6, h);
+        car.yawRate = damp(car.yawRate, car.flipDir * 1.1, 2, h);
+        car.heading += car.yawRate * h;
+        car.vel.x *= Math.exp(-1.6 * h);
+        car.vel.z *= Math.exp(-1.6 * h);
+        car.pos.x += car.vel.x * h;
+        car.pos.z += car.vel.z * h;
+        car.vF = car.vel.x * Math.sin(car.heading) + car.vel.z * Math.cos(car.heading);
+        car.rpm = damp(car.rpm, IDLE_RPM, 3, h);
+        if (car.flipTimer <= 0) recoverOnTrack(0);
+        return;
+      }
+
+      // ---------- 賽道資訊 ----------
+      const near = nearestOnTrack(car.pos.x, car.pos.z);
+      const zone = zoneAt(near.index);
+      const onRoad = near.dist <= CONFIG.halfWidth;
+      car.surface = onRoad ? zone.surface : 'grass';
+
+      if (zone.cliff && near.lateral > CONFIG.halfWidth + 0.6) {
+        startFall();
+        return;
+      }
+
+      const racing = state.phase === 'racing';
+      updateNos(h, racing && input.nos);
+      const throttle = racing ? input.throttle : 0;
+      const brake = (racing && input.brake) || state.phase === 'finished' ? 1 : 0;
+      const handbrake = racing && input.handbrake;
+      const surf = SURF[car.surface];
+
+      // 街機操控：直接操控偏航率，不會動不動就甩出去
+      if (driveStyle === 'arcade') {
+        stepArcade(h, near);
+        return;
+      }
+
+      car.pedalThrottle = throttle;
+      car.pedalBrake = brake;
+
+      // ---------- 傳動 ----------
+      let drive = updateDrivetrain(h, throttle, car.nosActive);
+
+      // ---------- 轉向 ----------
+      // 轉向：高速大幅限角、低速才給全角，避免一轉就過度反應
+      const speedAbs = Math.hypot(car.vel.x, car.vel.z);
+      const steerLimit = lerp(0.46, 0.08, clamp(speedAbs / 55, 0, 1));
+      car.steerAngle = damp(car.steerAngle, input.steer * steerLimit, 7, h);
+
+      // ---------- 車體座標 ----------
+      const fx = Math.sin(car.heading);
+      const fz = Math.cos(car.heading);
+      const lx = Math.cos(car.heading);
+      const lz = -Math.sin(car.heading);
+      const vF = car.vel.x * fx + car.vel.z * fz;
+      const vL = car.vel.x * lx + car.vel.z * lz;
+
+      // ---------- 輪胎垂直負載（含載重轉移）----------
+      const mass = CAR.mass;
+      const g = 9.81;
+      const L = CAR.wheelbase;
+      const a = CAR.cgFront;
+      const b = CAR.cgRear;
+      let FzF = (mass * g * b) / L - (mass * car.ax * CAR.cgHeight) / L;
+      let FzR = (mass * g * a) / L + (mass * car.ax * CAR.cgHeight) / L;
+      FzF = Math.max(FzF, mass * g * 0.14);
+      FzR = Math.max(FzR, mass * g * 0.14);
+
+      // 抓地整體提高（不易打滑），前輪略低、後輪略高 → 高速穩定、不易甩
+      const muF = surf.mu * 1.08 * CAR.grip;
+      let muR = surf.mu * 1.16 * CAR.grip;
+      if (handbrake) muR *= 0.42;
+      if (car.surface === 'ice') muR *= 0.95;
+
+      const slipSpeed = Math.max(Math.abs(vF), 1.6);
+      const alphaF = Math.atan2(vL + a * car.yawRate, slipSpeed) - car.steerAngle * (vF >= 0 ? 1 : -1);
+      const alphaR = Math.atan2(vL - b * car.yawRate, slipSpeed);
+      car.slipF = alphaF;
+      car.slipR = alphaR;
+
+      // ---------- 縱向力 ----------
+      // 牽引力上限（模擬循跡控制）：避免起步時後輪完全打滑到沒有側向抓地
+      drive = Math.min(drive, muR * FzR * 0.92);
+      if (car.nosActive) drive += CAR.mass * 6.0;
+
+      let fxF = 0;
+      let fxR = drive;
+      const brakeF = brake * CAR.brakeForce;
+      if (brakeF > 0) {
+        if (vF > 0.3) {
+          fxF -= brakeF * 0.58;
+          fxR -= brakeF * 0.42;
+        } else if (vF < -0.3) {
+          fxF += brakeF * 0.58;
+          fxR += brakeF * 0.42;
+        } else {
+          fxR -= CAR.reverseForce;
+        }
+      }
+      if (handbrake && Math.abs(vF) > 0.4) {
+        fxR -= (vF > 0 ? 1 : -1) * CAR.brakeForce * 0.3;
+      }
+
+      const maxFx = muF * FzF;
+      const maxRx = muR * FzR;
+      const lockF = Math.abs(fxF) > maxFx;
+      const lockR = Math.abs(fxR) > maxRx;
+      fxF = clamp(fxF, -maxFx, maxFx);
+      fxR = clamp(fxR, -maxRx, maxRx);
+
+      const latCapF = Math.sqrt(Math.max(maxFx * maxFx - fxF * fxF, 0)) * (lockF ? 0.62 : 1);
+      const latCapR = Math.sqrt(Math.max(maxRx * maxRx - fxR * fxR, 0)) * (lockR ? 0.62 : 1);
+
+      const B = 10;
+      const C = 1.42;
+      let FyF = -latCapF * Math.sin(C * Math.atan(B * alphaF));
+      let FyR = -latCapR * Math.sin(C * Math.atan(B * alphaR));
+
+      const lowBlend = clamp(speedAbs / 1.4, 0, 1);
+      FyF *= lowBlend;
+      FyR *= lowBlend;
+
+      // ---------- 阻力 ----------
+      const cosSteer = Math.cos(car.steerAngle);
+      const dragF = 0.5 * 1.2 * CAR.cdA * speedAbs * speedAbs;
+      const rollRes = surf.roll * mass * g * (1 + clamp(speedAbs / 25, 0, 1.2)) * clamp(speedAbs / 0.6, 0, 1);
+
+      const fxTotal = fxF * cosSteer + fxR - Math.sign(vF) * (dragF + rollRes);
+      const fyTotal = FyF * cosSteer + FyR;
+
+      // ---------- 積分（世界座標）----------
+      const axW = (fxTotal * fx + fyTotal * lx) / mass;
+      const azW = (fxTotal * fz + fyTotal * lz) / mass;
+      car.vel.x += axW * h;
+      car.vel.z += azW * h;
+      car.pos.x += car.vel.x * h;
+      car.pos.z += car.vel.z * h;
+
+      const newVF = car.vel.x * fx + car.vel.z * fz;
+      car.ax = clamp((newVF - vF) / h, -40, 40);
+      car.ay = fyTotal / mass;
+
+      // ---------- 偏航 ----------
+      const mz = a * FyF * cosSteer - b * FyR;
+      car.yawRate += (mz / CAR.inertia) * h;
+      // 偏航阻尼 + 電子穩定：後軸滑移角過大時主動壓抑旋轉，稍微轉向不會整台甩出去
+      const rearSlide = clamp((Math.abs(alphaR) - 0.12) * 2.5, 0, 1);
+      car.yawRate *= Math.exp(-(0.5 + 6.0 * rearSlide) * h);
+      car.yawRate = clamp(car.yawRate, -2.6, 2.6);
+
+      // 低速時以運動學轉向為主（低速輪胎側力會因 slipSpeed 下限而失準）
+      const kinBlend = 1 - clamp((speedAbs - 1) / 7, 0, 1);
+      if (kinBlend > 0 && Math.abs(vF) > 0.2) {
+        const kinYaw = (vF / L) * Math.tan(car.steerAngle);
+        car.yawRate = lerp(car.yawRate, kinYaw, kinBlend * 0.65);
+      }
+
+      car.heading += car.yawRate * h;
+
+      // ---------- 側傾 / 翻車 ----------
+      const rollTarget = clamp(car.ay * 0.034, -0.4, 0.4);
+      car.rollVel += ((rollTarget - car.roll) * 95 - car.rollVel * 13) * h;
+      car.roll += car.rollVel * h;
+      if ((Math.abs(car.ay) > 14.6 && speedAbs > 24) || Math.abs(car.roll) > 0.8) {
+        startFlip(Math.sign(car.roll) || 1);
+      }
+
+      // ---------- 俯仰 ----------
+      car.pitch = damp(car.pitch, clamp(-car.ax * 0.009, -0.08, 0.08), 6, h);
+
+      // ---------- 里程 / 滑移 ----------
+      car.odometer += speedAbs * h;
+      car.vF = newVF;
+      car.vL = car.vel.x * lx + car.vel.z * lz;
+      car.topSpeed = Math.max(car.topSpeed, Math.abs(newVF));
+
+      const driftAngle = Math.abs(Math.atan2(car.vL, Math.abs(newVF) + 0.4));
+      car.slip = driftAngle;
+      car.drifting = speedAbs > 8 && driftAngle > 0.3;
+      updateDriftScore(h, speedAbs, driftAngle, car.drifting);
+
+      // ---------- 世界邊界 ----------
+      const fromOrigin = Math.hypot(car.pos.x, car.pos.z);
+      if (fromOrigin > 500) {
+        const k = 500 / fromOrigin;
+        car.pos.x *= k;
+        car.pos.z *= k;
+      }
+    }
+
+    const SURFACE_SMOKE = {
+      asphalt: [0.86, 0.88, 0.9],
+      wet: [0.9, 0.93, 0.98],
+      ice: [0.95, 0.99, 1.0],
+      gravel: [0.78, 0.68, 0.5],
+      grass: [0.5, 0.6, 0.35],
+    };
+
+    function updateCar(dt) {
+      frameInput = readInput();
+
+      const steps = clamp(Math.ceil(dt / (1 / 120)), 1, 8);
+      const h = dt / steps;
+      for (let i = 0; i < steps; i++) stepPhysics(h);
+
+      collideRivals();
+      updateRivals(dt);
+
+      // 圈數進度
+      if (carState.status === 'drive') {
+        const near = nearestOnTrack(carState.pos.x, carState.pos.z);
+        let delta = near.index - state.lastIndex;
+        if (delta > N / 2) delta -= N;
+        else if (delta < -N / 2) delta += N;
+        if (Math.abs(delta) < 60) {
+          state.total += delta;
+          if (state.total < 0) state.total = 0;
+        }
+        state.lastIndex = near.index;
+      }
+
+      // 輪胎痕
+      if (carState.status === 'drive') {
+        const spd = Math.abs(carState.vF);
+        const slipping = spd > 3 && (Math.abs(carState.slip) > 0.2 || (frameInput.handbrake && spd > 4));
+        const moved = Math.hypot(carState.pos.x - skidLastX, carState.pos.z - skidLastZ);
+        if (slipping && moved > 0.34) {
+          const fx2 = Math.sin(carState.heading);
+          const fz2 = Math.cos(carState.heading);
+          const lx2 = Math.cos(carState.heading);
+          const lz2 = -Math.sin(carState.heading);
+          const bx = carState.pos.x - fx2 * 1.33;
+          const bz = carState.pos.z - fz2 * 1.33;
+          addSkid(bx + lx2 * 0.97, bz + lz2 * 0.97, carState.heading);
+          addSkid(bx - lx2 * 0.97, bz - lz2 * 0.97, carState.heading);
+          skidLastX = carState.pos.x;
+          skidLastZ = carState.pos.z;
+        }
+      }
+
+      // 輪胎煙
+      if (carState.status === 'drive') {
+        const slipAmount = Math.abs(carState.slip);
+        const speed = Math.abs(carState.vF);
+        const needSmoke = speed > 4 && (slipAmount > 0.24 || (frameInput.handbrake && speed > 3) || frameInput.throttle > 0 && speed < 6);
+        if (needSmoke) {
+          const color = SURFACE_SMOKE[carState.surface] || SURFACE_SMOKE.asphalt;
+          const fx = Math.sin(carState.heading);
+          const fz = Math.cos(carState.heading);
+          const lx = Math.cos(carState.heading);
+          const lz = -Math.sin(carState.heading);
+          const rx = carState.pos.x - fx * 1.33;
+          const rz = carState.pos.z - fz * 1.33;
+          for (let s = 0; s < 2; s++) {
+            const side = s === 0 ? -1 : 1;
+            spawnSmoke(
+              rx + lx * 0.97 * side,
+              carState.y + 0.25,
+              rz + lz * 0.97 * side,
+              color,
+              speed > 12 ? 3.2 : 2.3
+            );
+          }
+        }
+      }
+      updateSmoke(dt);
+    }
+
+    /* =========================================================
+       車輛外觀
+    ========================================================= */
+    function updateCarVisual(dt) {
+      carGroup.position.set(carState.pos.x, carState.y, carState.pos.z);
+      carGroup.rotation.y = carState.heading;
+
+      carBody.rotation.z = damp(carBody.rotation.z, carState.roll, 14, dt);
+      carBody.rotation.x = damp(carBody.rotation.x, carState.pitch, 10, dt);
+
+      const bump = carState.surface === 'gravel' || carState.surface === 'grass'
+        ? Math.min(Math.abs(carState.vF), 26) * 0.0012
+        : 0;
+      carBody.position.y = Math.sin(performance.now() * 0.014) * bump;
+
+      carState.steerVisual = damp(carState.steerVisual, carState.steerAngle, 12, dt);
+      carState.wheelSpin -= (carState.vF * dt) / CAR.wheelR;
+      for (let i = 0; i < wheelParts.length; i++) {
+        const w = wheelParts[i];
+        if (w.steerable) w.pivot.rotation.y = carState.steerVisual;
+        w.tire.rotation.x = carState.wheelSpin;
+      }
+
+      steerWheel.rotation.z = carState.steerVisual * 2.2;
+
+      for (let i = 0; i < flames.length; i++) {
+        const f = flames[i];
+        f.visible = carState.nosActive;
+        if (f.visible) f.scale.set(1, 1, 0.8 + Math.random() * 0.6);
+      }
+
+      // 踩煞車時尾燈更亮
+      const braking = clamp(carState.pedalBrake, 0, 1);
+      tailGlowMat.opacity = 0.35 + braking * 0.6;
+      tailMat.emissiveIntensity = 1.2 + braking * 2.2;
+      headGlowMat.opacity = 0.62;
+
+      const showCockpit = state.camera === 'cockpit';
+      cockpit.visible = showCockpit;
+      carGroup.visible = !showCockpit;
+    }
+
+    /* =========================================================
+       視角
+    ========================================================= */
+    const CAMERA_LABELS = {
+      chase: '第三人稱',
+      far: '遠景',
+      hood: '引擎蓋',
+      cockpit: '車內',
+    };
+
+    function cycleCamera() {
+      const order = ['chase', 'far', 'hood', 'cockpit'];
+      const i = order.indexOf(state.camera);
+      state.camera = order[(i + 1) % order.length];
+      camBtn.textContent = '視角：' + CAMERA_LABELS[state.camera];
+      initAudio();
+    }
+
+    const camTarget = new THREE.Vector3();
+    const camLook = new THREE.Vector3();
+    const camAxisZ = new THREE.Vector3(0, 0, 1);
+    const camRollQ = new THREE.Quaternion();
+    let camShake = 0;
+
+    function updateCamera(dt) {
+      const h = carState.heading;
+      const sf = clamp(Math.abs(carState.vF) / CAR.topSpeed, 0, 1);
+      const fx = Math.sin(h);
+      const fz = Math.cos(h);
+      const px = carState.pos.x;
+      const py = carState.y;
+      const pz = carState.pos.z;
+
+      if (state.camera === 'cockpit') {
+        const eyeY = py + 1.14;
+        camera.position.set(px - fx * 0.25, eyeY, pz - fz * 0.25);
+        camLook.set(px + fx * 40, eyeY - 2.2, pz + fz * 40);
+        camera.up.set(0, 1, 0);
+        camera.lookAt(camLook);
+        // 用四元數繞視線軸側傾，避免 Euler 分解造成畫面上下顛倒
+        camRollQ.setFromAxisAngle(camAxisZ, -carState.roll * 0.7);
+        camera.quaternion.multiply(camRollQ);
+        camera.fov = damp(camera.fov, 70 + sf * 8, 6, dt);
+      } else if (state.camera === 'hood') {
+        camera.position.set(px + fx * 1.86, py + 1.02, pz + fz * 1.86);
+        camLook.set(px + fx * 26, py + 0.15, pz + fz * 26);
+        camera.up.set(0, 1, 0);
+        camera.lookAt(camLook);
+        camRollQ.setFromAxisAngle(camAxisZ, -carState.roll * 0.35);
+        camera.quaternion.multiply(camRollQ);
+        camera.fov = damp(camera.fov, 68 + sf * 12, 6, dt);
+      } else {
+        const far = state.camera === 'far';
+        const dist = far ? 15.5 + sf * 4 : 9.3 + sf * 2.4;
+        const height = far ? 7.4 + sf * 1.4 : 4.0 + sf * 0.7;
+
+        camTarget.set(px - fx * dist, py + height, pz - fz * dist);
+
+        if (carState.surface === 'gravel' || carState.surface === 'grass') {
+          if (Math.abs(carState.vF) > 4) {
+            const bump = Math.min(Math.abs(carState.vF) / CAR.topSpeed, 1) * 0.3;
+            camTarget.x += (Math.random() - 0.5) * bump;
+            camTarget.y += (Math.random() - 0.5) * bump;
+          }
+        }
+
+        camera.position.lerp(camTarget, 1 - Math.exp(-7 * dt));
+
+        camLook.set(px + fx * (far ? 6 : 9), py + 1.4, pz + fz * (far ? 6 : 9));
+        camera.lookAt(camLook);
+        camera.fov = damp(camera.fov, (far ? 56 : 60) + sf * 12 + (carState.nosActive ? 9 : 0), 4, dt);
+      }
+
+      // 路面顛簸 / 碰撞震動
+      if ((carState.surface === 'gravel' || carState.surface === 'grass') && Math.abs(carState.vF) > 8) {
+        camShake = Math.max(camShake, 0.09);
+      }
+      if (carState.nosActive) camShake = Math.max(camShake, 0.05);
+      camShake = Math.max(0, camShake - dt * 2.2);
+      if (camShake > 0.002) {
+        const k = camShake * 0.7;
+        camera.position.x += (Math.random() - 0.5) * k;
+        camera.position.y += (Math.random() - 0.5) * k;
+        camera.position.z += (Math.random() - 0.5) * k;
+      }
+
+      camera.updateProjectionMatrix();
+    }
+
+    function updateSun() {
+      sun.position.set(carState.pos.x + 90, 140, carState.pos.z + 70);
+      sun.target.position.set(carState.pos.x, carState.y, carState.pos.z);
+      sun.target.updateMatrixWorld();
+      sky.position.copy(camera.position);
+    }
+
+    /* =========================================================
+       HUD
+    ========================================================= */
+    let lastSurfLabel = '';
+    let lastWarn = null;
+
+    function updateHUD() {
+      const kmh = Math.round(Math.abs(carState.vF) * 3.6);
+      speedEl.textContent = String(kmh);
+      if (carValEl) carValEl.textContent = CAR.name;
+      gearEl.textContent = carState.status === 'drive' ? String(carState.gear) : '-';
+      rpmEl.textContent = String(Math.round(carState.rpm / 100) * 100);
+      driftEl.textContent = String(Math.round(carState.driftScore));
+      thrBarEl.style.height = Math.round(clamp(carState.pedalThrottle, 0, 1) * 100) + '%';
+      brkBarEl.style.height = Math.round(clamp(carState.pedalBrake, 0, 1) * 100) + '%';
+
+      const surf = SURF[carState.surface] || SURF.asphalt;
+      if (surf.label !== lastSurfLabel) {
+        lastSurfLabel = surf.label;
+        surfEl.textContent = surf.label;
+        surfEl.style.color = carState.surface === 'ice' ? '#8fe0ff' : '#fff';
+        surfEl.style.background = 'rgba(255,255,255,0.13)';
+      }
+
+      lapEl.textContent = `${Math.min(state.lap + 1, state.laps)} / ${state.laps}`;
+      timeEl.textContent = formatTime(state.raceTime);
+      const rec = currentMap ? savedBests[currentMap.id] : null;
+      const bestShown = state.bestLap === null ? rec : (rec ? Math.min(rec, state.bestLap) : state.bestLap);
+      bestEl.textContent = bestShown == null ? '--:--' : formatTime(bestShown);
+      odoEl.textContent = (carState.odometer / 1000).toFixed(2) + ' km';
+
+      if (posValEl) posValEl.textContent = playerRank() + ' / ' + (aiCars.length + 1);
+      if (nosBarEl) nosBarEl.style.width = Math.round(clamp(carState.nos, 0, 1) * 100) + '%';
+      if (nosWrapEl) nosWrapEl.classList.toggle('on', !!carState.nosActive);
+
+      // 速度感：高速與氮氣時四周加暗、邊緣泛藍
+      if (speedFxEl) {
+        const spdF = clamp((Math.abs(carState.vF) / Math.max(CAR.topSpeed, 1) - 0.62) / 0.38, 0, 1);
+        const fx = Math.min(1, spdF * 0.55 + (carState.nosActive ? 0.4 : 0));
+        speedFxEl.style.opacity = fx.toFixed(2);
+      }
+
+      // 狀態警示
+      let warn = null;
+      if (carState.status === 'flip') warn = '翻車！';
+      else if (carState.status === 'fall') warn = '墜落！';
+      else if (carState.drifting && Math.abs(carState.vF) > 8) warn = '甩尾中';
+      else if (carState.slip > 0.3 && Math.abs(carState.vF) > 6) warn = '打滑！';
+
+      if (warn !== lastWarn) {
+        lastWarn = warn;
+        if (warn) setWarning(warn, 900);
+        else setWarning(null);
+      }
+
+      drawGauge();
+      drawMinimap();
+    }
+
+    /* =========================================================
+       尺寸調整
+    ========================================================= */
+    let viewW = 0;
+    let viewH = 0;
+
+    function onResize() {
+      // 夾住尺寸：web view 剛建立時可能回報 0，會讓畫布變成 0x0 而整片黑
+      const w = Math.max(1, window.innerWidth);
+      const h = Math.max(1, window.innerHeight);
+      viewW = window.innerWidth;
+      viewH = window.innerHeight;
+      renderer.setSize(w, h, false);
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+      layoutMinimap();
+      layoutGauge();
+    }
+
+    window.addEventListener('resize', onResize);
+    window.addEventListener('orientationchange', () => setTimeout(onResize, 200));
+
+    /* =========================================================
+       主迴圈
+    ========================================================= */
+    const clock = new THREE.Clock();
+    let lastFrameAt = performance.now();
+    let worldTime = 0;
+
+    function step() {
+      // 尺寸若在沒有 resize 事件的情況下變了（例如從背景回到前景），這裡補上
+      if (viewW !== window.innerWidth || viewH !== window.innerHeight) onResize();
+
+      // dt 一定要是正的有限值：某些環境首格或背景化後會回傳 0/NaN
+      const dtRaw = clock.getDelta();
+      const dt = (isFinite(dtRaw) && dtRaw > 0) ? Math.min(dtRaw, 0.05) : 0.016;
+      lastFrameAt = performance.now();
+
+      worldTime += dt;
+      skyMat.uniforms.uTime.value = worldTime;
+      waterUniforms.uTime.value = worldTime;
+
+      if (state.phase !== 'menu') {
+        updateRace(dt);
+        updateCar(dt);
+      }
+      updateCarVisual(dt);
+      updateCamera(dt);
+      updateSun();
+      updateAudio();
+      updateHUD();
+
+      renderer.render(scene, camera);
+
+      if (!bootHidden) {
+        bootHidden = true;
+        bootEl.classList.add('hidden');
+      }
+    }
+
+    function tick() {
+      requestAnimationFrame(tick);
+      step();
+    }
+
+    // 保險機制：頁面被切到背景時 requestAnimationFrame 可能停擺，
+    // 若畫面因此停止更新就改用計時器補畫，避免停在空白
+    setInterval(() => {
+      if (performance.now() - lastFrameAt > 1200) step();
+    }, 600);
+
+    document.addEventListener('visibilitychange', () => {
+      clock.getDelta();
+      if (!document.hidden) step();
+    });
+
+    window.addEventListener('pageshow', () => {
+      clock.getDelta();
+      step();
+    });
+
+    canvas.addEventListener('webglcontextlost', (e) => {
+      e.preventDefault();
+      if (window.showGameError) window.showGameError('圖形暫時中斷，正在恢復…');
+    });
+
+    canvas.addEventListener('webglcontextrestored', () => {
+      errEl.classList.remove('show');
+      clock.getDelta();
+      step();
+    });
+
+    layoutGauge();
+    layoutMinimap();
+    resetRace();
+    openMenu();
+    tick();
+      } catch (err) {
+        if (window.showGameError) {
+          window.showGameError('啟動失敗：' + (err && err.message ? err.message : err));
+        }
+      }
+    }
+
+    /* =========================================================
+       3D 引擎載入：
+       本機檔案 → fetch 直接執行 → CDN（多來源）→ ES module
+    ========================================================= */
+    (function bootEngine() {
+      const bootMsgEl = document.getElementById('bootMsg');
+      const tried = [];
+
+      const CDN_LIST = [
+        'https://unpkg.com/three@0.159.0/build/three.min.js',
+        'https://cdn.jsdelivr.net/npm/three@0.159.0/build/three.min.js',
+      ];
+
+      function status(text) {
+        if (bootMsgEl && !bootMsgEl.classList.contains('boot-error')) bootMsgEl.textContent = text;
+      }
+
+      function failAll() {
+        const detail = tried.length ? '（' + tried.join(' / ') + '）' : '';
+        const subEl = document.getElementById('bootSub');
+        if (subEl) {
+          subEl.textContent = '請改用 App 內的「Run」按鈕開啟遊戲；若還是失敗，請把上面的訊息回報給我。';
+        }
+        if (window.showGameError) {
+          window.showGameError('無法取得 3D 引擎' + detail + '：請確認網路連線，並用 App 的「Run」開啟');
+        }
+      }
+
+      function done() {
+        if (window.THREE) {
+          startGame();
+          return true;
+        }
+        return false;
+      }
+
+      // 1) 本機檔案：用 fetch 取得原始碼後直接執行（可繞過 MIME 類型限制）
+      function tryLocalFetch(path, onFail) {
+        status('載入 3D 引擎…');
+        fetch(path)
+          .then(function (res) {
+            if (!res.ok) throw new Error('HTTP ' + res.status);
+            return res.text();
+          })
+          .then(function (text) {
+            if (done()) return;
+            try {
+              new Function(text)();
+            } catch (e) {
+              tried.push('本機檔案執行失敗');
+            }
+            if (!done() && onFail) onFail();
+          })
+          .catch(function () {
+            if (onFail) onFail();
+          });
+      }
+
+      const LOCAL_PATHS = [
+        './vendor/three.min.js',
+        'vendor/three.min.js',
+        './vendor/three.min.js?v=2',
+      ];
+
+      function tryLocal(i) {
+        if (done()) return;
+        if (i >= LOCAL_PATHS.length) {
+          tryCDN(0);
+          return;
+        }
+        tried.push('本機路徑' + (i + 1));
+        tryLocalFetch(LOCAL_PATHS[i], function () {
+          tryLocal(i + 1);
+        });
+      }
+
+      // 2) CDN 的 UMD 版本
+      function tryCDN(i) {
+        if (done()) return;
+        if (i >= CDN_LIST.length) {
+          tryModule();
+          return;
+        }
+        status('下載 3D 引擎…');
+        const s = document.createElement('script');
+        s.src = CDN_LIST[i];
+        s.onload = function () {
+          if (!done()) tryCDN(i + 1);
+        };
+        s.onerror = function () {
+          tried.push('CDN' + (i + 1));
+          tryCDN(i + 1);
+        };
+        document.head.appendChild(s);
+      }
+
+      // 3) 最後手段：ES module 形式（會明確指定全域 THREE）
+      function tryModule() {
+        if (done()) return;
+        status('改用備援載入…');
+        const s = document.createElement('script');
+        s.type = 'module';
+        s.textContent = [
+          "import('https://unpkg.com/three@0.159.0/build/three.module.js')",
+          '.then(function (m) { window.THREE = m; if (window.startGame) window.startGame(); })',
+          '.catch(function () { window.__engineAllFailed && window.__engineAllFailed(); });',
+        ].join('');
+        document.body.appendChild(s);
+      }
+
+      window.__engineAllFailed = failAll;
+
+      if (!done()) tryLocal(0);
+    })();
+  </script>
+  <script src="../../back.js?v=5"></script>
+  <script src="../../playtime.js?v=3"></script>
+</body>
+</html>

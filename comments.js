@@ -122,7 +122,7 @@
   const cardCount = $('pcCount');
   const nameKey = (name) => String(name == null ? '' : name).trim().toLowerCase();
 
-  function openCard(name) {
+  function openCard(name, countText) {
     if (!cardDlg) return;
     const key = nameKey(name);
     const acc = window.getPlayerAccount ? window.getPlayerAccount(key) : null;
@@ -151,11 +151,17 @@
       cardMeta.append(date);
     }
     if (cardCount) {
-      const count = items.filter((c) => c && nameKey(c.n) === key).length;
-      cardCount.textContent = '這款遊戲的留言數：' + count;
+      if (typeof countText === 'string') {
+        cardCount.textContent = countText;
+      } else {
+        const count = items.filter((c) => c && nameKey(c.n) === key).length;
+        cardCount.textContent = '這款遊戲的留言數：' + count;
+      }
     }
     if (!cardDlg.open) cardDlg.showModal();
   }
+  // 社區等其他地方也可以打開同一張玩家小卡，並換掉最後一行的統計文字
+  window.openPlayerCard = openCard;
 
   if (cardDlg) {
     $('pcClose').addEventListener('click', () => cardDlg.close());
