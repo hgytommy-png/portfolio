@@ -44,6 +44,7 @@
   let loadSeq = 0;
   let query = '';
   const blobUrls = new Map();
+  const htmlCache = new Map();
 
   // 貼文搜尋：輸入 1 個字以上就只顯示標題或內容包含關鍵字的貼文（大小寫不分）
   function applyQuery() {
@@ -694,7 +695,27 @@
     return wrap;
   }
 
-  /* ---------- 開啟遊戲檔案：把分段讀回來組成 HTML，開在分頁（被擋就同一頁開） ---------- */
+  /* ---------- 開啟／下載遊戲檔案：把分段讀回來組成 HTML ---------- */
+  async function readGameHtml(p) {
+    if (htmlCache.has(p.id)) return htmlCache.get(p.id);
+    const count = Math.max(1, Math.min(30, Number(p.fc) || 1));
+    const parts = [];
+    for (let i = 0; i < count; i++) {
+      let part = '';
+      for (let attempt = 0; attempt < 3 && !part; attempt++) {
+        const res = await fetch(API + FILE_KEY + p.id + '-' + i + '?t=' + Date.now(), { cache: 'no-store' });
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        part = unb64url((await res.text()).trim());
+        if (!part && attempt < 2) await new Promise((r) => setTimeout(r, 900));
+      }
+      if (!part) throw new Error('empty chunk');
+      parts.push(part);
+    }
+    const html = parts.join('');
+    htmlCache.set(p.id, html);
+    return html;
+  }
+
   async function openGameFile(p, btn, label) {
     if (btn.disabled) return;
     const cached = blobUrls.get(p.id);
@@ -706,20 +727,7 @@
     btn.disabled = true;
     btn.textContent = '讀取中…';
     try {
-      const count = Math.max(1, Math.min(30, Number(p.fc) || 1));
-      const parts = [];
-      for (let i = 0; i < count; i++) {
-        let part = '';
-        for (let attempt = 0; attempt < 3 && !part; attempt++) {
-          const res = await fetch(API + FILE_KEY + p.id + '-' + i + '?t=' + Date.now(), { cache: 'no-store' });
-          if (!res.ok) throw new Error('HTTP ' + res.status);
-          part = unb64url((await res.text()).trim());
-          if (!part && attempt < 2) await new Promise((r) => setTimeout(r, 900));
-        }
-        if (!part) throw new Error('empty chunk');
-        parts.push(part);
-      }
-      const html = parts.join('');
+      const html = await readGameHtml(p);
       const url = URL.createObjectURL(new Blob([html], { type: 'text/html' }));
       blobUrls.set(p.id, url);
       if (win) win.location.href = url; else location.href = url;
@@ -727,6 +735,32 @@
       btn.textContent = '開啟遊戲';
     } catch (e) {
       if (win) { try { win.close(); } catch (err) {} }
+      btn.disabled = false;
+      btn.textContent = '讀不到檔案';
+      setTimeout(() => { if (!view.hidden) renderFeed(); }, 1500);
+    }
+  }
+
+  // 下載遊戲檔案：用原本的檔名，沒有檔名就用「標題.html」；讀不到就顯示訊息
+  async function downloadGameFile(p, btn) {
+    if (btn.disabled) return;
+    btn.disabled = true;
+    btn.textContent = '讀取中…';
+    try {
+      const html = await readGameHtml(p);
+      const orig = typeof p.fn === 'string' ? p.fn.trim() : '';
+      const name = orig || ((p.h || '遊戲') + '.html');
+      const url = URL.createObjectURL(new Blob([html], { type: 'text/html' }));
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = name;
+      document.body.append(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 4000);
+      btn.disabled = false;
+      btn.textContent = '下載';
+    } catch (e) {
       btn.disabled = false;
       btn.textContent = '讀不到檔案';
       setTimeout(() => { if (!view.hidden) renderFeed(); }, 1500);
@@ -788,7 +822,13 @@
       open.textContent = '開啟遊戲';
       open.setAttribute('aria-label', '開啟 ' + p.h + ' 的遊戲檔案');
       open.addEventListener('click', () => openGameFile(p, open));
-      row.append(fn, open);
+      const download = document.createElement('button');
+      download.type = 'button';
+      download.className = 'pill thin';
+      download.textContent = '下載';
+      download.setAttribute('aria-label', '下載 ' + p.h + ' 的遊戲檔案');
+      download.addEventListener('click', () => downloadGameFile(p, download));
+      row.append(fn, open, download);
       li.append(row);
     }
 
