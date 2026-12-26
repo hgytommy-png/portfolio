@@ -312,10 +312,117 @@
     btn.textContent = (mine ? '♥ ' : '♡ ') + likes.length;
     btn.addEventListener('click', () => toggleCommentLike(p, c.id, btn));
     wrap.append(btn);
+    if (getAuthor()) {
+      const replyBtn = document.createElement('button');
+      replyBtn.type = 'button';
+      replyBtn.className = 'pill thin';
+      replyBtn.textContent = '回覆';
+      replyBtn.setAttribute('aria-label', '回覆 ' + c.n + ' 的留言');
+      replyBtn.addEventListener('click', () => openCommentReply(p, c, wrap));
+      wrap.append(replyBtn);
+    }
     if (canDeleteComment(c)) {
       wrap.append(deleteButton('刪除 ' + c.n + ' 的留言', (b) => deleteComment(p, c, b)));
     }
     return wrap;
+  }
+
+  /* ---------- 作者回覆社區留言：回覆接在那則留言下面，帶「作者」標記與作者名稱 ---------- */
+  function openCommentReply(p, c, anchor) {
+    if (!getAuthor()) return;
+    const host = anchor.closest('li');
+    if (!host) return;
+    const existing = host.querySelector(':scope > .cm-replyform');
+    if (existing) { existing.querySelector('textarea').focus(); return; }
+    const form = document.createElement('form');
+    form.className = 'cm-cform cm-replyform';
+    form.noValidate = true;
+    const label = document.createElement('label');
+    label.className = 'field';
+    label.textContent = '回覆 ' + c.n + '（最多 300 個字）';
+    const ta = document.createElement('textarea');
+    ta.rows = 2;
+    ta.maxLength = 300;
+    ta.required = true;
+    label.append(ta);
+    const msg = document.createElement('p');
+    msg.className = 'msg';
+    const row = document.createElement('div');
+    row.className = 'row';
+    const send = document.createElement('button');
+    send.type = 'submit';
+    send.className = 'pill thin solid';
+    send.textContent = '送出回覆';
+    const cancel = document.createElement('button');
+    cancel.type = 'button';
+    cancel.className = 'pill thin';
+    cancel.textContent = '取消';
+    cancel.addEventListener('click', () => form.remove());
+    row.append(send, cancel);
+    form.append(label, msg, row);
+    form.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      const au = getAuthor();
+      if (!au || busy) return;
+      const text = ta.value.trim();
+      msg.classList.remove('ok');
+      if (!text) { msg.textContent = '請寫回覆內容。'; ta.focus(); return; }
+      busy = true;
+      send.disabled = true;
+      msg.textContent = '送出中…';
+      try {
+        const fresh = mergePosts(await loadPosts());
+        const key = commentKey(c);
+        let found = false;
+        const next = fresh.map((x) => {
+          if (x.id !== p.id) return x;
+          return {
+            ...x,
+            c: (Array.isArray(x.c) ? x.c : []).map((cc) => {
+              if (!cc || commentKey(cc) !== key) return cc;
+              found = true;
+              const rid = 'r' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+              const rp = (Array.isArray(cc.rp) ? cc.rp : []).filter((r) => r && typeof r.t === 'string' && typeof r.w === 'number');
+              return { ...cc, rp: [...rp, { id: rid, n: au.name, t: text, w: Date.now(), a: 1 }] };
+            }),
+          };
+        });
+        if (!found) throw new Error('comment missing');
+        await savePosts(next);
+        posts = next;
+        busy = false;
+        renderFeed();
+      } catch (e) {
+        busy = false;
+        send.disabled = false;
+        msg.textContent = '送出失敗，請再試一次。';
+      }
+    });
+    host.append(form);
+    ta.focus();
+  }
+
+  function replyList(replies) {
+    const ul = document.createElement('ul');
+    ul.className = 'cm-replies';
+    replies.slice().sort((a, b) => a.w - b.w).forEach((r) => {
+      const li = document.createElement('li');
+      const head = document.createElement('div');
+      head.className = 'cm-reply-head';
+      const b = document.createElement('b');
+      b.textContent = String(r.n || '作者');
+      const tag = document.createElement('span');
+      tag.className = 'c-author';
+      tag.textContent = '作者';
+      const time = document.createElement('time');
+      time.textContent = when(r.w);
+      head.append(b, tag, time);
+      const text = document.createElement('p');
+      text.textContent = String(r.t);
+      li.append(head, text);
+      ul.append(li);
+    });
+    return ul;
   }
 
   // 兩段式刪除按鈕：第一次按變「再按一次」，4 秒內再按才真的刪（跟其他地方的刪除一樣）
@@ -499,6 +606,8 @@
     text.textContent = c.t;
     li.append(text);
     li.append(commentLikeRow(p, c));
+    const replies = (Array.isArray(c.rp) ? c.rp : []).filter((r) => r && typeof r.t === 'string' && typeof r.w === 'number');
+    if (replies.length) li.append(replyList(replies));
     return li;
   }
 
