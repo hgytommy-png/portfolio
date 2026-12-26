@@ -742,9 +742,11 @@
     <p class="msg" id="syncMsg" role="status"></p>
 
     <h3>備份留言資料</h3>
-    <p class="hint">把每款遊戲的留言、評分和玩家帳號抓下來，打包成一個 JSON 檔下載（檔名帶日期），方便自己留底；讀不到的遊戲會跳過。</p>
+    <p class="hint">把每款遊戲的留言、評分和玩家帳號抓下來，打包成一個 JSON 檔下載（檔名帶日期），方便自己留底；讀不到的遊戲會跳過。「備份社區」把社區的貼文（含標題、內容、遊戲檔案名稱、按讚與檢舉紀錄）和留言打包成另一個 JSON 檔下載，讀不到就顯示訊息。</p>
     <div class="row"><button type="button" class="pill" id="backupBtn">備份留言</button></div>
     <p class="msg" id="backupMsg" role="status"></p>
+    <div class="row"><button type="button" class="pill" id="communityBackupBtn">備份社區</button></div>
+    <p class="msg" id="communityBackupMsg" role="status"></p>
   </section>
 
   <footer>
@@ -2162,7 +2164,7 @@ function startGallery() {
   route();
 }
 </script>
-<script src="site.js?v=12"></script>
+<script src="site.js?v=13"></script>
 <script src="notice.js?v=1"></script>
 <script src="help.js?v=1"></script>
 <script src="player.js?v=18"></script>

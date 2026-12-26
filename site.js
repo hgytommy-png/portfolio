@@ -1023,6 +1023,49 @@
     }
   });
 
+  /* ---------- 備份社區：貼文（含標題、內容、遊戲檔案名稱、按讚與檢舉）和留言打包成 JSON 下載 ---------- */
+  const COMMUNITY_KEY = 'hgytommy-pf-community';
+  const communityBackupBtn = $('communityBackupBtn');
+  const communityBackupMsg = $('communityBackupMsg');
+  let backingCommunity = false;
+
+  if (communityBackupBtn) {
+    communityBackupBtn.addEventListener('click', async () => {
+      if (backingCommunity) return;
+      backingCommunity = true;
+      communityBackupBtn.disabled = true;
+      communityBackupMsg.classList.remove('ok');
+      communityBackupMsg.textContent = '正在備份社區…';
+      try {
+        const raw = await backupRead(COMMUNITY_KEY);
+        const data = backupDecode(raw);
+        if (!data || !Array.isArray(data.p)) throw new Error('bad data');
+        const posts = data.p;
+        const now = new Date();
+        const p2 = (n) => String(n).padStart(2, '0');
+        const stamp = now.getFullYear() + '-' + p2(now.getMonth() + 1) + '-' + p2(now.getDate());
+        const out = { exportedAt: now.toISOString(), community: { posts } };
+        const blob = new Blob([JSON.stringify(out, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'portfolio-community-backup-' + stamp + '.json';
+        document.body.append(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 4000);
+        const comments = posts.reduce((n, p) => n + (p && Array.isArray(p.c) ? p.c.length : 0), 0);
+        communityBackupMsg.textContent = '成功備份 ' + posts.length + ' 篇貼文、' + comments + ' 則留言，檔案已開始下載。';
+        communityBackupMsg.classList.add('ok');
+      } catch (e) {
+        communityBackupMsg.textContent = '讀不到社區資料，請檢查網路後再試。';
+      } finally {
+        backingCommunity = false;
+        communityBackupBtn.disabled = false;
+      }
+    });
+  }
+
   /* ---------- 隱私與資料：看狀態、登出、清除這台裝置的資料 ---------- */
   const privacyDlg = $('privacyDlg');
   const privacyState = $('privacyState');
