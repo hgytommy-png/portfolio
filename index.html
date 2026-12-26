@@ -648,6 +648,7 @@
       </select>
       <button type="button" class="pill thin" id="randomBtn" title="隨機挑一款還沒玩的">隨機一款</button>
       <button type="button" class="pill thin" id="favOnlyBtn" aria-pressed="false" title="只顯示已收藏的遊戲">🔖 只看收藏</button>
+      <button type="button" class="pill thin" id="rating4Btn" aria-pressed="false" title="只顯示平均 4 星以上的遊戲">★ 4 分以上</button>
       <button type="button" class="pill thin" id="playedYesBtn" aria-pressed="false" title="只顯示玩過的遊戲">玩過</button>
       <button type="button" class="pill thin" id="playedNoBtn" aria-pressed="false" title="只顯示還沒玩過的遊戲">未玩過</button>
       <span class="note" id="count"></span>
@@ -1066,6 +1067,7 @@ function startGallery() {
   let query = '';
   let sortMode = 'year';
   let favOnly = false;
+  let rating4Only = false;
   let playedFilter = null;   // null = 全部、'yes' = 只顯示玩過、'no' = 只顯示未玩過
 
   try {
@@ -1074,11 +1076,12 @@ function startGallery() {
     if (saved && typeof saved.tag === 'string') activeTag = saved.tag;
     if (saved && ['year', 'old', 'title', 'rating'].includes(saved.sort)) sortMode = saved.sort;
     if (saved && saved.favOnly === true) favOnly = true;
+    if (saved && saved.rating4 === true) rating4Only = true;
     if (saved && (saved.played === 'yes' || saved.played === 'no')) playedFilter = saved.played;
   } catch (e) {}
 
   const saveFilters = () => {
-    try { sessionStorage.setItem(FILTER_KEY, JSON.stringify({ query, tag: activeTag, sort: sortMode, favOnly, played: playedFilter })); } catch (e) {}
+    try { sessionStorage.setItem(FILTER_KEY, JSON.stringify({ query, tag: activeTag, sort: sortMode, favOnly, rating4: rating4Only, played: playedFilter })); } catch (e) {}
   };
 
   // 「玩過」記在這台裝置，卡片上標一個小徽章
@@ -1583,6 +1586,23 @@ function startGallery() {
   }
   syncFavBtn();
 
+  // 「★ 4 分以上」篩選鈕：只顯示平均評分 4 星以上的遊戲（沒有評分的不算），再按一次回到全部
+  const rating4Btn = document.getElementById('rating4Btn');
+  const syncRatingBtn = () => {
+    if (!rating4Btn) return;
+    rating4Btn.setAttribute('aria-pressed', String(rating4Only));
+    rating4Btn.classList.toggle('solid', rating4Only);
+  };
+  if (rating4Btn) {
+    rating4Btn.addEventListener('click', () => {
+      rating4Only = !rating4Only;
+      syncRatingBtn();
+      saveFilters();
+      render();
+    });
+  }
+  syncRatingBtn();
+
   // 「玩過／未玩過」快速篩選鈕：再按一次回到全部（沿用這台裝置的玩過紀錄）
   const playedYesBtn = document.getElementById('playedYesBtn');
   const playedNoBtn = document.getElementById('playedNoBtn');
@@ -1654,8 +1674,10 @@ function startGallery() {
     }
   });
 
+  const has4Stars = (g) => !!(g && g.__stats && g.__stats.raters > 0 && g.__stats.avg >= 4);
   const matches = (g) => {
     if (favOnly && !isFav(g)) return false;
+    if (rating4Only && !has4Stars(g)) return false;
     if (playedFilter === 'yes' && !isPlayed(g)) return false;
     if (playedFilter === 'no' && isPlayed(g)) return false;
     if (activeTag && !(g.tags || []).includes(activeTag)) return false;
@@ -1717,6 +1739,9 @@ function startGallery() {
       if (favOnly && !games.some(isFav)) {
         h.textContent = '還沒有收藏任何遊戲';
         text.textContent = '登入玩家後，在遊戲卡片或詳情頁按「收藏」，收藏的遊戲就會出現在這裡。';
+      } else if (rating4Only && !games.some(has4Stars)) {
+        h.textContent = '還沒有 4 星以上的遊戲';
+        text.textContent = '等有遊戲收到 4 星以上的評分，就會出現在這裡。';
       } else if (playedFilter === 'yes' && !games.some(isPlayed)) {
         h.textContent = '還沒有玩過任何遊戲';
         text.textContent = '打開一款遊戲按「開始遊戲」，回來後那款就會標「玩過」並出現在這裡。';
@@ -1738,9 +1763,11 @@ function startGallery() {
         query = '';
         activeTag = null;
         favOnly = false;
+        rating4Only = false;
         playedFilter = null;
         syncChips();
         syncFavBtn();
+        syncRatingBtn();
         syncPlayedBtns();
         saveFilters();
         render();
@@ -1850,7 +1877,7 @@ function startGallery() {
     grid.querySelectorAll('a.card').forEach((card) => {
       if (card.dataset.key === keyOf(g)) paintStats(card, g);
     });
-    if (sortMode === 'rating') scheduleSortRender();
+    if (sortMode === 'rating' || rating4Only) scheduleSortRender();
   };
   window.refreshGameStats = () => {
     if (window.loadGameStats) window.loadGameStats(games, applyStats);
