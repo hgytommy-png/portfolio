@@ -417,6 +417,12 @@
       const ver = document.createElement('span');
       ver.className = 'hint';
       ver.textContent = '版本 ' + (g.version || '1.0');
+      const edit = document.createElement('button');
+      edit.type = 'button';
+      edit.className = 'pill thin';
+      edit.textContent = '編輯';
+      edit.setAttribute('aria-label', '編輯 ' + (g.title || ''));
+      edit.addEventListener('click', () => startEdit(g, index, li));
       const del = document.createElement('button');
       del.type = 'button';
       del.className = 'pill thin';
@@ -434,9 +440,71 @@
         const next = currentGames().filter((_, i) => i !== index);
         saveWorks(next);
       });
-      li.append(b, ver, del);
+      li.append(b, ver, edit, del);
       workList.append(li);
     });
+  }
+
+  // 編輯作品：只改名稱、一句話簡介、類型與版本，其他欄位（路徑、封面、年份、多版本）保留
+  function startEdit(g, index, li) {
+    li.classList.add('editing');
+    li.replaceChildren();
+    const form = document.createElement('form');
+    form.className = 'work-edit';
+    form.noValidate = true;
+    const mkInput = (labelText, value) => {
+      const label = document.createElement('label');
+      label.className = 'field';
+      label.textContent = labelText;
+      const input = document.createElement('input');
+      input.type = 'text';
+      input.autocomplete = 'off';
+      input.value = value || '';
+      label.append(input);
+      form.append(label);
+      return input;
+    };
+    const titleIn = mkInput('名稱', g.title || '');
+    const noteIn = mkInput('一句話簡介', g.note || '');
+    const tagsIn = mkInput('類型（用逗號分開）', (Array.isArray(g.tags) ? g.tags : []).join(', '));
+    const verIn = mkInput('版本', g.version || '1.0');
+
+    const msg = document.createElement('p');
+    msg.className = 'msg';
+    msg.setAttribute('role', 'status');
+    form.append(msg);
+
+    const row = document.createElement('div');
+    row.className = 'row';
+    const save = document.createElement('button');
+    save.type = 'submit';
+    save.className = 'pill solid';
+    save.textContent = '儲存';
+    save.setAttribute('aria-label', '儲存 ' + (g.title || ''));
+    const cancel = document.createElement('button');
+    cancel.type = 'button';
+    cancel.className = 'pill';
+    cancel.textContent = '取消';
+    cancel.addEventListener('click', () => drawWorks());
+    row.append(save, cancel);
+    form.append(row);
+
+    form.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      msg.classList.remove('ok');
+      const title = titleIn.value.trim();
+      if (!title) { msg.textContent = '請填名稱。'; titleIn.focus(); return; }
+      const version = verIn.value.trim() || '1.0';
+      const tags = splitTags(tagsIn.value);
+      const note = noteIn.value.trim();
+      save.disabled = true;
+      cancel.disabled = true;
+      msg.textContent = '儲存中…';
+      const next = currentGames().map((x, i) => (i === index ? { ...x, title, note, tags, version } : x));
+      await saveWorks(next);
+    });
+    li.append(form);
+    titleIn.focus();
   }
 
   const splitTags = (text) => text.split(/[,，、]/).map((t) => t.trim()).filter(Boolean);
