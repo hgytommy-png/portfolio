@@ -30,5 +30,5 @@ window.GAMES = [
   { title: "糰糰養成記", tags: ["養成", "休閒"], path: "作品/tuan-tuan/", version: "1.0", cover: "作品/tuan-tuan/cover.svg", note: "餵糰糰、升等級、賺金幣。" },
   { title: "養蠱之王", tags: ["養成", "策略"], path: "作品/gu-king/", version: "1.0", cover: "作品/gu-king/cover.svg", note: "養蠱蟲相殘、餵養訓練。" },
   { title: "龍劍傳奇I", tags: ["角色扮演", "戰鬥"], path: "作品/dragon-sword/", version: "1.1", versions: [{ v: "1.0", path: "作品/dragon-sword/" }, { v: "1.1", path: "龍劍傳奇1.1.html" }], cover: "作品/dragon-sword/cover.svg", note: "回合制冒險，收服生物、學技能。" },
-  { title: "迷因跑酷", tags: ["動作", "休閒"], path: "作品/meme-parkour/", version: "1.0", note: "選一隻迷因角色，一起跑酷。" },
+  { title: "迷因跑酷", tags: ["動作", "休閒"], path: "作品/meme-parkour/", version: "1.0", cover: "作品/meme-parkour/cover.svg", note: "選一隻迷因角色，一起跑酷。" },
 ];
