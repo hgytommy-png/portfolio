@@ -18,6 +18,7 @@
   const form = $('noticeForm');
   const input = $('noticeInput');
   const daysInput = $('noticeDays');
+  const startInput = $('noticeStart');
   const msg = $('noticeMsg');
   const state = $('noticeState');
   const clearBtn = $('noticeClear');
@@ -63,7 +64,8 @@
     const range = fmtDate(current.s) + ' ～ ' + fmtDate(current.e);
     const now = Date.now();
     if (now >= current.e) state.textContent = '上次公告：「' + current.t + '」（' + range + '），已到期不顯示。';
-    else if (now < current.s) state.textContent = '預約公告：「' + current.t + '」（' + range + '）。';
+    else if (now < current.s) state.textContent = '預約中：「' + current.t + '」（' + range + '），' +
+      Math.max(1, Math.ceil((current.s - now) / DAY)) + ' 天後開始顯示。';
     else state.textContent = '顯示中：「' + current.t + '」（' + range + '），還剩 ' +
       Math.max(1, Math.ceil((current.e - now) / DAY)) + ' 天。';
   }
@@ -106,17 +108,27 @@
         if (daysInput) daysInput.focus();
         return;
       }
+      const startRaw = startInput ? startInput.value.trim() : '';
+      const startDays = Math.round(Number(startRaw === '' ? 0 : startRaw));
+      if (!Number.isFinite(startDays) || startDays < 0 || startDays > 60) {
+        msg.textContent = '幾天後開始要 0～60 天。';
+        if (startInput) startInput.focus();
+        return;
+      }
       const saveBtn = $('noticeSave');
       if (saveBtn) saveBtn.disabled = true;
-      msg.textContent = '發佈中…';
+      msg.textContent = startDays > 0 ? '預約中…' : '發佈中…';
       try {
         const now = Date.now();
-        const next = { t, s: now, e: now + days * DAY };
+        const s = now + startDays * DAY;
+        const next = { t, s, e: s + days * DAY };
         await writeNotice(b64url(JSON.stringify(next)));
         current = next;
         paintBar();
         paintState();
-        msg.textContent = '公告已發佈，顯示到 ' + fmtDate(next.e) + '。';
+        msg.textContent = startDays > 0
+          ? '公告已預約，' + fmtDate(next.s) + ' 開始顯示到 ' + fmtDate(next.e) + '。'
+          : '公告已發佈，顯示到 ' + fmtDate(next.e) + '。';
         msg.classList.add('ok');
       } catch (e) {
         msg.textContent = '發佈失敗，請檢查網路後再試。';
@@ -153,5 +165,5 @@
 
   paintBar();
   loadNotice();
-  setInterval(paintBar, 60000);
+  setInterval(() => { paintBar(); paintState(); }, 60000);
 })();

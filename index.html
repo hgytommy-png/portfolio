@@ -682,10 +682,11 @@
     <p class="hint" id="statsHint">正在讀取瀏覽次數…</p>
 
     <h3>限時公告</h3>
-    <p class="hint">發佈後所有訪客的頁面最上方會顯示這則公告，到期就自動消失（依這台裝置的時間判斷）；也可以提前清除。</p>
+    <p class="hint">發佈後所有訪客的頁面最上方會顯示這則公告；可以設定幾天後才開始顯示，到期就自動消失（依這台裝置的時間判斷）；也可以提前清除。</p>
     <form id="noticeForm" novalidate>
       <label class="field">公告內容（最多 80 個字）<input id="noticeInput" maxlength="80" autocomplete="off" placeholder="例如 龍劍傳奇1.1版本已上架"></label>
       <label class="field">顯示天數（1～60 天）<input id="noticeDays" type="number" min="1" max="60" step="1" inputmode="numeric" value="3"></label>
+      <label class="field">幾天後開始（0～60 天，空白或 0 就是馬上開始）<input id="noticeStart" type="number" min="0" max="60" step="1" inputmode="numeric" value="0"></label>
       <p class="hint" id="noticeState"></p>
       <p class="msg" id="noticeMsg" role="status"></p>
       <div class="row">
@@ -2198,7 +2199,7 @@ function startGallery() {
 }
 </script>
 <script src="site.js?v=13"></script>
-<script src="notice.js?v=1"></script>
+<script src="notice.js?v=2"></script>
 <script src="help.js?v=1"></script>
 <script src="player.js?v=18"></script>
 <script src="comments.js?v=31"></script>
