@@ -714,6 +714,23 @@
     document.dispatchEvent(new CustomEvent('members:change'));
   };
 
+  // 作者婉拒會員申請：只清掉申請紀錄，一般帳號留著不升格（玩家可以再申請）
+  window.declineMembership = async (key) => {
+    const list = await load();
+    if (!list.some((p) => p && p.k === key)) throw new Error('account missing');
+    const next = list.map((p) => {
+      if (!p || p.k !== key) return p;
+      const copy = { ...p };
+      delete copy.req;
+      return copy;
+    });
+    await save(next);
+    applyMembers(next);
+    paintMember();
+    document.dispatchEvent(new CustomEvent('members:change'));
+    return next.map((p) => ({ n: p.n, k: p.k, m: !!p.m, req: readReq(p) }));
+  };
+
   // 作者刪除玩家帳號：從共用帳號資料移除，之後不能用原本的名稱密碼登入
   window.deletePlayerAccount = async (key) => {
     const list = await load();

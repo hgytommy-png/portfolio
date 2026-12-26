@@ -737,13 +737,44 @@
           memberMsg.classList.remove('ok');
         }
       });
-      li.append(b, state, btn, delBtn);
+      // 婉拒申請：清掉申請紀錄，帳號照舊不升格，玩家那邊可以重新申請
+      let declineBtn = null;
+      if (!p.m && p.req) {
+        declineBtn = document.createElement('button');
+        declineBtn.type = 'button';
+        declineBtn.className = 'pill thin';
+        declineBtn.textContent = '婉拒';
+        declineBtn.setAttribute('aria-label', '婉拒 ' + p.n + ' 的會員申請');
+        declineBtn.addEventListener('click', async () => {
+          if (!window.declineMembership) {
+            memberMsg.textContent = '玩家帳號模組沒有載入，重新整理頁面後再試。';
+            memberMsg.classList.remove('ok');
+            return;
+          }
+          declineBtn.disabled = true;
+          btn.disabled = true;
+          declineBtn.textContent = '婉拒中…';
+          try {
+            await window.declineMembership(p.k);
+            await drawPlayers();
+          } catch (e) {
+            declineBtn.disabled = false;
+            btn.disabled = false;
+            declineBtn.textContent = '婉拒';
+            memberMsg.textContent = '婉拒失敗，請檢查網路後再試。';
+            memberMsg.classList.remove('ok');
+          }
+        });
+      }
+      li.append(b, state, btn);
+      if (declineBtn) li.append(declineBtn);
+      li.append(delBtn);
       memberListEl.append(li);
     });
     const members = list.filter((p) => p.m).length;
     const pending = list.filter((p) => !p.m && p.req).length;
     memberMsg.textContent = '共 ' + list.length + ' 個帳號，' + members + ' 個會員' +
-      (pending ? '，' + pending + ' 人申請會員中（按「設為會員」就升格）' : '') +
+      (pending ? '，' + pending + ' 人申請會員中（按「設為會員」就升格，按「婉拒」清掉申請）' : '') +
       '。會員在留言串的名字旁會顯示「會員」徽章。';
     memberMsg.classList.add('ok');
   }
