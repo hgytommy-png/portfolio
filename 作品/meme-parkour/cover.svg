@@ -99,14 +99,14 @@
 
   <!-- 金幣 -->
   <g stroke="#3b2a4a" stroke-width="5">
-    <circle cx="300" cy="188" r="17" fill="#ffe066"/>
-    <circle cx="358" cy="148" r="17" fill="#ffe066"/>
-    <circle cx="420" cy="132" r="17" fill="#ffe066"/>
+    <circle cx="258" cy="246" r="17" fill="#ffe066"/>
+    <circle cx="302" cy="214" r="17" fill="#ffe066"/>
+    <circle cx="346" cy="190" r="17" fill="#ffe066"/>
   </g>
   <g fill="#ffc93c" opacity=".85">
-    <circle cx="300" cy="190" r="8"/>
-    <circle cx="358" cy="150" r="8"/>
-    <circle cx="420" cy="134" r="8"/>
+    <circle cx="258" cy="248" r="8"/>
+    <circle cx="302" cy="216" r="8"/>
+    <circle cx="346" cy="192" r="8"/>
   </g>
 
   <!-- 包軌仔（左邊平台上的小幽靈） -->
@@ -125,7 +125,7 @@
   </g>
 
   <!-- 卡皮巴拉（主角跳躍中） -->
-  <g transform="translate(452 268)">
+  <g transform="translate(452 280)">
     <!-- 跳躍殘影與塵土 -->
     <g fill="#ffffff" opacity=".5">
       <circle cx="-150" cy="92" r="12"/>
