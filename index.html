@@ -142,6 +142,12 @@
   .pill:active{transform:scale(.93)}
   .pill.solid{background:var(--text); border-color:var(--text); color:var(--bg)}
   .pill.thin{padding:5px 10px; font-size:12px}
+  .pill:focus-visible,.chip:focus-visible,.like-btn:focus-visible,.flag-btn:focus-visible{outline:2px solid var(--accent); outline-offset:2px}
+  .filterbar{display:flex; align-items:center; gap:8px; min-width:0}
+  .filter-lbl{flex:0 0 auto; font-size:11.5px; color:var(--muted); letter-spacing:.06em}
+  .filters{display:flex; flex-wrap:nowrap; gap:8px; overflow-x:auto; padding-bottom:2px; min-width:0; scrollbar-width:none; -webkit-overflow-scrolling:touch}
+  .filters::-webkit-scrollbar{display:none}
+  .filters .pill{flex:0 0 auto; white-space:nowrap}
 
   dialog{
     border:1px solid var(--line); border-radius:16px; padding:18px;
@@ -181,6 +187,19 @@
   .admin-head{display:flex; align-items:center; justify-content:space-between; gap:10px}
   .admin h2{margin:2px 0 0; font-size:22px}
   .admin h3{margin:24px 0 8px; font-size:14px; color:var(--muted); letter-spacing:.08em}
+  .admin-sec{margin-top:12px; border-top:1px solid var(--line); padding-top:6px}
+  .admin-sec > summary{
+    list-style:none; cursor:pointer; display:flex; align-items:center; justify-content:space-between; gap:8px;
+    padding:8px 2px; font-size:14px; font-weight:700; color:var(--muted); letter-spacing:.08em;
+    -webkit-tap-highlight-color:transparent; touch-action:manipulation;
+  }
+  .admin-sec > summary::-webkit-details-marker{display:none}
+  .admin-sec > summary::after{content:'＋'; font-size:13px; flex:0 0 auto; opacity:.8}
+  .admin-sec[open] > summary{color:var(--text)}
+  .admin-sec[open] > summary::after{content:'－'}
+  .admin-sec > summary:focus-visible{outline:2px solid var(--accent); outline-offset:2px; border-radius:6px}
+  .admin-body{padding:4px 0 6px}
+  .admin-body > .hint:first-child{margin-top:0}
   .stats{display:grid; grid-template-columns:repeat(4, 1fr); gap:8px}
   .stat{border:1px solid var(--line); border-radius:12px; padding:10px 6px; text-align:center}
   .stat span{display:block; font-size:11px; color:var(--muted)}
@@ -441,7 +460,7 @@
   }
   .more-btn:hover{color:var(--text); text-decoration:underline}
   .more-btn[hidden]{display:none}
-  .c-like{display:flex; margin-top:8px}
+  .c-like{display:flex; flex-wrap:wrap; align-items:center; gap:6px; margin-top:8px}
   .like-btn{
     display:inline-flex; align-items:center; gap:4px;
     border:1px solid var(--line); background:transparent; color:var(--muted);
@@ -653,11 +672,16 @@
         <option value="rating">評分最高</option>
       </select>
       <button type="button" class="pill thin" id="randomBtn" title="隨機挑一款還沒玩的">隨機一款</button>
-      <button type="button" class="pill thin" id="favOnlyBtn" aria-pressed="false" title="只顯示已收藏的遊戲">🔖 只看收藏</button>
-      <button type="button" class="pill thin" id="rating4Btn" aria-pressed="false" title="只顯示平均 4 星以上的遊戲">★ 4 分以上</button>
-      <button type="button" class="pill thin" id="playedYesBtn" aria-pressed="false" title="只顯示玩過的遊戲">玩過</button>
-      <button type="button" class="pill thin" id="playedNoBtn" aria-pressed="false" title="只顯示還沒玩過的遊戲">未玩過</button>
       <span class="note" id="count"></span>
+    </div>
+    <div class="filterbar">
+      <span class="filter-lbl" aria-hidden="true">篩選</span>
+      <div class="filters" id="filters" role="group" aria-label="快速篩選">
+        <button type="button" class="pill thin" id="favOnlyBtn" aria-pressed="false" title="只顯示已收藏的遊戲">🔖 只看收藏</button>
+        <button type="button" class="pill thin" id="rating4Btn" aria-pressed="false" title="只顯示平均 4 星以上的遊戲">★ 4 分以上</button>
+        <button type="button" class="pill thin" id="playedYesBtn" aria-pressed="false" title="只顯示玩過的遊戲">玩過</button>
+        <button type="button" class="pill thin" id="playedNoBtn" aria-pressed="false" title="只顯示還沒玩過的遊戲">未玩過</button>
+      </div>
     </div>
   </div>
 
@@ -672,98 +696,138 @@
       <button type="button" class="pill" id="logoutBtn">登出</button>
     </div>
 
-    <h3>瀏覽統計</h3>
-    <div class="stats">
-      <div class="stat"><span>今日</span><b id="stToday">–</b></div>
-      <div class="stat"><span>本週</span><b id="stWeek">–</b></div>
-      <div class="stat"><span>本月</span><b id="stMonth">–</b></div>
-      <div class="stat"><span>總計</span><b id="stTotal">–</b></div>
-    </div>
-    <p class="hint" id="statsHint">正在讀取瀏覽次數…</p>
-
-    <h3>作品統計</h3>
-    <p class="hint">每款遊戲的平均星數、評分人數與留言數（唯讀，只讀這台裝置讀得到的資料，不會改到任何留言或評分；讀不到的遊戲會標「讀不到」略過）。</p>
-    <div class="row">
-      <button type="button" class="pill thin solid" id="statsSortRating" aria-pressed="true">依平均星數</button>
-      <button type="button" class="pill thin" id="statsSortComments" aria-pressed="false">依留言數</button>
-    </div>
-    <ul class="work-list" id="gameStatsList"></ul>
-    <p class="msg" id="gameStatsMsg" role="status"></p>
-
-    <h3>限時公告</h3>
-    <p class="hint">發佈後所有訪客的頁面最上方會顯示這則公告；可以設定幾天後才開始顯示，到期就自動消失（依這台裝置的時間判斷）；也可以提前清除。</p>
-    <form id="noticeForm" novalidate>
-      <label class="field">公告內容（最多 80 個字）<input id="noticeInput" maxlength="80" autocomplete="off" placeholder="例如 龍劍傳奇1.1版本已上架"></label>
-      <label class="field">顯示天數（1～60 天）<input id="noticeDays" type="number" min="1" max="60" step="1" inputmode="numeric" value="3"></label>
-      <label class="field">幾天後開始（0～60 天，空白或 0 就是馬上開始）<input id="noticeStart" type="number" min="0" max="60" step="1" inputmode="numeric" value="0"></label>
-      <p class="hint" id="noticeState"></p>
-      <p class="msg" id="noticeMsg" role="status"></p>
-      <div class="row">
-        <button type="submit" class="pill solid" id="noticeSave">發佈公告</button>
-        <button type="button" class="pill" id="noticeClear">清除公告</button>
+    <details class="admin-sec" open>
+      <summary>瀏覽統計</summary>
+      <div class="admin-body">
+        <div class="stats">
+          <div class="stat"><span>今日</span><b id="stToday">–</b></div>
+          <div class="stat"><span>本週</span><b id="stWeek">–</b></div>
+          <div class="stat"><span>本月</span><b id="stMonth">–</b></div>
+          <div class="stat"><span>總計</span><b id="stTotal">–</b></div>
+        </div>
+        <p class="hint" id="statsHint">正在讀取瀏覽次數…</p>
       </div>
-    </form>
-
-    <h3>作品管理</h3>
-    <ul class="work-list" id="workList"></ul>
-    <details class="add-work">
-      <summary>＋ 新增作品</summary>
-      <form id="workForm" novalidate>
-        <label class="field">名稱<input id="wTitle" required autocomplete="off"></label>
-        <label class="field">網址（資料夾路徑，或 https 外部連結）<input id="wPath" required autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="作品/tetris/"></label>
-        <label class="field">一句話簡介<input id="wNote" autocomplete="off"></label>
-        <label class="field">類型（用逗號分開）<input id="wTags" autocomplete="off" placeholder="策略, 戰棋"></label>
-        <label class="field">版本（可省略，預設 1.0）<input id="wVersion" autocomplete="off" placeholder="1.0"></label>
-        <label class="field">封面圖（可省略）<input id="wCover" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="作品/tetris/cover.svg"></label>
-        <label class="field">年份（可省略）<input id="wYear" inputmode="numeric" autocomplete="off"></label>
-        <p class="msg" id="workMsg" role="status"></p>
-        <div class="row"><button type="submit" class="pill solid">新增</button></div>
-      </form>
     </details>
 
-    <h3>新增作者帳號</h3>
-    <ul class="work-list" id="authorList"></ul>
-    <form id="authorForm" novalidate>
-      <label class="field">帳號（3～64 個英文字母、數字、_ . -）<input id="aName" required autocomplete="off" autocapitalize="none" spellcheck="false"></label>
-      <label class="field">密碼（至少 6 個字）<input id="aPass" type="password" required autocomplete="new-password"></label>
-      <p class="msg" id="authorMsg" role="status"></p>
-      <div class="row"><button type="submit" class="pill solid">建立帳號</button></div>
-    </form>
-
-    <h3>被檢舉的留言</h3>
-    <p class="hint">訪客在留言或作者回覆旁按「檢舉」時會記在這裡（同一則被多人檢舉就累加次數）。「忽略」只清掉檢舉紀錄、留言照常留著；「刪除」直接移除那則留言或回覆（按兩次確認）。</p>
-    <ul class="report-list" id="reportList"></ul>
-    <p class="msg" id="reportMsg" role="status"></p>
-
-    <h3>被檢舉的貼文</h3>
-    <p class="hint">訪客在社區貼文旁按「檢舉」時會記在這裡（同一篇被多人檢舉就累加次數）。「忽略」只清掉檢舉紀錄、貼文照常留著；「刪除」直接移除那篇貼文（按兩次確認）。</p>
-    <ul class="report-list" id="postReportList"></ul>
-    <p class="msg" id="postReportMsg" role="status"></p>
-
-    <h3>會員管理</h3>
-    <p class="hint">只有作者能開通會員：一般玩家在帳號面板的「會員申請」可以看到自己在這台裝置的遊玩時間，滿 10 小時就能送出申請，這裡會標「申請會員（遊玩 N 小時）」，按「設為會員」升格（申請紀錄會清掉），按「婉拒」只清掉申請紀錄、帳號照舊不升格（玩家可以再申請）。會員在留言串的名字旁會顯示「會員」徽章；身分存在共用的帳號資料，換裝置登入也一樣。</p>
-    <ul class="work-list" id="memberList"></ul>
-    <p class="msg" id="memberMsg" role="status"></p>
-
-    <h3>GitHub 同步</h3>
-    <p class="hint">沒有 token 時，變更只留在這台裝置（草稿）。在 GitHub 建一個 fine-grained token（只給這個 repo 的 Contents 讀寫）貼在這裡，變更就會 commit 到 <code>games.js</code>／<code>authors.js</code>，所有訪客都看得到；token 只存在這台裝置的瀏覽器，不會上傳。</p>
-    <div class="field">
-      <label for="ghToken">GitHub token</label>
-      <div class="token-row">
-        <input id="ghToken" type="password" autocomplete="off" spellcheck="false" autocapitalize="none">
-        <button type="button" class="pill thin" id="ghTokenEye" aria-label="顯示 token" aria-pressed="false">顯示</button>
+    <details class="admin-sec" open>
+      <summary>作品管理</summary>
+      <div class="admin-body">
+        <ul class="work-list" id="workList"></ul>
+        <details class="add-work">
+          <summary>＋ 新增作品</summary>
+          <form id="workForm" novalidate>
+            <label class="field">名稱<input id="wTitle" required autocomplete="off"></label>
+            <label class="field">網址（資料夾路徑，或 https 外部連結）<input id="wPath" required autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="作品/tetris/"></label>
+            <label class="field">一句話簡介<input id="wNote" autocomplete="off"></label>
+            <label class="field">類型（用逗號分開）<input id="wTags" autocomplete="off" placeholder="策略, 戰棋"></label>
+            <label class="field">版本（可省略，預設 1.0）<input id="wVersion" autocomplete="off" placeholder="1.0"></label>
+            <label class="field">封面圖（可省略）<input id="wCover" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="作品/tetris/cover.svg"></label>
+            <label class="field">年份（可省略）<input id="wYear" inputmode="numeric" autocomplete="off"></label>
+            <p class="msg" id="workMsg" role="status"></p>
+            <div class="row"><button type="submit" class="pill solid">新增</button></div>
+          </form>
+        </details>
       </div>
-    </div>
-    <label class="check"><input type="checkbox" id="rememberToken"> 記住這台裝置（不勾只留在這個分頁，關掉就沒了）</label>
-    <div class="row"><button type="button" class="pill" id="saveTokenBtn">儲存 token</button></div>
-    <p class="msg" id="syncMsg" role="status"></p>
+    </details>
 
-    <h3>備份留言資料</h3>
-    <p class="hint">把每款遊戲的留言、評分和玩家帳號抓下來，打包成一個 JSON 檔下載（檔名帶日期），方便自己留底；讀不到的遊戲會跳過。「備份社區」把社區的貼文（含標題、內容、遊戲檔案名稱、按讚與檢舉紀錄）和留言打包成另一個 JSON 檔下載，讀不到就顯示訊息。</p>
-    <div class="row"><button type="button" class="pill" id="backupBtn">備份留言</button></div>
-    <p class="msg" id="backupMsg" role="status"></p>
-    <div class="row"><button type="button" class="pill" id="communityBackupBtn">備份社區</button></div>
-    <p class="msg" id="communityBackupMsg" role="status"></p>
+    <details class="admin-sec">
+      <summary>作品統計</summary>
+      <div class="admin-body">
+        <p class="hint">每款遊戲的平均星數、評分人數與留言數（唯讀，只讀這台裝置讀得到的資料，不會改到任何留言或評分；讀不到的遊戲會標「讀不到」略過）。</p>
+        <div class="row">
+          <button type="button" class="pill thin solid" id="statsSortRating" aria-pressed="true">依平均星數</button>
+          <button type="button" class="pill thin" id="statsSortComments" aria-pressed="false">依留言數</button>
+        </div>
+        <ul class="work-list" id="gameStatsList"></ul>
+        <p class="msg" id="gameStatsMsg" role="status"></p>
+      </div>
+    </details>
+
+    <details class="admin-sec">
+      <summary>限時公告</summary>
+      <div class="admin-body">
+        <p class="hint">發佈後所有訪客的頁面最上方會顯示這則公告；可以設定幾天後才開始顯示，到期就自動消失（依這台裝置的時間判斷）；也可以提前清除。</p>
+        <form id="noticeForm" novalidate>
+          <label class="field">公告內容（最多 80 個字）<input id="noticeInput" maxlength="80" autocomplete="off" placeholder="例如 龍劍傳奇1.1版本已上架"></label>
+          <label class="field">顯示天數（1～60 天）<input id="noticeDays" type="number" min="1" max="60" step="1" inputmode="numeric" value="3"></label>
+          <label class="field">幾天後開始（0～60 天，空白或 0 就是馬上開始）<input id="noticeStart" type="number" min="0" max="60" step="1" inputmode="numeric" value="0"></label>
+          <p class="hint" id="noticeState"></p>
+          <p class="msg" id="noticeMsg" role="status"></p>
+          <div class="row">
+            <button type="submit" class="pill solid" id="noticeSave">發佈公告</button>
+            <button type="button" class="pill" id="noticeClear">清除公告</button>
+          </div>
+        </form>
+      </div>
+    </details>
+
+    <details class="admin-sec">
+      <summary>會員管理</summary>
+      <div class="admin-body">
+        <p class="hint">只有作者能開通會員：一般玩家在帳號面板的「會員申請」可以看到自己在這台裝置的遊玩時間，滿 10 小時就能送出申請，這裡會標「申請會員（遊玩 N 小時）」，按「設為會員」升格（申請紀錄會清掉），按「婉拒」只清掉申請紀錄、帳號照舊不升格（玩家可以再申請）。會員在留言串的名字旁會顯示「會員」徽章；身分存在共用的帳號資料，換裝置登入也一樣。</p>
+        <ul class="work-list" id="memberList"></ul>
+        <p class="msg" id="memberMsg" role="status"></p>
+      </div>
+    </details>
+
+    <details class="admin-sec">
+      <summary>被檢舉的留言</summary>
+      <div class="admin-body">
+        <p class="hint">訪客在留言或作者回覆旁按「檢舉」時會記在這裡（同一則被多人檢舉就累加次數）。「忽略」只清掉檢舉紀錄、留言照常留著；「刪除」直接移除那則留言或回覆（按兩次確認）。</p>
+        <ul class="report-list" id="reportList"></ul>
+        <p class="msg" id="reportMsg" role="status"></p>
+      </div>
+    </details>
+
+    <details class="admin-sec">
+      <summary>被檢舉的貼文</summary>
+      <div class="admin-body">
+        <p class="hint">訪客在社區貼文旁按「檢舉」時會記在這裡（同一篇被多人檢舉就累加次數）。「忽略」只清掉檢舉紀錄、貼文照常留著；「刪除」直接移除那篇貼文（按兩次確認）。</p>
+        <ul class="report-list" id="postReportList"></ul>
+        <p class="msg" id="postReportMsg" role="status"></p>
+      </div>
+    </details>
+
+    <details class="admin-sec">
+      <summary>備份資料</summary>
+      <div class="admin-body">
+        <p class="hint">把每款遊戲的留言、評分和玩家帳號抓下來，打包成一個 JSON 檔下載（檔名帶日期），方便自己留底；讀不到的遊戲會跳過。「備份社區」把社區的貼文（含標題、內容、遊戲檔案名稱、按讚與檢舉紀錄）和留言打包成另一個 JSON 檔下載，讀不到就顯示訊息。</p>
+        <div class="row"><button type="button" class="pill" id="backupBtn">備份留言</button></div>
+        <p class="msg" id="backupMsg" role="status"></p>
+        <div class="row"><button type="button" class="pill" id="communityBackupBtn">備份社區</button></div>
+        <p class="msg" id="communityBackupMsg" role="status"></p>
+      </div>
+    </details>
+
+    <details class="admin-sec">
+      <summary>新增作者帳號</summary>
+      <div class="admin-body">
+        <ul class="work-list" id="authorList"></ul>
+        <form id="authorForm" novalidate>
+          <label class="field">帳號（3～64 個英文字母、數字、_ . -）<input id="aName" required autocomplete="off" autocapitalize="none" spellcheck="false"></label>
+          <label class="field">密碼（至少 6 個字）<input id="aPass" type="password" required autocomplete="new-password"></label>
+          <p class="msg" id="authorMsg" role="status"></p>
+          <div class="row"><button type="submit" class="pill solid">建立帳號</button></div>
+        </form>
+      </div>
+    </details>
+
+    <details class="admin-sec">
+      <summary>GitHub 同步</summary>
+      <div class="admin-body">
+        <p class="hint">沒有 token 時，變更只留在這台裝置（草稿）。在 GitHub 建一個 fine-grained token（只給這個 repo 的 Contents 讀寫）貼在這裡，變更就會 commit 到 <code>games.js</code>／<code>authors.js</code>，所有訪客都看得到；token 只存在這台裝置的瀏覽器，不會上傳。</p>
+        <div class="field">
+          <label for="ghToken">GitHub token</label>
+          <div class="token-row">
+            <input id="ghToken" type="password" autocomplete="off" spellcheck="false" autocapitalize="none">
+            <button type="button" class="pill thin" id="ghTokenEye" aria-label="顯示 token" aria-pressed="false">顯示</button>
+          </div>
+        </div>
+        <label class="check"><input type="checkbox" id="rememberToken"> 記住這台裝置（不勾只留在這個分頁，關掉就沒了）</label>
+        <div class="row"><button type="button" class="pill" id="saveTokenBtn">儲存 token</button></div>
+        <p class="msg" id="syncMsg" role="status"></p>
+      </div>
+    </details>
   </section>
 
   <footer>
