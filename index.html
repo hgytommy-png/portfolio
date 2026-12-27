@@ -591,6 +591,7 @@
   .cm-compose form{margin-top:4px}
   .cm-search{margin-top:14px}
   .cm-filters{margin-top:10px}
+  .cm-sort{margin-top:8px; margin-bottom:6px}
   .cm-list{list-style:none; margin:14px 0 0; padding:0; display:flex; flex-direction:column; gap:14px}
   .cm-post{border:1px solid var(--line); border-radius:var(--radius); background:var(--panel); padding:14px}
   .cm-head{display:flex; flex-wrap:wrap; align-items:center; gap:6px 8px}
@@ -925,6 +926,11 @@
     <button type="button" class="pill thin solid" id="cmFilterAll" aria-pressed="true">全部</button>
     <button type="button" class="pill thin" id="cmFilterArticle" aria-pressed="false">文章</button>
     <button type="button" class="pill thin" id="cmFilterGame" aria-pressed="false">遊戲檔案</button>
+  </div>
+  <div class="c-sort cm-sort" id="cmSort" role="group" aria-label="貼文排序">
+    <button type="button" class="pill thin solid" id="cmSortNew" aria-pressed="true">最新</button>
+    <button type="button" class="pill thin" id="cmSortOld" aria-pressed="false">最舊</button>
+    <button type="button" class="pill thin" id="cmSortLike" aria-pressed="false">最多讚</button>
   </div>
   <p class="hint" id="cmNoMatch" hidden>沒有符合的貼文</p>
   <p class="hint" id="cmState" role="status"></p>
@@ -2284,6 +2290,6 @@ function startGallery() {
 <script src="help.js?v=1"></script>
 <script src="player.js?v=18"></script>
 <script src="comments.js?v=31"></script>
-<script src="community.js?v=13"></script>
+<script src="community.js?v=14"></script>
 </body>
 </html>

@@ -27,6 +27,9 @@
   const filterAllBtn = $('cmFilterAll');
   const filterArticleBtn = $('cmFilterArticle');
   const filterGameBtn = $('cmFilterGame');
+  const sortNewBtn = $('cmSortNew');
+  const sortOldBtn = $('cmSortOld');
+  const sortLikeBtn = $('cmSortLike');
   const hintEl = $('cmComposeHint');
   const formEl = $('cmForm');
   const typeArticleBtn = $('cmTypeArticle');
@@ -51,6 +54,12 @@
   try {
     const savedType = sessionStorage.getItem(TYPE_KEY);
     if (savedType === 'a' || savedType === 'g') filterType = savedType;
+  } catch (e) {}
+  const SORT_KEY = 'portfolio:community-sort';
+  let sortMode = 'new';   // new = 最新、old = 最舊、like = 最多讚
+  try {
+    const savedSort = sessionStorage.getItem(SORT_KEY);
+    if (savedSort === 'old' || savedSort === 'like') sortMode = savedSort;
   } catch (e) {}
   const blobUrls = new Map();
   const htmlCache = new Map();
@@ -94,6 +103,26 @@
   if (filterArticleBtn) filterArticleBtn.addEventListener('click', () => setFilterType('a'));
   if (filterGameBtn) filterGameBtn.addEventListener('click', () => setFilterType('g'));
   syncTypeFilter();
+
+  // 排序切換：最新／最舊／最多讚（作者讚也算），置頂永遠最上面，選擇記在 sessionStorage
+  const syncSort = () => {
+    const pairs = [[sortNewBtn, 'new'], [sortOldBtn, 'old'], [sortLikeBtn, 'like']];
+    pairs.forEach(([btn, value]) => {
+      if (!btn) return;
+      btn.setAttribute('aria-pressed', String(sortMode === value));
+      btn.classList.toggle('solid', sortMode === value);
+    });
+  };
+  const setSortMode = (value) => {
+    sortMode = value === 'old' || value === 'like' ? value : 'new';
+    try { sessionStorage.setItem(SORT_KEY, sortMode); } catch (e) {}
+    syncSort();
+    renderFeed();
+  };
+  if (sortNewBtn) sortNewBtn.addEventListener('click', () => setSortMode('new'));
+  if (sortOldBtn) sortOldBtn.addEventListener('click', () => setSortMode('old'));
+  if (sortLikeBtn) sortLikeBtn.addEventListener('click', () => setSortMode('like'));
+  syncSort();
 
   const b64url = (text) => {
     const bytes = new TextEncoder().encode(text);
@@ -1063,8 +1092,15 @@
     if (!listEl) return;
     listEl.replaceChildren();
     const q = query;
+    const totalLikes = (p) => likeList(p).length + authorLikeList(p).length;
     const sorted = [...posts]
-      .sort((a, b) => (b.pin ? 1 : 0) - (a.pin ? 1 : 0) || b.w - a.w)
+      .sort((a, b) => {
+        const pinDiff = (b.pin ? 1 : 0) - (a.pin ? 1 : 0);
+        if (pinDiff) return pinDiff;
+        if (sortMode === 'old') return a.w - b.w;
+        if (sortMode === 'like') return totalLikes(b) - totalLikes(a) || b.w - a.w;
+        return b.w - a.w;
+      })
       .filter((p) => (filterType === 'all' || p.t === filterType) &&
         (!q ||
           String(p.h || '').toLowerCase().includes(q) ||
