@@ -24,6 +24,9 @@
   const searchInput = $('cmSearch');
   const searchClear = $('cmSearchClear');
   const noMatchEl = $('cmNoMatch');
+  const filterAllBtn = $('cmFilterAll');
+  const filterArticleBtn = $('cmFilterArticle');
+  const filterGameBtn = $('cmFilterGame');
   const hintEl = $('cmComposeHint');
   const formEl = $('cmForm');
   const typeArticleBtn = $('cmTypeArticle');
@@ -43,6 +46,12 @@
   let type = 'a';
   let loadSeq = 0;
   let query = '';
+  const TYPE_KEY = 'portfolio:community-type';
+  let filterType = 'all';   // all = 全部、a = 文章、g = 遊戲檔案
+  try {
+    const savedType = sessionStorage.getItem(TYPE_KEY);
+    if (savedType === 'a' || savedType === 'g') filterType = savedType;
+  } catch (e) {}
   const blobUrls = new Map();
   const htmlCache = new Map();
 
@@ -65,6 +74,26 @@
       searchInput.focus();
     });
   }
+
+  // 類型篩選：全部／文章／遊戲檔案，可以跟搜尋一起用，選擇記在 sessionStorage
+  const syncTypeFilter = () => {
+    const pairs = [[filterAllBtn, 'all'], [filterArticleBtn, 'a'], [filterGameBtn, 'g']];
+    pairs.forEach(([btn, value]) => {
+      if (!btn) return;
+      btn.setAttribute('aria-pressed', String(filterType === value));
+      btn.classList.toggle('solid', filterType === value);
+    });
+  };
+  const setFilterType = (value) => {
+    filterType = value === 'a' || value === 'g' ? value : 'all';
+    try { sessionStorage.setItem(TYPE_KEY, filterType); } catch (e) {}
+    syncTypeFilter();
+    renderFeed();
+  };
+  if (filterAllBtn) filterAllBtn.addEventListener('click', () => setFilterType('all'));
+  if (filterArticleBtn) filterArticleBtn.addEventListener('click', () => setFilterType('a'));
+  if (filterGameBtn) filterGameBtn.addEventListener('click', () => setFilterType('g'));
+  syncTypeFilter();
 
   const b64url = (text) => {
     const bytes = new TextEncoder().encode(text);
@@ -948,11 +977,12 @@
     const q = query;
     const sorted = [...posts]
       .sort((a, b) => (b.pin ? 1 : 0) - (a.pin ? 1 : 0) || b.w - a.w)
-      .filter((p) => !q ||
-        String(p.h || '').toLowerCase().includes(q) ||
-        String(p.b || '').toLowerCase().includes(q));
+      .filter((p) => (filterType === 'all' || p.t === filterType) &&
+        (!q ||
+          String(p.h || '').toLowerCase().includes(q) ||
+          String(p.b || '').toLowerCase().includes(q)));
     sorted.forEach((p) => listEl.append(postNode(p)));
-    if (noMatchEl) noMatchEl.hidden = !(q && posts.length > 0 && sorted.length === 0);
+    if (noMatchEl) noMatchEl.hidden = !((q || filterType !== 'all') && posts.length > 0 && sorted.length === 0);
     if (stateEl && !loading) {
       stateEl.textContent = posts.length ? '' : '社區還沒有內容。會員發佈文章或遊戲檔案後就會出現在這裡。';
     }
