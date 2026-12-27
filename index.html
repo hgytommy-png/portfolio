@@ -681,6 +681,15 @@
     </div>
     <p class="hint" id="statsHint">正在讀取瀏覽次數…</p>
 
+    <h3>作品統計</h3>
+    <p class="hint">每款遊戲的平均星數、評分人數與留言數（唯讀，只讀這台裝置讀得到的資料，不會改到任何留言或評分；讀不到的遊戲會標「讀不到」略過）。</p>
+    <div class="row">
+      <button type="button" class="pill thin solid" id="statsSortRating" aria-pressed="true">依平均星數</button>
+      <button type="button" class="pill thin" id="statsSortComments" aria-pressed="false">依留言數</button>
+    </div>
+    <ul class="work-list" id="gameStatsList"></ul>
+    <p class="msg" id="gameStatsMsg" role="status"></p>
+
     <h3>限時公告</h3>
     <p class="hint">發佈後所有訪客的頁面最上方會顯示這則公告；可以設定幾天後才開始顯示，到期就自動消失（依這台裝置的時間判斷）；也可以提前清除。</p>
     <form id="noticeForm" novalidate>
@@ -2198,7 +2207,7 @@ function startGallery() {
   route();
 }
 </script>
-<script src="site.js?v=13"></script>
+<script src="site.js?v=14"></script>
 <script src="notice.js?v=2"></script>
 <script src="help.js?v=1"></script>
 <script src="player.js?v=18"></script>

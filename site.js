@@ -349,6 +349,10 @@
   const reportMsg = $('reportMsg');
   const postReportListEl = $('postReportList');
   const postReportMsg = $('postReportMsg');
+  const gameStatsList = $('gameStatsList');
+  const gameStatsMsg = $('gameStatsMsg');
+  const statsSortRating = $('statsSortRating');
+  const statsSortComments = $('statsSortComments');
   const syncMsg = $('syncMsg');
   const ghToken = $('ghToken');
   const rememberToken = $('rememberToken');
@@ -396,6 +400,7 @@
     drawPlayers();
     drawReports();
     drawPostReports();
+    drawGameStats();
     loadStats();
     paintToken();
     armIdle();
@@ -531,6 +536,103 @@
     if (/^https?:\/\//i.test(target)) { game.url = target; delete game.path; }
     saveWorks([...currentGames(), game]);
   });
+
+  /* ---------- 作品統計：每款遊戲的平均星數、評分人數與留言數（唯讀，不改任何資料） ---------- */
+  let statsSort = 'rating';
+  let statsRows = null;   // { rows: [可讀的統計], unreadable: 讀不到的款數 }
+
+  const syncStatsSort = () => {
+    if (statsSortRating) {
+      statsSortRating.setAttribute('aria-pressed', String(statsSort === 'rating'));
+      statsSortRating.classList.toggle('solid', statsSort === 'rating');
+    }
+    if (statsSortComments) {
+      statsSortComments.setAttribute('aria-pressed', String(statsSort === 'comments'));
+      statsSortComments.classList.toggle('solid', statsSort === 'comments');
+    }
+  };
+
+  function renderGameStats() {
+    if (!gameStatsList || !statsRows) return;
+    const rows = statsRows.rows.slice();
+    rows.sort((a, b) => {
+      if (statsSort === 'comments') {
+        return b.comments - a.comments || b.avg - a.avg || a.title.localeCompare(b.title, 'zh-Hant');
+      }
+      return b.avg - a.avg || b.raters - a.raters || b.comments - a.comments || a.title.localeCompare(b.title, 'zh-Hant');
+    });
+    clearNode(gameStatsList);
+    rows.forEach((r) => {
+      const li = document.createElement('li');
+      const b = document.createElement('b');
+      b.textContent = r.title;
+      const info = document.createElement('span');
+      info.className = 'hint';
+      info.textContent = (r.raters ? '★ ' + r.avg.toFixed(1) + '（' + r.raters + ' 人）' : '還沒有評分') +
+        '・留言 ' + r.comments;
+      li.append(b, info);
+      gameStatsList.append(li);
+    });
+    const un = statsRows.unreadable;
+    if (rows.length) {
+      gameStatsMsg.textContent = '共 ' + rows.length + ' 款作品' + (un ? '；' + un + ' 款讀不到（已略過）' : '') + '。';
+      gameStatsMsg.classList.add('ok');
+    } else {
+      gameStatsMsg.textContent = '目前讀不到任何作品統計' + (un ? '（' + un + ' 款讀不到）' : '') + '。';
+      gameStatsMsg.classList.remove('ok');
+    }
+  }
+
+  async function drawGameStats() {
+    if (!gameStatsList) return;
+    clearNode(gameStatsList);
+    gameStatsMsg.classList.remove('ok');
+    if (!window.gameCommentKey) {
+      gameStatsMsg.textContent = '留言區還沒準備好，稍後再試。';
+      return;
+    }
+    gameStatsMsg.textContent = '正在讀取作品統計…';
+    const list = currentGames();
+    const rows = new Array(list.length).fill(null);
+    let unreadable = 0;
+    for (let i = 0; i < list.length; i += 5) {
+      const chunk = list.slice(i, i + 5);
+      await Promise.all(chunk.map(async (g, j) => {
+        const idx = i + j;
+        try {
+          const data = backupDecode(await backupRead(window.gameCommentKey(g)));
+          const ratings = data && Array.isArray(data.r)
+            ? data.r.filter((r) => r && Number.isFinite(r.v))
+            : [];
+          const comments = data && Array.isArray(data.c) ? data.c : [];
+          const raters = ratings.length;
+          const avg = raters ? ratings.reduce((s, r) => s + r.v, 0) / raters : 0;
+          rows[idx] = { title: g.title || '未命名', avg, raters, comments: comments.length };
+        } catch (e) {
+          rows[idx] = null;
+          unreadable += 1;
+        }
+      }));
+    }
+    statsRows = { rows: rows.filter(Boolean), unreadable };
+    renderGameStats();
+  }
+
+  if (statsSortRating) {
+    statsSortRating.addEventListener('click', () => {
+      statsSort = 'rating';
+      syncStatsSort();
+      if (statsRows) renderGameStats(); else drawGameStats();
+    });
+  }
+  if (statsSortComments) {
+    statsSortComments.addEventListener('click', () => {
+      statsSort = 'comments';
+      syncStatsSort();
+      if (statsRows) renderGameStats(); else drawGameStats();
+    });
+  }
+  syncStatsSort();
 
   /* ---------- 被檢舉的貼文：列出社區裡被檢舉的貼文，可以忽略或刪除 ---------- */
   async function drawPostReports() {
