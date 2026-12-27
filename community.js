@@ -129,6 +129,11 @@
     if (!me || !p) return false;
     return p.k ? p.k === me.key : nameKey(p.n) === nameKey(me.name);
   };
+  // 只有登入的玩家本人才看得到自己社區留言的「編輯」（作者不算）
+  const isOwnComment = (c) => {
+    const me = getMe();
+    return !!(me && c && nameKey(c.n) === nameKey(me.name));
+  };
   const hashStr = (text) => {
     let h = 2166136261;
     for (const ch of String(text)) { h ^= ch.codePointAt(0); h = Math.imul(h, 16777619); }
@@ -342,6 +347,15 @@
     btn.textContent = (mine ? '♥ ' : '♡ ') + likes.length;
     btn.addEventListener('click', () => toggleCommentLike(p, c.id, btn));
     wrap.append(btn);
+    if (isOwnComment(c)) {
+      const editBtn = document.createElement('button');
+      editBtn.type = 'button';
+      editBtn.className = 'pill thin';
+      editBtn.textContent = '編輯';
+      editBtn.setAttribute('aria-label', '編輯 ' + c.n + ' 的留言');
+      editBtn.addEventListener('click', () => openCommentEdit(p, c, wrap));
+      wrap.append(editBtn);
+    }
     if (getAuthor()) {
       const replyBtn = document.createElement('button');
       replyBtn.type = 'button';
@@ -426,6 +440,80 @@
         busy = false;
         send.disabled = false;
         msg.textContent = '送出失敗，請再試一次。';
+      }
+    });
+    host.append(form);
+    ta.focus();
+  }
+
+  /* ---------- 編輯自己的社區留言：改內容，時間、按讚數、會員徽章與作者回覆都保留 ---------- */
+  function openCommentEdit(p, c, anchor) {
+    if (!isOwnComment(c)) return;
+    const host = anchor.closest('li');
+    if (!host) return;
+    const existing = host.querySelector(':scope > .cm-editform');
+    if (existing) { existing.querySelector('textarea').focus(); return; }
+    const form = document.createElement('form');
+    form.className = 'cm-cform cm-editform';
+    form.noValidate = true;
+    const label = document.createElement('label');
+    label.className = 'field';
+    label.textContent = '編輯留言（最多 300 個字）';
+    const ta = document.createElement('textarea');
+    ta.rows = 2;
+    ta.maxLength = 300;
+    ta.required = true;
+    ta.value = String(c.t || '');
+    label.append(ta);
+    const msg = document.createElement('p');
+    msg.className = 'msg';
+    const row = document.createElement('div');
+    row.className = 'row';
+    const save = document.createElement('button');
+    save.type = 'submit';
+    save.className = 'pill thin solid';
+    save.textContent = '儲存修改';
+    const cancel = document.createElement('button');
+    cancel.type = 'button';
+    cancel.className = 'pill thin';
+    cancel.textContent = '取消';
+    cancel.addEventListener('click', () => form.remove());
+    row.append(save, cancel);
+    form.append(label, msg, row);
+    form.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      if (busy) return;
+      const text = ta.value.trim();
+      msg.classList.remove('ok');
+      if (!text) { msg.textContent = '請寫留言內容。'; ta.focus(); return; }
+      if (Array.from(text).length > 300) { msg.textContent = '留言最多 300 個字。'; ta.focus(); return; }
+      busy = true;
+      save.disabled = true;
+      msg.textContent = '儲存中…';
+      try {
+        const fresh = mergePosts(await loadPosts());
+        const key = commentKey(c);
+        let found = false;
+        const next = fresh.map((x) => {
+          if (x.id !== p.id) return x;
+          return {
+            ...x,
+            c: (Array.isArray(x.c) ? x.c : []).map((cc) => {
+              if (!cc || commentKey(cc) !== key) return cc;
+              found = true;
+              return { ...cc, t: text };
+            }),
+          };
+        });
+        if (!found) throw new Error('comment missing');
+        await savePosts(next);
+        posts = next;
+        busy = false;
+        renderFeed();
+      } catch (e) {
+        busy = false;
+        save.disabled = false;
+        msg.textContent = '儲存失敗，請再試一次。';
       }
     });
     host.append(form);
