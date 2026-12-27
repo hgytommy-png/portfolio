@@ -1441,8 +1441,10 @@ function startGallery() {
       opt.textContent = it.v;
       dVersion.append(opt);
     });
-    const want = String(g.version || '1.0');
-    const idx = Math.max(0, detailVersions.findIndex((it) => it.v === want));
+    const want = String(g.version || '');
+    const found = detailVersions.findIndex((it) => it.v === want);
+    // 沒指定版本或找不到時，預設選最新版本（清單最後一個）
+    const idx = found >= 0 ? found : detailVersions.length - 1;
     dVersion.value = String(idx);
     applyPlayTarget(detailVersions[idx].target);
   };
