@@ -32,4 +32,5 @@ window.GAMES = [
   { title: "龍劍傳奇I", tags: ["角色扮演", "戰鬥"], path: "作品/dragon-sword/", version: "1.1", versions: [{ v: "1.0", path: "作品/dragon-sword/" }, { v: "1.1", path: "龍劍傳奇1.1.html" }], cover: "作品/dragon-sword/cover.svg", note: "回合制冒險，收服生物、學技能。" },
   { title: "迷因跑酷", tags: ["動作", "休閒"], path: "作品/meme-parkour/", version: "1.0", cover: "作品/meme-parkour/cover.svg", note: "選一隻迷因角色，一起跑酷。" },
   { title: "湖畔小釣手", tags: ["休閒", "釣魚"], path: "作品/lakeside-angler/", version: "1.0", cover: "作品/lakeside-angler/cover.svg", note: "拋竿、看準時機收線，收集湖裡的魚。" },
+  { title: "釣魚趣", tags: ["休閒", "釣魚"], path: "作品/fishing/", version: "1.0", cover: "作品/fishing/cover.svg", note: "拋竿、收線，收集各種魚類。" },
 ];
