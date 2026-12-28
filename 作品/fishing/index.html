@@ -37,8 +37,9 @@
     #rodTag { color: #ffe08a; }
 
     .mid {
+      flex: 1 1 auto; justify-content: flex-end;
       display: flex; flex-direction: column; align-items: center; gap: 10px;
-      padding: 0 16px; pointer-events: none;
+      padding: 0 16px 10px; pointer-events: none;
     }
     #hint {
       margin-top: auto; padding: 6px 14px; border-radius: 999px;
@@ -547,6 +548,8 @@
       p.y += p.vy * dt;
     }
 
+    // 開著圖鑑、商店或結果視窗時，暫停釣魚流程
+    if (document.querySelector('dialog[open]')) return;
     if (state === 'casting') {
       castT += dt;
       const k = Math.min(1, castT / 0.55);
