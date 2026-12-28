@@ -200,6 +200,8 @@
   .admin-sec > summary:focus-visible{outline:2px solid var(--accent); outline-offset:2px; border-radius:6px}
   .admin-body{padding:4px 0 6px}
   .admin-body > .hint:first-child{margin-top:0}
+  .stats-actions{flex-wrap:wrap; align-items:center}
+  .stats-copy-msg{margin:0; min-height:0; font-size:12.5px}
   .stats{display:grid; grid-template-columns:repeat(4, 1fr); gap:8px}
   .stat{border:1px solid var(--line); border-radius:12px; padding:10px 6px; text-align:center}
   .stat span{display:block; font-size:11px; color:var(--muted)}
@@ -736,9 +738,11 @@
       <summary>作品統計</summary>
       <div class="admin-body">
         <p class="hint">每款遊戲的平均星數、評分人數與留言數（唯讀，只讀這台裝置讀得到的資料，不會改到任何留言或評分；讀不到的遊戲會標「讀不到」略過）。</p>
-        <div class="row">
+        <div class="row stats-actions">
           <button type="button" class="pill thin solid" id="statsSortRating" aria-pressed="true">依平均星數</button>
           <button type="button" class="pill thin" id="statsSortComments" aria-pressed="false">依留言數</button>
+          <button type="button" class="pill thin" id="statsCopy">複製統計</button>
+          <span class="msg stats-copy-msg" id="statsCopyMsg" role="status"></span>
         </div>
         <ul class="work-list" id="gameStatsList"></ul>
         <p class="msg" id="gameStatsMsg" role="status"></p>
@@ -2285,7 +2289,7 @@ function startGallery() {
   route();
 }
 </script>
-<script src="site.js?v=14"></script>
+<script src="site.js?v=15"></script>
 <script src="notice.js?v=2"></script>
 <script src="help.js?v=1"></script>
 <script src="player.js?v=18"></script>

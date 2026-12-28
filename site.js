@@ -353,6 +353,8 @@
   const gameStatsMsg = $('gameStatsMsg');
   const statsSortRating = $('statsSortRating');
   const statsSortComments = $('statsSortComments');
+  const statsCopy = $('statsCopy');
+  const statsCopyMsg = $('statsCopyMsg');
   const syncMsg = $('syncMsg');
   const ghToken = $('ghToken');
   const rememberToken = $('rememberToken');
@@ -552,15 +554,20 @@
     }
   };
 
-  function renderGameStats() {
-    if (!gameStatsList || !statsRows) return;
-    const rows = statsRows.rows.slice();
+  const sortStatsRows = (source) => {
+    const rows = source.slice();
     rows.sort((a, b) => {
       if (statsSort === 'comments') {
         return b.comments - a.comments || b.avg - a.avg || a.title.localeCompare(b.title, 'zh-Hant');
       }
       return b.avg - a.avg || b.raters - a.raters || b.comments - a.comments || a.title.localeCompare(b.title, 'zh-Hant');
     });
+    return rows;
+  };
+
+  function renderGameStats() {
+    if (!gameStatsList || !statsRows) return;
+    const rows = sortStatsRows(statsRows.rows);
     clearNode(gameStatsList);
     rows.forEach((r) => {
       const li = document.createElement('li');
@@ -633,6 +640,57 @@
     });
   }
   syncStatsSort();
+
+  // 複製統計：把目前排序的每款遊戲名稱、平均星數、評分人數與留言數整理成純文字
+  const legacyStatsCopy = (text) => {
+    try {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.setAttribute('readonly', '');
+      ta.style.position = 'fixed';
+      ta.style.top = '-1000px';
+      ta.style.opacity = '0';
+      document.body.append(ta);
+      ta.focus();
+      ta.select();
+      ta.setSelectionRange(0, ta.value.length);
+      const ok = document.execCommand('copy');
+      ta.remove();
+      return ok;
+    } catch (e) { return false; }
+  };
+  const copyStatsText = (text) => {
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        return navigator.clipboard.writeText(text).then(() => true).catch(() => legacyStatsCopy(text));
+      }
+    } catch (e) {}
+    return Promise.resolve(legacyStatsCopy(text));
+  };
+  if (statsCopy) {
+    statsCopy.addEventListener('click', async () => {
+      if (statsCopyMsg) {
+        statsCopyMsg.textContent = '';
+        statsCopyMsg.classList.remove('ok');
+      }
+      if (!statsRows || !statsRows.rows.length) {
+        if (statsCopyMsg) statsCopyMsg.textContent = '目前沒有統計可以複製。';
+        return;
+      }
+      const rows = sortStatsRows(statsRows.rows);
+      const head = '作品統計（' + (statsSort === 'comments' ? '依留言數' : '依平均星數') + '）';
+      const lines = rows.map((r, i) => (i + 1) + '. ' + r.title + '：' +
+        (r.raters ? '★ ' + r.avg.toFixed(1) + '（' + r.raters + ' 人評分）' : '還沒有評分') +
+        '・留言 ' + r.comments);
+      statsCopy.disabled = true;
+      const ok = await copyStatsText([head, ...lines].join('\n'));
+      statsCopy.disabled = false;
+      if (statsCopyMsg) {
+        statsCopyMsg.textContent = ok ? '已複製 ' + rows.length + ' 款的統計文字。' : '複製失敗，請再試一次。';
+        statsCopyMsg.classList.toggle('ok', ok);
+      }
+    });
+  }
 
   /* ---------- 被檢舉的貼文：列出社區裡被檢舉的貼文，可以忽略或刪除 ---------- */
   async function drawPostReports() {
