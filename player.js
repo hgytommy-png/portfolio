@@ -46,6 +46,10 @@
   const applyTime = $('applyTime');
   const applyMsg = $('applyMsg');
   const applyBtn = $('applyBtn');
+  const inboxBox = $('inboxBox');
+  const inboxList = $('inboxList');
+  const inboxState = $('inboxState');
+  const inboxNew = $('inboxNew');
 
   function clearPwForm(message) {
     if (pwOld) pwOld.value = '';
@@ -175,6 +179,23 @@
   const readReq = (p) => (p && p.req && typeof p.req === 'object')
     ? { w: Number(p.req.w) || 0, h: Math.max(0, Number(p.req.h) || 0) }
     : null;
+  // 信箱：每個帳號都有 inbox 陣列，收系統通知（例如升級會員）；r: 1 表示已讀
+  const INBOX_MAX = 50;
+  const readInbox = (p) => {
+    const list = p && Array.isArray(p.inbox) ? p.inbox : [];
+    return list.filter((n) => n && typeof n.t === 'string').slice(-INBOX_MAX).map((n) => ({
+      t: n.t, at: Number(n.at) || 0, r: n.r ? 1 : 0,
+    }));
+  };
+  const withInbox = (p) => ({ ...p, inbox: readInbox(p) });
+  let myInbox = [];
+  const fmtWhen = (ms) => {
+    if (!ms) return '';
+    const d = new Date(ms);
+    if (Number.isNaN(d.getTime())) return '';
+    return d.getFullYear() + '/' + (d.getMonth() + 1) + '/' + d.getDate() + ' ' +
+      String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+  };
   const applyMembers = (list) => {
     const members = list.filter((p) => p && p.m);
     memberKeys = new Set(members.map((p) => p.k));
@@ -183,6 +204,8 @@
     playerIndex = new Map(list.filter((p) => p && typeof p.k === 'string').map((p) => [p.k, {
       n: p.n, k: p.k, w: typeof p.w === 'number' ? p.w : 0, m: !!p.m, req: readReq(p), ...readStyle(p),
     }]));
+    const me = player ? list.find((p) => p && p.k === player.key) : null;
+    myInbox = me ? readInbox(me) : [];
     membersReady = true;
   };
 
@@ -244,11 +267,13 @@
     let json = null;
     try { json = JSON.parse(unb64url(raw)); } catch (e) { return []; }
     const arr = json && Array.isArray(json.p) ? json.p : [];
-    return arr.filter((p) => p && typeof p.n === 'string' && typeof p.k === 'string' && typeof p.h === 'string');
+    return arr.filter((p) => p && typeof p.n === 'string' && typeof p.k === 'string' && typeof p.h === 'string')
+      .map(withInbox);
   }
 
   async function save(list) {
-    const value = b64url(JSON.stringify({ p: list }));
+    // 每個帳號都帶 inbox 欄位（舊帳號沒有就補上空陣列）
+    const value = b64url(JSON.stringify({ p: list.map(withInbox) }));
     const res = await fetch(API + 'update/?key=' + KEY + '&value=' + value, { cache: 'no-store' });
     const text = await res.text();
     let json = null;
@@ -273,6 +298,7 @@
       styleOwner = '';
     }
     paintApply();
+    paintInbox();
   }
 
   /* ---------- 遊玩時間與會員申請：遊戲頁的 playtime.js 把累計秒數記在這台裝置 ---------- */
@@ -447,7 +473,56 @@
     paintStyle();
   }
 
-  // 右上角的玩家標籤：名字左邊帶頭像（會員挑的，或名字首字）
+  // 信箱：列出這個帳號收到的系統通知（最新在上面）
+  function paintInbox() {
+    if (inboxBox) inboxBox.hidden = !player;
+    if (!player || !inboxList) return;
+    const unread = myInbox.filter((n) => !n.r).length;
+    if (inboxNew) {
+      inboxNew.hidden = unread === 0;
+      inboxNew.textContent = unread ? '新 ' + unread + ' 則' : '';
+    }
+    const items = myInbox.slice().reverse();
+    inboxList.replaceChildren();
+    items.forEach((n) => {
+      const li = document.createElement('li');
+      if (!n.r) li.className = 'unread';
+      const text = document.createElement('p');
+      text.className = 'inbox-text';
+      text.textContent = n.t;
+      const time = document.createElement('span');
+      time.className = 'inbox-time';
+      time.textContent = fmtWhen(n.at);
+      li.append(text, time);
+      inboxList.append(li);
+    });
+    if (inboxState) inboxState.textContent = items.length ? '' : '目前沒有通知。';
+  }
+
+  // 打開帳號面板時重新讀一次帳號資料：新的通知（例如剛升級會員）會出現，並把未讀標成已讀
+  async function syncInbox() {
+    if (!player) { paintInbox(); return; }
+    try {
+      const list = await load();
+      let next = list;
+      let changed = false;
+      next = list.map((p) => {
+        if (!p || p.k !== player.key) return p;
+        const inbox = readInbox(p);
+        if (!inbox.some((n) => !n.r)) return p;
+        changed = true;
+        return { ...p, inbox: inbox.map((n) => (n.r ? n : { ...n, r: 1 })) };
+      });
+      if (changed) await save(next);
+      applyMembers(changed ? next : list);
+      paintMember();
+    } catch (e) {
+      // 讀不到時沿用目前畫面
+    }
+    paintInbox();
+  }
+
+  // 右上角的玩家標籤：名字左邊帶頭像（會員挑的，或名字首字），有未讀通知時多一顆提示
   function paintTopbar() {
     if (!player) {
       btn.textContent = '玩家登入';
@@ -456,10 +531,19 @@
     const st = memberStyles.get(player.key);
     // 會員有填稱號時，右上角標籤在名字後面顯示「・稱號」；沒填就維持原樣
     const ttl = st && st.ttl ? '・' + st.ttl : '';
-    btn.replaceChildren(
+    const nodes = [
       avatarEl(player.name, st ? st.av : '', st ? st.oc : ''),
       document.createTextNode('玩家：' + player.name + ttl),
-    );
+    ];
+    const unread = myInbox.filter((n) => !n.r).length;
+    if (unread) {
+      const badge = document.createElement('span');
+      badge.className = 'inbox-badge';
+      badge.textContent = '✉ ' + unread;
+      badge.setAttribute('aria-label', '有 ' + unread + ' 則新通知');
+      nodes.push(badge);
+    }
+    btn.replaceChildren(...nodes);
   }
 
   let myCommentsFor = '';
@@ -496,6 +580,8 @@
       myCommentsFor = player.key;
       window.renderMyComments();
     }
+    // 順便收信：讀一次帳號資料，看有沒有新的系統通知
+    if (player) syncInbox();
   }
 
   btn.addEventListener('click', openDialog);
@@ -546,10 +632,10 @@
           return;
         }
         const hash = await newPasswordHash(key + ':' + pass);
-        const next = [...list, { n: name, k: key, h: hash, w: Date.now() }];
+        const next = [...list, { n: name, k: key, h: hash, w: Date.now(), inbox: [] }];
         await save(next);
-        applyMembers(next);
         player = { name, key };
+        applyMembers(next);
         try { localStorage.setItem(SESSION, JSON.stringify(player)); } catch (e) {}
         passInput.value = '';
         clearPwForm();
@@ -599,6 +685,7 @@
   function doLogout(message) {
     clearTimeout(idleTimer);
     player = null;
+    myInbox = [];
     try { localStorage.removeItem(SESSION); } catch (e) {}
     clearPwForm();
     paint(message === undefined ? '已登出。' : message, true);
@@ -685,8 +772,20 @@
       if (!p || p.k !== key) return p;
       const copy = { ...p };
       delete copy.req;
-      if (!on) delete copy.m;
-      else copy.m = 1;
+      if (!on) {
+        delete copy.m;
+      } else {
+        const wasMember = !!p.m;
+        copy.m = 1;
+        // 一般帳號升級成會員時，在對方的信箱放一則系統通知
+        if (!wasMember) {
+          copy.inbox = [...readInbox(p), {
+            t: '你已升級為會員！可以在「玩家登入」的帳號面板設定留言的頭像、顏色、徽章與稱號。',
+            at: Date.now(),
+            r: 0,
+          }];
+        }
+      }
       return copy;
     });
     await save(next);
