@@ -314,6 +314,21 @@
 
   .comments-panel{margin-top:30px; border-top:1px solid var(--line); padding-top:20px}
   .comments-panel h2{margin:0 0 6px; font-size:18px}
+  /* 賽車紀錄排行榜（詳情頁，評分與留言的上方） */
+  .record-board{margin-top:30px; border-top:1px solid var(--line); padding-top:20px}
+  .record-board h2{margin:0 0 6px; font-size:18px}
+  .record-board .hint{margin-top:4px}
+  .rb-maps{flex-wrap:wrap; margin:10px 0 4px}
+  .rb-list{list-style:none; margin:10px 0 0; padding:0; display:flex; flex-direction:column; gap:6px}
+  .rb-row{display:grid; grid-template-columns:30px minmax(0,1fr); gap:2px 10px; align-items:center; border:1px solid var(--line); border-radius:12px; padding:9px 11px}
+  .rb-row.me{border-color:color-mix(in srgb, var(--accent) 55%, var(--line))}
+  .rb-rank{grid-row:1 / span 2; display:flex; align-items:center; justify-content:center; width:28px; height:28px; border-radius:999px; border:1px solid var(--line); background:var(--panel); font-size:12.5px; font-weight:700; font-variant-numeric:tabular-nums}
+  .rb-row.top1 .rb-rank{background:#f6c45c; border-color:#f6c45c; color:#3b2a00}
+  .rb-line{display:flex; align-items:center; justify-content:space-between; gap:8px; min-width:0}
+  .rb-who{display:flex; align-items:center; gap:6px; min-width:0}
+  .rb-name{font-weight:700; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+  .rb-lap{flex:0 0 auto; font-weight:700; font-variant-numeric:tabular-nums}
+  .rb-meta{font-size:11.5px; color:var(--muted)}
   .rec{margin-top:30px; border-top:1px solid var(--line); padding-top:20px}
   .rec h2{margin:0 0 12px; font-size:18px}
   .rec-grid{display:grid; grid-template-columns:repeat(auto-fill,minmax(156px,1fr)); gap:12px}
@@ -872,6 +887,15 @@
   </div>
   <p class="detail-note" id="dNote"></p>
   <div class="row detail-fav-row"><button type="button" class="pill" id="dFav" aria-pressed="false">收藏</button><button type="button" class="pill" id="dShare">分享</button><span class="msg detail-share-msg" id="dShareMsg" role="status"></span></div>
+
+  <section class="record-board" id="recordBoard" hidden aria-label="紀錄排行榜">
+    <h2>紀錄排行榜</h2>
+    <p class="hint" id="recordHint">完賽後自動記錄你在每張地圖的最快圈；每位玩家每張地圖只留最佳成績，未登入會記成訪客。</p>
+    <div class="c-sort rb-maps" id="recordMaps" role="group" aria-label="選擇地圖"></div>
+    <ol class="rb-list" id="recordList"></ol>
+    <p class="hint" id="recordEmpty" hidden></p>
+    <p class="hint" id="recordState" role="status"></p>
+  </section>
 
   <section class="comments-panel" id="commentsSection" aria-label="評分與留言">
     <h2>評分與留言</h2>
@@ -2088,6 +2112,7 @@ function startGallery() {
     paintDetailVersion(g);
     paintRecs(g);
 
+    if (window.showGameRecords) window.showGameRecords(g);
     if (window.showGameComments) window.showGameComments(g);
     window.scrollTo(0, 0);
   }
@@ -2303,6 +2328,10 @@ function startGallery() {
   document.addEventListener('comments:ready', () => {
     if (currentGame && !detailEl.hidden && window.showGameComments) window.showGameComments(currentGame);
   });
+  // 紀錄排行榜的程式晚載入時，同樣補上這一款的排行榜
+  document.addEventListener('records:ready', () => {
+    if (currentGame && !detailEl.hidden && window.showGameRecords) window.showGameRecords(currentGame);
+  });
 
   route();
 }
@@ -2312,6 +2341,7 @@ function startGallery() {
 <script src="help.js?v=2"></script>
 <script src="player.js?v=19"></script>
 <script src="comments.js?v=31"></script>
+<script src="leaderboard.js?v=1"></script>
 <script src="community.js?v=14"></script>
 </body>
 </html>
